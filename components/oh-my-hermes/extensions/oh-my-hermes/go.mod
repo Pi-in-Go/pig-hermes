@@ -1,0 +1,9 @@
+module github.com/Pi-in-Go/pig-hermes/oh-my-hermes
+
+go 1.26
+
+// PiG resolves this requirement to the version-matched staged SDK at build time.
+require github.com/MichaelKinsy/PiG/extensions/sdk v0.9.0
+
+// Shared library module (pig-hermes-core), found through go.work in this directory.
+require github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core v0.0.0

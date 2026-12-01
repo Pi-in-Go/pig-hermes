@@ -1,0 +1,9 @@
+node_modules/
+.pig-src/
+.pig-bin/
+dist/
+*.key
+.upstream
+# go test -c output
+*.test
+pig-tmp/

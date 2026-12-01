@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PIG_COMMIT: '3a5a35ae8ae17f89288fbcc2fc5ed3397357e7ee' # PiG v0.9.0
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check out PiG v0.9.0 source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: MichaelKinsy/PiG
+          ref: ${{ env.PIG_COMMIT }}
+          path: .pig-src
+          persist-credentials: false
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: .pig-src/go.mod
+          cache-dependency-path: '**/go.sum'
+
+      - name: Check gofmt
+        run: |
+          set -euo pipefail
+          unformatted=$(gofmt -l components piglets)
+          if [ -n "$unformatted" ]; then
+            echo "Files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Go vet and race tests
+        run: |
+          set -euo pipefail
+          GOWORK_FILE="$RUNNER_TEMP/ci.work"
+          cat > "$GOWORK_FILE" <<EOF
+          go 1.26.0
+          use (
+          	$GITHUB_WORKSPACE/.pig-src/extensions/sdk
+          	$GITHUB_WORKSPACE/components/pig-hermes-core
+          	$GITHUB_WORKSPACE/components/pig-hermes/extensions/pig-hermes
+          	$GITHUB_WORKSPACE/components/oh-my-hermes/extensions/oh-my-hermes
+          	$GITHUB_WORKSPACE/piglets/pig-hermes/frontend
+          )
+          EOF
+          export GOWORK="$GOWORK_FILE"
+
+          for mod in \
+            components/pig-hermes-core \
+            components/pig-hermes/extensions/pig-hermes \
+            components/oh-my-hermes/extensions/oh-my-hermes \
+            piglets/pig-hermes/frontend; do
+            echo "=== go vet $mod ==="
+            (cd "$mod" && go vet ./...)
+            echo "=== go test -race $mod ==="
+            (cd "$mod" && go test -race -count=1 ./...)
+          done
+
+          echo "=== GOOS=windows go vet frontend and extensions ==="
+          for mod in \
+            components/pig-hermes-core \
+            components/pig-hermes/extensions/pig-hermes \
+            components/oh-my-hermes/extensions/oh-my-hermes \
+            piglets/pig-hermes/frontend; do
+            (cd "$mod" && GOOS=windows go vet ./...)
+          done
+
+      - name: Build PiG v0.9.0 CLI
+        run: |
+          set -euo pipefail
+          mkdir -p .pig-bin
+          go -C .pig-src build -trimpath -o ../.pig-bin/pig ./cmd/pig
+          {
+            echo "PIG_BIN=$PWD/.pig-bin/pig"
+            echo "PIG_HOME=$RUNNER_TEMP/pig-home"
+            echo "PIG_SOURCE_ROOT=$GITHUB_WORKSPACE/.pig-src"
+          } >> "$GITHUB_ENV"
+
+      - name: Stage and validate both Piglets
+        run: |
+          set -euo pipefail
+          rm -rf dist/staged
+          mkdir -p dist/staged/piglets
+          cp -R piglets/pig-hermes dist/staged/piglets/pig-hermes
+          cp -R piglets/oh-my-hermes-pig dist/staged/piglets/oh-my-hermes-pig
+          mkdir -p dist/staged/piglets/pig-hermes/packages dist/staged/piglets/oh-my-hermes-pig/packages
+          cp -R components/pig-hermes-core dist/staged/piglets/pig-hermes/packages/pig-hermes-core
+          cp -R components/pig-hermes dist/staged/piglets/pig-hermes/packages/pig-hermes
+          cp -R components/oh-my-hermes dist/staged/piglets/oh-my-hermes-pig/packages/oh-my-hermes
+          sed -i 's|local:\.\./\.\./components/|local:./packages/|g' \
+            dist/staged/piglets/pig-hermes/piglet.yaml \
+            dist/staged/piglets/oh-my-hermes-pig/piglet.yaml
+
+          "$PIG_BIN" piglet validate dist/staged/piglets/pig-hermes/piglet.yaml
+          "$PIG_BIN" piglet validate dist/staged/piglets/oh-my-hermes-pig/piglet.yaml
+
+      - name: Build pig-hermes binary (PiG v0.9.0)
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bin
+          "$PIG_BIN" piglet build dist/staged/piglets/pig-hermes/piglet.yaml \
+            --format binary \
+            --targets linux/amd64 \
+            --out dist/bin/pig-hermes
+          ./dist/bin/pig-hermes --version
+
+      - name: Build oh-my-hermes-pig binary (PiG v0.9.0)
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bin
+          "$PIG_BIN" piglet build dist/staged/piglets/oh-my-hermes-pig/piglet.yaml \
+            --format binary \
+            --targets linux/amd64 \
+            --out dist/bin/oh-my-hermes-pig
+          ./dist/bin/oh-my-hermes-pig --version
