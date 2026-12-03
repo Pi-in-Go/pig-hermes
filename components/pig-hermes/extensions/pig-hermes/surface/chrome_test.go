@@ -850,3 +850,52 @@ func TestRichFooterBusyIdleHintsModelAndGitBranch(t *testing.T) {
 		t.Errorf("busy footer should not show idle hints: %q", busyPlain)
 	}
 }
+
+func TestBannerPinRefreshesOnSkinChangeAndHelpRegistered(t *testing.T) {
+	_, p := newTestChromeState(t)
+	cfg := config.Default()
+	cfg.Model = "gpt-5"
+	memStore := memory.NewStore(p.MemoriesDir, 1000, 1000)
+
+	ext := sdk.New("pig-hermes-banner-refresh-test")
+	Register(ext, p, cfg, memStore)
+	host := startChromeHost(t, ext)
+	defer host.close()
+
+	if !host.cmds["help"] {
+		t.Fatalf("expected /help slash command to be registered")
+	}
+	host.runCommand("help", "")
+	host.runCommand("banner", "pin")
+	host.runCommand("skin", "poseidon")
+
+	host.mu.Lock()
+	calls := append([]struct {
+		method string
+		args   map[string]any
+	}(nil), host.calls...)
+	host.mu.Unlock()
+
+	sawHelp := false
+	bannerWidgetCalls := 0
+	for _, c := range calls {
+		if c.method == "sendMessage" {
+			if m, ok := c.args["message"].(map[string]any); ok {
+				if content, _ := m["content"].(string); strings.Contains(content, "/skin") && strings.Contains(content, "/banner") {
+					sawHelp = true
+				}
+			}
+		}
+		if c.method == "ui.setWidget" {
+			if key, _ := c.args["key"].(string); key == "hermes_banner" {
+				bannerWidgetCalls++
+			}
+		}
+	}
+	if !sawHelp {
+		t.Fatalf("expected /help to output Hermes slash command summary")
+	}
+	if bannerWidgetCalls < 2 {
+		t.Fatalf("expected /skin poseidon to refresh pinned hermes_banner widget (want >= 2 setWidget calls, got %d)", bannerWidgetCalls)
+	}
+}

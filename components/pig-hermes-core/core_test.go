@@ -158,3 +158,60 @@ func TestMemoryStorePromptInjectionBlockingAndLocking(t *testing.T) {
 		t.Fatalf("expected MEMORY.md.lock to be removed after Apply, stat err=%v", err)
 	}
 }
+
+func TestConfigLoadMCPServersSequenceOfMaps(t *testing.T) {
+	dir := t.TempDir()
+	cfgFile := filepath.Join(dir, "config.yaml")
+	envFile := filepath.Join(dir, ".env")
+	yamlCfg := `model: gpt-5
+mcp_servers:
+  - name: local-tools
+    command: npx
+    args:
+      - -y
+      - local-tools-mcp
+    env:
+      API_KEY: secret123
+      MODE: dev
+  - name: secondary-svc
+    url: https://mcp.example.com/sse
+    enabled: false
+    headers:
+      Authorization: Bearer tok
+display:
+  skin: poseidon
+`
+	if err := os.WriteFile(cfgFile, []byte(yamlCfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(cfgFile, envFile)
+	if err != nil {
+		t.Fatalf("config.Load: %v", err)
+	}
+	if len(cfg.MCPServers) != 2 {
+		t.Fatalf("expected 2 MCP servers, got %d: %+v", len(cfg.MCPServers), cfg.MCPServers)
+	}
+	if _, bad := cfg.MCPServers["env"]; bad {
+		t.Fatalf("env must not be parsed as an MCP server name: %+v", cfg.MCPServers)
+	}
+	local, ok := cfg.MCPServers["local-tools"]
+	if !ok {
+		t.Fatalf("missing local-tools in %+v", cfg.MCPServers)
+	}
+	if local.Command != "npx" || len(local.Args) != 2 || local.Args[0] != "-y" || local.Args[1] != "local-tools-mcp" {
+		t.Fatalf("unexpected local-tools command/args: %+v", local)
+	}
+	if local.Env["API_KEY"] != "secret123" || local.Env["MODE"] != "dev" {
+		t.Fatalf("unexpected local-tools env: %+v", local.Env)
+	}
+	sec, ok := cfg.MCPServers["secondary-svc"]
+	if !ok {
+		t.Fatalf("missing secondary-svc in %+v", cfg.MCPServers)
+	}
+	if sec.URL != "https://mcp.example.com/sse" || sec.Enabled || sec.Headers["Authorization"] != "Bearer tok" {
+		t.Fatalf("unexpected secondary-svc: %+v", sec)
+	}
+	if cfg.Skin != "poseidon" {
+		t.Fatalf("expected display.skin=poseidon after mcp_servers sequence, got %q", cfg.Skin)
+	}
+}

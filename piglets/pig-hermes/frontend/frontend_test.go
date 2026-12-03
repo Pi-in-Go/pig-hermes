@@ -701,8 +701,11 @@ func TestTallDockPreservesTopRowsAndOverlayNoExcessiveClipping(t *testing.T) {
 	if !strings.Contains(stripANSI(frame[0]), "DAG HEADER ROW 0") {
 		t.Fatalf("expected tall dock to preserve top header row, got row 0 = %q", stripANSI(frame[0]))
 	}
-	if !strings.Contains(stripANSI(frame[9]), "more dock rows") {
-		t.Fatalf("expected truncation indicator on bottom row of tall dock, got %q", stripANSI(frame[9]))
+	if !strings.Contains(stripANSI(frame[8]), "more dock rows") {
+		t.Fatalf("expected truncation indicator above composer row of tall dock, got %q", stripANSI(frame[8]))
+	}
+	if !strings.Contains(stripANSI(frame[9]), "❯") {
+		t.Fatalf("expected composer prompt row to remain visible at bottom of tall dock, got %q", stripANSI(frame[9]))
 	}
 
 	// Wide overlay (58 cols in 60-col terminal) must NOT be wrapped in a 6-cell FloatBox that clips it.
@@ -915,5 +918,113 @@ func TestFormCardMultiFieldNavigationDefaultsAndEditorGuard(t *testing.T) {
 	}
 	if submitted.Values["replicas"] != float64(5) {
 		t.Fatalf("replicas = %#v, want float64(5)", submitted.Values["replicas"])
+	}
+}
+
+func TestNoColorStripsPassThroughColorSGR(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 80})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	// Pass-through extension/host lines with 24-bit RGB escapes.
+	coloredLine := "\x1b[38;2;255;128;0mHermes\x1b[0m \x1b[48;2;10;20;30mstatus\x1b[0m"
+	buf.Reset()
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "m1", Index: 0, Node: fe.Lines{Lines: []string{coloredLine}}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "dock.below", Index: 0, Node: fe.Lines{Lines: []string{coloredLine}}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "\x1b[38;") || strings.Contains(out, "\x1b[48;") || strings.Contains(out, "\x1b[1;") || strings.Contains(out, "\x1b[0m") {
+		t.Fatalf("NO_COLOR=1 leaked ANSI SGR escape sequences: %q", out)
+	}
+}
+
+func TestArgumentAutocompleteDoesNotPrefixSlash(t *testing.T) {
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 80})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	s := sess.(*session)
+
+	// Case 1: completing subcommand argument (`/skin `) must NOT prefix `/poseidon`.
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "/skin ", Cursor: 6, Sendable: true}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "dock.below", Index: 1, Node: fe.Lines{Lines: []string{
+				"  → poseidon   Deep ocean palette",
+				"    ares       Crimson palette",
+			}}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply arg completion: %v", err)
+	}
+	s.mu.Lock()
+	argFrame := stripANSI(strings.Join(s.composeFrameLocked(80, 20), "\n"))
+	s.mu.Unlock()
+	if strings.Contains(argFrame, "/poseidon") || strings.Contains(argFrame, "/ares") {
+		t.Fatalf("argument autocomplete should not prefix '/':\n%s", argFrame)
+	}
+	if !strings.Contains(argFrame, "poseidon") {
+		t.Fatalf("expected bare argument 'poseidon' in autocomplete:\n%s", argFrame)
+	}
+
+	// Case 2: completing slash command name (`/sk`) SHOULD prefix `/skin`.
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "/sk", Cursor: 3, Sendable: true}},
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "dock.below", Index: 1, Node: fe.Lines{Lines: []string{
+				"  → skin       Switch skin",
+				"    skills     List skills",
+			}}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply cmd completion: %v", err)
+	}
+	s.mu.Lock()
+	cmdFrame := stripANSI(strings.Join(s.composeFrameLocked(80, 20), "\n"))
+	s.mu.Unlock()
+	if !strings.Contains(cmdFrame, "/skin") {
+		t.Fatalf("command autocomplete should prefix '/skin':\n%s", cmdFrame)
+	}
+}
+
+func TestCompactViewportKeepsComposerVisible(t *testing.T) {
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 18})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	s := sess.(*session)
+
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "dock.above", Index: 0, Node: fe.Lines{Lines: []string{
+				"banner row 1", "banner row 2", "banner row 3", "banner row 4", "banner row 5", "banner row 6",
+			}}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	s.mu.Lock()
+	frame := s.composeFrameLocked(18, 5)
+	s.mu.Unlock()
+	if len(frame) != 5 {
+		t.Fatalf("expected 5 rows, got %d", len(frame))
+	}
+	if !strings.Contains(stripANSI(frame[4]), "❯") {
+		t.Fatalf("expected composer prompt visible on row 4 at 18x5, got %q", stripANSI(frame[4]))
 	}
 }

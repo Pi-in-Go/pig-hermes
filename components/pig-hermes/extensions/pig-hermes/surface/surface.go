@@ -41,6 +41,7 @@ type state struct {
 	busyStarted          time.Time
 	spinnerStop          chan struct{}
 	spinnerDone          chan struct{}
+	bannerPinned         bool
 	runtimeConfigApplied bool
 }
 
@@ -470,6 +471,11 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "Show or set the current session title (/title [name])",
 		Handler:     st.cmdTitle,
 	})
+
+	ext.RegisterCommand("help", sdk.CommandOptions{
+		Description: "Show available Hermes slash commands and shortcuts",
+		Handler:     st.cmdHelp,
+	})
 }
 
 func filterCompletions(prefix string, items []sdk.AutocompleteItem) []sdk.AutocompleteItem {
@@ -726,7 +732,39 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 	s.updateStatusBar(ctx)
 	s.installInputRuleWidget(ctx)
 	s.installFooterRenderer(ctx)
+	s.refreshBannerIfPinned(ctx)
 	s.show(ctx, fmt.Sprintf("Switched skin to %s (%s)", sk.Name, sk.Description))
+	return nil
+}
+
+func (s *state) cmdHelp(ctx sdk.Context, _ string) error {
+	help := strings.Join([]string{
+		"Hermes Slash Commands:",
+		"  /banner [pin|off]        Display or pin the 2-column Hermes summary banner",
+		"  /clear                   Start a fresh session",
+		"  /compress [instructions] Compact conversation context",
+		"  /context (/ctx)          Show context files, memory fill %, and context usage",
+		"  /cron [list|pause|...]   Manage scheduled Hermes cron jobs",
+		"  /help                    Show this command list",
+		"  /indicator [style]       Switch busy indicator (kaomoji, emoji, unicode, ascii)",
+		"  /memory [show|add|clear] Inspect or update bounded MEMORY.md & USER.md",
+		"  /personality [show|set]  Inspect or set SOUL.md identity summary",
+		"  /profile                 Show active profile and list profiles",
+		"  /retry                   Re-send the last user message",
+		"  /save <md|json> [path]   Export session to Markdown or JSON",
+		"  /sessions [list]         List recent sessions",
+		"  /skills [list|search]    List, search, or inspect Hermes skills",
+		"  /skin [name|list]        Show or switch among Hermes's 9 built-in skins",
+		"  /status                  Show Hermes session status",
+		"  /title [name]            Show or set session title",
+		"  /todos                   Display session todo checklist",
+		"  /tools                   List registered Hermes tools",
+		"  /toolsets [name]         List or switch active Hermes toolset",
+		"  /undo                    Rewind the last user turn",
+		"  /usage                   Show session token, cost, and turn ledger",
+		"  /yolo                    Toggle approval bypass mode",
+	}, "\n")
+	s.show(ctx, help)
 	return nil
 }
 

@@ -788,6 +788,9 @@ func (s *state) installFooterRenderer(ctx sdk.Context) {
 func (s *state) cmdBanner(ctx sdk.Context, args string) error {
 	arg := strings.ToLower(strings.TrimSpace(args))
 	if arg == "off" || arg == "hide" || arg == "clear" {
+		s.mu.Lock()
+		s.bannerPinned = false
+		s.mu.Unlock()
 		if ctx.HasUI() {
 			_ = ctx.SetWidget("hermes_banner", nil)
 		}
@@ -800,6 +803,9 @@ func (s *state) cmdBanner(ctx sdk.Context, args string) error {
 		width = 96
 	}
 	if arg == "pin" || arg == "widget" {
+		s.mu.Lock()
+		s.bannerPinned = true
+		s.mu.Unlock()
 		if ctx.HasUI() {
 			_ = ctx.SetWidgetRenderer("hermes_banner", func(w int) []string {
 				return renderHermesHeader(s, w)
@@ -810,6 +816,20 @@ func (s *state) cmdBanner(ctx sdk.Context, args string) error {
 	}
 	s.show(ctx, strings.Join(renderHermesHeader(s, width), "\n"))
 	return nil
+}
+
+// refreshBannerIfPinned re-registers the pinned hermes_banner widget renderer so
+// skin changes immediately re-render the pinned banner with the new skin palette.
+func (s *state) refreshBannerIfPinned(ctx sdk.Context) {
+	s.mu.RLock()
+	pinned := s.bannerPinned
+	s.mu.RUnlock()
+	if !pinned || !safeHasUI(ctx) {
+		return
+	}
+	_ = ctx.SetWidgetRenderer("hermes_banner", func(w int) []string {
+		return renderHermesHeader(s, w)
+	})
 }
 
 func (s *state) cmdIndicator(ctx sdk.Context, args string) error {

@@ -157,11 +157,59 @@ func ParseDotEnv(content string) map[string]string {
 }
 
 // parseSimpleYAML extracts dotted scalar keys and basic mcp_servers blocks without external YAML deps.
+// Supports both map-keyed `mcp_servers: { name: { ... } }` and YAML sequence-of-maps
+// `mcp_servers: [ { name: local-tools, command: npx, env: { ... } }, ... ]`.
 func parseSimpleYAML(content string, cfg *Config) {
 	var stack []struct {
 		indent int
 		key    string
 	}
+
+	// Sequence-of-maps tracking for `mcp_servers:` list entries.
+	inMCPSeq := false
+	mcpSeqBaseIndent := -1
+	mcpSeqItemIndent := -1
+	var currentSeqItem *MCPServerConfig
+	seqSubSection := "" // "args", "env", "headers", or ""
+	seqSubIndent := -1
+
+	flushSeqItem := func() {
+		if currentSeqItem == nil {
+			return
+		}
+		name := strings.TrimSpace(currentSeqItem.Name)
+		if name != "" {
+			currentSeqItem.Name = name
+			if currentSeqItem.Env == nil {
+				currentSeqItem.Env = map[string]string{}
+			}
+			if currentSeqItem.Headers == nil {
+				currentSeqItem.Headers = map[string]string{}
+			}
+			cfg.MCPServers[name] = *currentSeqItem
+		}
+		currentSeqItem = nil
+		seqSubSection = ""
+		seqSubIndent = -1
+	}
+
+	applySeqField := func(srv *MCPServerConfig, k, v string) {
+		switch k {
+		case "name":
+			srv.Name = v
+		case "command":
+			srv.Command = v
+		case "args":
+			if parsed := parseFlowList(v); len(parsed) > 0 {
+				srv.Args = parsed
+			}
+		case "url":
+			srv.URL = v
+		case "enabled":
+			srv.Enabled = parseBoolish(v)
+		}
+	}
+
 	sc := bufio.NewScanner(strings.NewReader(content))
 	for sc.Scan() {
 		raw := sc.Text()
@@ -170,10 +218,112 @@ func parseSimpleYAML(content string, cfg *Config) {
 			continue
 		}
 		indent := len(raw) - len(strings.TrimLeft(raw, " "))
-		// Handle list items under mcp_servers.<name>.args or disabled_toolsets
-		if strings.HasPrefix(trimmed, "- ") {
-			item := unquoteYAML(strings.TrimSpace(strings.TrimPrefix(trimmed, "- ")))
+
+		// If we are inside an mcp_servers sequence-of-maps, check whether this line
+		// still belongs to the sequence or exits back to an outer block.
+		if inMCPSeq {
+			if indent <= mcpSeqBaseIndent && !strings.HasPrefix(trimmed, "-") {
+				flushSeqItem()
+				inMCPSeq = false
+				mcpSeqBaseIndent = -1
+				mcpSeqItemIndent = -1
+			} else if strings.HasPrefix(trimmed, "- ") || trimmed == "-" {
+				// Could be a new server entry or an args list item inside the current server.
+				if seqSubSection == "args" && indent >= seqSubIndent && currentSeqItem != nil {
+					item := unquoteYAML(stripInlineComment(strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))))
+					if item != "" {
+						currentSeqItem.Args = append(currentSeqItem.Args, item)
+					}
+					continue
+				}
+				// Start a new mcp_servers sequence entry.
+				flushSeqItem()
+				srv := MCPServerConfig{Enabled: true, Env: map[string]string{}, Headers: map[string]string{}}
+				currentSeqItem = &srv
+				mcpSeqItemIndent = indent
+				seqSubSection = ""
+				seqSubIndent = -1
+				rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))
+				if rest != "" {
+					if k, v, ok := strings.Cut(rest, ":"); ok {
+						k = strings.TrimSpace(k)
+						v = strings.TrimSpace(v)
+						if v == "" {
+							seqSubSection = k
+							seqSubIndent = indent + 2
+						} else {
+							applySeqField(currentSeqItem, k, unquoteYAML(stripInlineComment(v)))
+						}
+					}
+				}
+				continue
+			} else if currentSeqItem != nil && indent > mcpSeqItemIndent {
+				// Key-value inside current sequence item (either top-level field or nested env/headers).
+				if seqSubSection != "" && indent <= seqSubIndent {
+					seqSubSection = ""
+					seqSubIndent = -1
+				}
+				k, v, ok := strings.Cut(trimmed, ":")
+				if !ok {
+					continue
+				}
+				k = strings.TrimSpace(k)
+				v = strings.TrimSpace(v)
+				if seqSubSection == "env" && v != "" {
+					currentSeqItem.Env[k] = unquoteYAML(stripInlineComment(v))
+					continue
+				}
+				if seqSubSection == "headers" && v != "" {
+					currentSeqItem.Headers[k] = unquoteYAML(stripInlineComment(v))
+					continue
+				}
+				if v == "" {
+					seqSubSection = k
+					seqSubIndent = indent
+					continue
+				}
+				seqSubSection = ""
+				seqSubIndent = -1
+				applySeqField(currentSeqItem, k, unquoteYAML(stripInlineComment(v)))
+				continue
+			} else {
+				flushSeqItem()
+				inMCPSeq = false
+				mcpSeqBaseIndent = -1
+				mcpSeqItemIndent = -1
+			}
+		}
+
+		// Handle list items under mcp_servers (sequence-of-maps), mcp_servers.<name>.args, or disabled_toolsets.
+		if strings.HasPrefix(trimmed, "- ") || trimmed == "-" {
+			for len(stack) > 0 && stack[len(stack)-1].indent > indent {
+				stack = stack[:len(stack)-1]
+			}
 			prefix := currentPrefix(stack)
+			if prefix == "mcp_servers" {
+				inMCPSeq = true
+				mcpSeqBaseIndent = stack[len(stack)-1].indent
+				mcpSeqItemIndent = indent
+				srv := MCPServerConfig{Enabled: true, Env: map[string]string{}, Headers: map[string]string{}}
+				currentSeqItem = &srv
+				seqSubSection = ""
+				seqSubIndent = -1
+				rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))
+				if rest != "" {
+					if k, v, ok := strings.Cut(rest, ":"); ok {
+						k = strings.TrimSpace(k)
+						v = strings.TrimSpace(v)
+						if v == "" {
+							seqSubSection = k
+							seqSubIndent = indent + 2
+						} else {
+							applySeqField(currentSeqItem, k, unquoteYAML(stripInlineComment(v)))
+						}
+					}
+				}
+				continue
+			}
+			item := unquoteYAML(stripInlineComment(strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))))
 			if prefix == "disabled_toolsets" {
 				cfg.DisabledTools = append(cfg.DisabledTools, item)
 			} else if strings.HasPrefix(prefix, "mcp_servers.") && strings.HasSuffix(prefix, ".args") {
@@ -210,6 +360,7 @@ func parseSimpleYAML(content string, cfg *Config) {
 		cfg.Raw[fullKey] = v
 		applyScalar(cfg, fullKey, v)
 	}
+	flushSeqItem()
 }
 
 func currentPrefix(stack []struct {

@@ -1090,7 +1090,13 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 
 	// Render autocomplete FloatBox ABOVE the StatusRule/composer (exact hermes --tui placement!).
 	if len(completions) > 0 {
-		isSlash := editor != nil && strings.HasPrefix(strings.TrimLeft(editor.Text, " \t"), "/")
+		// Prefix "/" only when completing the slash command name itself (no space
+		// after "/cmd"), never when completing subcommand arguments like "/skin poseidon".
+		isSlash := false
+		if editor != nil {
+			trimmed := strings.TrimLeft(editor.Text, " \t")
+			isSlash = strings.HasPrefix(trimmed, "/") && !strings.ContainsAny(trimmed, " \t")
+		}
 		dock = append(dock, renderCompletionsFloatBox(completions, width, p, isSlash)...)
 	}
 
@@ -1118,13 +1124,15 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 
 	// Render composer, selector, or settings.
+	var composerLines []string
 	switch {
 	case selector != nil:
 		dock = append(dock, renderSelectorFloatBox(*selector, width, p)...)
 	case settings != nil:
 		dock = append(dock, renderSettingsFloatBox(*settings, width, p)...)
 	case editor != nil:
-		dock = append(dock, renderComposer(*editor, width, p)...)
+		composerLines = renderComposer(*editor, width, p)
+		dock = append(dock, composerLines...)
 	}
 
 	// Any extra trailing widgets below the composer (beyond the merged footer line).
@@ -1133,11 +1141,45 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 
 	// 3. When dock exceeds the viewport height, keep the top/header rows visible
-	// instead of slicing off the top from the bottom, while preserving the bottom
-	// composer/status anchor when possible.
+	// instead of slicing off the top from the bottom, while reserving the bottom
+	// row for the composer prompt when no modal (selector/settings/overlay) is open.
 	if len(dock) > rows {
-		if rows <= 2 {
-			dock = dock[:rows]
+		hasModal := selector != nil || settings != nil || len(s.overlays) > 0
+		keepComposer := !hasModal && len(composerLines) > 0
+		if rows <= 1 {
+			if keepComposer {
+				dock = composerLines[:1]
+			} else {
+				dock = dock[:rows]
+			}
+		} else if rows <= 2 {
+			if keepComposer {
+				dock = []string{dock[0], composerLines[len(composerLines)-1]}
+			} else {
+				dock = dock[:rows]
+			}
+		} else if keepComposer {
+			// Reserve the bottom row for the composer so the prompt never gets pushed off-screen
+			// in compact viewports (e.g. 60x18 or 18x5).
+			if rows >= 4 && len(aboveLines) > 0 {
+				omitted := len(dock) - len(composerLines) - (rows - 2)
+				if omitted < 1 {
+					omitted = len(dock) - (rows - 1)
+				}
+				clippedDock := make([]string, 0, rows)
+				clippedDock = append(clippedDock, dock[:rows-2]...)
+				clippedDock = append(clippedDock, " "+fg(p.dim, fmt.Sprintf("↓ %d more dock rows (resize terminal to view all)", omitted)))
+				clippedDock = append(clippedDock, composerLines[len(composerLines)-1])
+				dock = clippedDock
+			} else {
+				topBudget := rows - 1
+				clippedDock := make([]string, 0, rows)
+				if topBudget > 0 {
+					clippedDock = append(clippedDock, dock[:topBudget]...)
+				}
+				clippedDock = append(clippedDock, composerLines[len(composerLines)-1])
+				dock = clippedDock
+			}
 		} else {
 			// Keep the top (rows-1) lines of the dock and add a subtle truncation hint on the last row.
 			omitted := len(dock) - (rows - 1)
@@ -1147,7 +1189,6 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			dock = clippedDock
 		}
 	}
-
 	// 4. Slice scrollable transcript into remaining viewport rows above dock.
 	transcriptH := rows - len(dock)
 	if transcriptH < 0 {
@@ -1350,11 +1391,17 @@ func (s *session) paintLocked() error {
 	for len(lines) < rows {
 		lines = append(lines, "")
 	}
+	noColor := noColorEnabled() || (s.env.Getenv != nil && s.env.Getenv("NO_COLOR") != "")
 	painted := make([]string, rows)
 	for i, line := range lines {
+		if noColor {
+			line = stripANSI(line)
+		}
 		painted[i] = paintRowOnBg(line, s.theme.background, cols)
+		if noColor {
+			painted[i] = stripANSI(painted[i])
+		}
 	}
-
 	fullRedraw := len(s.prevLines) != rows || s.prevWidth != cols || s.prevHeight != rows
 	if !fullRedraw && slicesEqual(painted, s.prevLines) {
 		return nil
