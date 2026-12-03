@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 
@@ -140,7 +141,14 @@ func parseHex(hex string) (uint8, uint8, uint8, bool) {
 	return uint8(r), uint8(g), uint8(b), true
 }
 
+func noColorEnabled() bool {
+	return os.Getenv("NO_COLOR") != ""
+}
+
 func fg(hex, s string) string {
+	if noColorEnabled() {
+		return s
+	}
 	r, g, b, ok := parseHex(hex)
 	if !ok {
 		return s
@@ -149,6 +157,9 @@ func fg(hex, s string) string {
 }
 
 func fgBold(hex, s string) string {
+	if noColorEnabled() {
+		return s
+	}
 	r, g, b, ok := parseHex(hex)
 	if !ok {
 		return "\x1b[1m" + s + "\x1b[22m"
@@ -157,6 +168,9 @@ func fgBold(hex, s string) string {
 }
 
 func bgSeq(hex string) string {
+	if noColorEnabled() {
+		return ""
+	}
 	r, g, b, ok := parseHex(hex)
 	if !ok {
 		return ""
@@ -165,6 +179,9 @@ func bgSeq(hex string) string {
 }
 
 func fgSeq(hex string) string {
+	if noColorEnabled() {
+		return ""
+	}
 	r, g, b, ok := parseHex(hex)
 	if !ok {
 		return ""

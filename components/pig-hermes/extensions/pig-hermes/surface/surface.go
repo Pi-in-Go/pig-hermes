@@ -956,16 +956,47 @@ func (s *state) cmdPersonality(ctx sdk.Context, args string) error {
 			s.show(ctx, "usage: /personality set <identity text>")
 			return nil
 		}
-		if err := os.MkdirAll(filepath.Dir(s.paths.SoulFile), 0o755); err != nil {
+		dst := s.paths.SoulFile
+		if resolved, err := filepath.EvalSymlinks(dst); err == nil {
+			dst = resolved
+		}
+		mode := os.FileMode(0o644)
+		if info, err := os.Stat(dst); err == nil {
+			mode = info.Mode().Perm()
+		}
+		dir := filepath.Dir(dst)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			s.show(ctx, fmt.Sprintf("failed to create directory: %v", err))
 			return nil
 		}
-		tmp := s.paths.SoulFile + ".tmp"
-		if err := os.WriteFile(tmp, []byte(body+"\n"), 0o644); err != nil {
+		tmpFile, err := os.CreateTemp(dir, ".soul-*.tmp")
+		if err != nil {
 			s.show(ctx, fmt.Sprintf("failed to write SOUL.md: %v", err))
 			return nil
 		}
-		if err := os.Rename(tmp, s.paths.SoulFile); err != nil {
+		tmp := tmpFile.Name()
+		writeErr := func() error {
+			if _, err := tmpFile.Write([]byte(body + "\n")); err != nil {
+				_ = tmpFile.Close()
+				return err
+			}
+			if err := tmpFile.Chmod(mode); err != nil {
+				_ = tmpFile.Close()
+				return err
+			}
+			if err := tmpFile.Sync(); err != nil {
+				_ = tmpFile.Close()
+				return err
+			}
+			return tmpFile.Close()
+		}()
+		if writeErr != nil {
+			_ = os.Remove(tmp)
+			s.show(ctx, fmt.Sprintf("failed to write SOUL.md: %v", writeErr))
+			return nil
+		}
+		if err := os.Rename(tmp, dst); err != nil {
+			_ = os.Remove(tmp)
 			s.show(ctx, fmt.Sprintf("failed to save SOUL.md: %v", err))
 			return nil
 		}

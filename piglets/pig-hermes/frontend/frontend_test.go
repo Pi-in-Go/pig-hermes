@@ -204,6 +204,7 @@ func TestMarkdownWrappingFencesAndInlineStyling(t *testing.T) {
 }
 
 func TestToolCardRendersColoredUnifiedDiff(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	p := defaultPalette()
 	tc := fe.ToolCard{
 		Name:   "patch",
@@ -290,6 +291,7 @@ func TestHelpHintBoxAndStartupResourcePanel(t *testing.T) {
 }
 
 func TestAltScreenFullBgPaintAndClose(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	var buf bytes.Buffer
 	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 80})
 	if err != nil {

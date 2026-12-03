@@ -516,7 +516,10 @@ func (s *state) resolveBackend() (string, backendConfig, error) {
 	}
 }
 
-func buildBackendExecCommand(backend string, bcfg backendConfig, runCmd, workdir string) *exec.Cmd {
+func buildBackendExecCommand(ctx context.Context, backend string, bcfg backendConfig, runCmd, workdir string) *exec.Cmd {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	switch backend {
 	case "docker":
 		args := []string{"exec"}
@@ -524,7 +527,7 @@ func buildBackendExecCommand(backend string, bcfg backendConfig, runCmd, workdir
 			args = append(args, "-w", workdir)
 		}
 		args = append(args, bcfg.dockerContainer, "/bin/sh", "-c", runCmd)
-		return exec.Command("docker", args...)
+		return exec.CommandContext(ctx, "docker", args...)
 	case "ssh":
 		args := []string{"-o", "BatchMode=yes"}
 		if bcfg.sshPort != "" {
@@ -539,10 +542,10 @@ func buildBackendExecCommand(backend string, bcfg backendConfig, runCmd, workdir
 			remoteCmd = fmt.Sprintf("cd %s && %s", shellQuoteSingle(workdir), runCmd)
 		}
 		args = append(args, target, remoteCmd)
-		return exec.Command("ssh", args...)
+		return exec.CommandContext(ctx, "ssh", args...)
 	default:
 		shell, args := shellCommand(runCmd)
-		cmd := exec.Command(shell, args...)
+		cmd := exec.CommandContext(ctx, shell, args...)
 		cmd.Dir = workdir
 		return cmd
 	}
@@ -576,7 +579,7 @@ func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfi
 		}()
 	}
 
-	cmd := buildBackendExecCommand(backend, bcfg, runCmd, workdir)
+	cmd := buildBackendExecCommand(execCtx, backend, bcfg, runCmd, workdir)
 	cmd.Env = scrubbedTerminalEnv(os.Environ())
 	cmd.WaitDelay = 2 * time.Second
 	setProcGroup(cmd)

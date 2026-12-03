@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -360,11 +361,11 @@ func TestTerminalBackendSafetyRefusalAndEnvScrubbing(t *testing.T) {
 	}
 
 	// Configured docker/ssh builds proper dispatch command.
-	dockerCmd := buildBackendExecCommand("docker", backendConfig{dockerContainer: "hermes-box"}, "id", "/app")
+	dockerCmd := buildBackendExecCommand(context.Background(), "docker", backendConfig{dockerContainer: "hermes-box"}, "id", "/app")
 	if filepath.Base(dockerCmd.Path) != "docker" || !strings.Contains(strings.Join(dockerCmd.Args, " "), "exec -w /app hermes-box /bin/sh -c id") {
 		t.Fatalf("unexpected docker exec command: %q %v", dockerCmd.Path, dockerCmd.Args)
 	}
-	sshCmd := buildBackendExecCommand("ssh", backendConfig{sshHost: "dev.internal", sshUser: "alice", sshPort: "2222"}, "id", "/srv")
+	sshCmd := buildBackendExecCommand(context.Background(), "ssh", backendConfig{sshHost: "dev.internal", sshUser: "alice", sshPort: "2222"}, "id", "/srv")
 	if filepath.Base(sshCmd.Path) != "ssh" || !strings.Contains(strings.Join(sshCmd.Args, " "), "-p 2222 alice@dev.internal") {
 		t.Fatalf("unexpected ssh command: %q %v", sshCmd.Path, sshCmd.Args)
 	}

@@ -89,6 +89,7 @@ func TestThemeFidelitySkyAndCrimson(t *testing.T) {
 }
 
 func TestDAGPagerComponentRenderAndNavigation(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	surf, _, _ := newTestSurface(t)
 
 	// Seed a diamond DAG: plan (completed) -> {api (running), ui (pending)} -> ship (pending)
@@ -314,6 +315,7 @@ func TestLiveRefreshSetInvalidateAndDispose(t *testing.T) {
 }
 
 func TestBotsBoardComponent3LevelDrilldown(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	surf, _, hermesHome := newTestSurface(t)
 
 	// Create a second profile with MEMORY.md and USER.md so gauges and multi-profile cards are populated.
@@ -498,6 +500,7 @@ INSERT INTO messages (session_id, role, content, timestamp) VALUES ('sqlite-sess
 }
 
 func TestModelTableComponentEditSaveAndCancel(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	surf, omhHome, _ := newTestSurface(t)
 
 	// Configure only Anthropic provider so non-Claude models get flagged with red `!`.

@@ -62,6 +62,7 @@ func newTestChromeState(t *testing.T) (*state, paths.ProfilePaths) {
 }
 
 func TestRenderHermesHeaderWideAndNarrow(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	st, _ := newTestChromeState(t)
 
 	// Wide (>= 76): rounded Unicode 2-column bordered box
@@ -587,6 +588,7 @@ func TestChromeLifecycleAndIndicatorCommand(t *testing.T) {
 }
 
 func TestToolRenderShellSelfAndExpandedDiff(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
 	st, _ := newTestChromeState(t)
 
 	tr := st.toolRendererResolver("read_file", func() *sdk.ToolRenderers { return nil })

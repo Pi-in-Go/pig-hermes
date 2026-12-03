@@ -268,6 +268,9 @@ func safeHasUI(ctx sdk.Context) (ok bool) {
 const ansiReset = "\x1b[0m"
 
 func hexToANSI(hex string) string {
+	if os.Getenv("NO_COLOR") != "" {
+		return ""
+	}
 	s := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(hex), "#"))
 	if len(s) != 6 {
 		return ""

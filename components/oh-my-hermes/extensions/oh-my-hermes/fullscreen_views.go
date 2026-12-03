@@ -46,8 +46,8 @@ func parseHexRGB(hex string) (uint8, uint8, uint8, bool) {
 }
 
 func ansiHex(hex, text string) string {
-	if text == "" {
-		return ""
+	if text == "" || os.Getenv("NO_COLOR") != "" {
+		return text
 	}
 	r, g, b, ok := parseHexRGB(hex)
 	if !ok {
@@ -57,8 +57,8 @@ func ansiHex(hex, text string) string {
 }
 
 func ansiBoldHex(hex, text string) string {
-	if text == "" {
-		return ""
+	if text == "" || os.Getenv("NO_COLOR") != "" {
+		return text
 	}
 	r, g, b, ok := parseHexRGB(hex)
 	if !ok {

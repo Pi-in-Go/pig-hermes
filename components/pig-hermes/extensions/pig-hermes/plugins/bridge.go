@@ -90,6 +90,7 @@ type rpcResponse struct {
 type Worker struct {
 	key    string
 	cmd    *exec.Cmd
+	cancel context.CancelFunc
 	stdin  io.WriteCloser
 	stdout io.ReadCloser
 
@@ -105,7 +106,10 @@ type Worker struct {
 }
 
 // StartWorker spawns a python3 worker subprocess running workerScript.
-func StartWorker(pythonBin, pluginKey, workdir string, env []string) (*Worker, error) {
+func StartWorker(ctx context.Context, pythonBin, pluginKey, workdir string, env []string) (*Worker, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if strings.TrimSpace(pythonBin) == "" {
 		bin, err := findPython3()
 		if err != nil {
@@ -113,7 +117,8 @@ func StartWorker(pythonBin, pluginKey, workdir string, env []string) (*Worker, e
 		}
 		pythonBin = bin
 	}
-	cmd := exec.Command(pythonBin, "-u", "-c", workerScript)
+	workerCtx, cancel := context.WithCancel(ctx)
+	cmd := exec.CommandContext(workerCtx, pythonBin, "-u", "-c", workerScript)
 	if workdir != "" {
 		cmd.Dir = workdir
 	}
@@ -123,14 +128,17 @@ func StartWorker(pythonBin, pluginKey, workdir string, env []string) (*Worker, e
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
+		cancel()
 		return nil, fmt.Errorf("plugin %q stdin pipe: %w", pluginKey, err)
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		cancel()
 		_ = stdin.Close()
 		return nil, fmt.Errorf("plugin %q stdout pipe: %w", pluginKey, err)
 	}
 	if err := cmd.Start(); err != nil {
+		cancel()
 		_ = stdin.Close()
 		_ = stdout.Close()
 		return nil, fmt.Errorf("plugin %q start python3: %w", pluginKey, err)
@@ -139,6 +147,7 @@ func StartWorker(pythonBin, pluginKey, workdir string, env []string) (*Worker, e
 	w := &Worker{
 		key:     pluginKey,
 		cmd:     cmd,
+		cancel:  cancel,
 		stdin:   stdin,
 		stdout:  stdout,
 		pending: make(map[int64]chan rpcResponse),
@@ -285,6 +294,9 @@ func (w *Worker) Close() error {
 		}
 		w.closed.Store(true)
 		_ = w.stdin.Close()
+		if w.cancel != nil {
+			w.cancel()
+		}
 
 		waitDone := make(chan struct{})
 		go func() {
@@ -468,7 +480,7 @@ func (m *Manager) loadPythonPlugin(ext *sdk.Extension, pythonBin string, info Pl
 		"HERMES_HOME=" + m.paths.Home,
 		"HERMES_PROFILE=" + m.paths.ProfileName,
 	}
-	w, err := StartWorker(pythonBin, key, info.Manifest.Dir, extraEnv)
+	w, err := StartWorker(context.Background(), pythonBin, key, info.Manifest.Dir, extraEnv)
 	if err != nil {
 		m.markLoaded(key, nil, nil, nil, nil, err.Error())
 		return

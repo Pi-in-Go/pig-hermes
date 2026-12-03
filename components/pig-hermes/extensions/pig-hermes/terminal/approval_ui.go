@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"unicode/utf8"
 
@@ -388,6 +389,9 @@ func wrapApprovalLines(text string, width int) []string {
 }
 
 func approvalColor(hex string) string {
+	if os.Getenv("NO_COLOR") != "" {
+		return ""
+	}
 	s := strings.TrimPrefix(strings.TrimSpace(hex), "#")
 	if len(s) != 6 {
 		return ""
