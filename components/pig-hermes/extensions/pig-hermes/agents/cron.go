@@ -1011,9 +1011,175 @@ func ComputeNextRun(sched CronSchedule, from time.Time) (*time.Time, error) {
 	}
 }
 
-// --- cronjob_manage Tool Registration ---
+// --- In-Session Cron Scheduler Ticker & cronjob_manage Tool Registration ---
+
+const defaultCronTickInterval = 30 * time.Second
+
+// CronScheduler runs a lightweight in-session ticker that evaluates due jobs in
+// CronStore and invokes their prompts while the PiG session is alive.
+type CronScheduler struct {
+	store    *CronStore
+	interval time.Duration
+
+	mu       sync.Mutex
+	active   bool
+	running  map[string]bool
+	stopCh   chan struct{}
+	stopOnce sync.Once
+	session  *sdk.Context
+}
+
+// NewCronScheduler creates an inactive scheduler bound to store.
+func NewCronScheduler(store *CronStore, interval time.Duration) *CronScheduler {
+	if interval <= 0 {
+		interval = defaultCronTickInterval
+	}
+	return &CronScheduler{
+		store:    store,
+		interval: interval,
+		running:  make(map[string]bool),
+	}
+}
+
+// Start launches the background ticker bound to ctx. Calling Start multiple
+// times is a no-op while already active.
+func (s *CronScheduler) Start(ctx sdk.Context) {
+	if s == nil || s.store == nil {
+		return
+	}
+	s.mu.Lock()
+	if s.active {
+		s.mu.Unlock()
+		return
+	}
+	ctxCopy := ctx
+	s.session = &ctxCopy
+	s.stopCh = make(chan struct{})
+	s.stopOnce = sync.Once{}
+	s.active = true
+	stopCh := s.stopCh
+	interval := s.interval
+	s.mu.Unlock()
+
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stopCh:
+				return
+			case <-ticker.C:
+				s.tickOnce()
+			}
+		}
+	}()
+}
+
+// Stop halts the background ticker cleanly.
+func (s *CronScheduler) Stop() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	if !s.active {
+		s.mu.Unlock()
+		return
+	}
+	s.active = false
+	stopCh := s.stopCh
+	s.stopOnce.Do(func() {
+		close(stopCh)
+	})
+	s.mu.Unlock()
+}
+
+// IsActive reports whether the in-session background ticker is currently running.
+func (s *CronScheduler) IsActive() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.active
+}
+
+// Status returns honest metadata about scheduler execution for tool responses.
+func (s *CronScheduler) Status() map[string]any {
+	active := s.IsActive()
+	interval := defaultCronTickInterval
+	if s != nil && s.interval > 0 {
+		interval = s.interval
+	}
+	note := "In-session cron scheduler is not active; jobs are persisted to jobs.json and require an active TUI session, external cron daemon, or manual run_now."
+	if active {
+		note = fmt.Sprintf("In-session cron scheduler is active (checking every %s); jobs run automatically while this session stays open.", interval)
+	}
+	return map[string]any{
+		"scheduler_active":       active,
+		"scheduler_tick_seconds": int(interval.Seconds()),
+		"scheduler_note":         note,
+	}
+}
+
+// tickOnce checks for due enabled jobs and executes each in a background goroutine.
+func (s *CronScheduler) tickOnce() {
+	if s == nil || s.store == nil {
+		return
+	}
+	s.mu.Lock()
+	if !s.active || s.session == nil {
+		s.mu.Unlock()
+		return
+	}
+	ctx := *s.session
+	s.mu.Unlock()
+
+	jobs, err := s.store.List(false)
+	if err != nil {
+		return
+	}
+	now := s.store.now()
+	for _, j := range jobs {
+		if !j.Enabled || j.State != "scheduled" || j.NextRunAt == "" {
+			continue
+		}
+		nextAt, err := parseISO8601(j.NextRunAt, now.Location())
+		if err != nil || nextAt.After(now) {
+			continue
+		}
+		s.mu.Lock()
+		if s.running[j.ID] {
+			s.mu.Unlock()
+			continue
+		}
+		s.running[j.ID] = true
+		s.mu.Unlock()
+
+		jobCopy := j
+		go func() {
+			defer func() {
+				s.mu.Lock()
+				delete(s.running, jobCopy.ID)
+				s.mu.Unlock()
+			}()
+			_ = runCronJobNow(ctx, s.store, &jobCopy)
+		}()
+	}
+}
 
 func registerCronTool(ext *sdk.Extension, store *CronStore) {
+	sched := NewCronScheduler(store, defaultCronTickInterval)
+	ext.OnSessionStart(func(ctx sdk.Context, data map[string]any) (any, error) {
+		if ctx.HasUI() {
+			sched.Start(ctx)
+		}
+		return nil, nil
+	})
+	ext.OnSessionShutdown(func(ctx sdk.Context, data map[string]any) (any, error) {
+		sched.Stop()
+		return nil, nil
+	})
+
 	ext.RegisterTool(sdk.ToolDefinition{
 		Name:          "cronjob_manage",
 		Label:         "Cron Job Manager",
@@ -1056,12 +1222,24 @@ func registerCronTool(ext *sdk.Extension, store *CronStore) {
 			"required": []string{"action"},
 		},
 		Execute: func(ctx sdk.Context, params map[string]any) (any, error) {
-			return executeCronManage(ctx, store, params), nil
+			return executeCronManageWithScheduler(ctx, store, sched, params), nil
 		},
 	})
 }
 
 func executeCronManage(ctx sdk.Context, store *CronStore, params map[string]any) sdk.ToolResult {
+	return executeCronManageWithScheduler(ctx, store, nil, params)
+}
+
+func executeCronManageWithScheduler(ctx sdk.Context, store *CronStore, sched *CronScheduler, params map[string]any) sdk.ToolResult {
+	schedStatus := sched.Status()
+	attachScheduler := func(m map[string]any) map[string]any {
+		for k, v := range schedStatus {
+			m[k] = v
+		}
+		return m
+	}
+
 	action := strings.ToLower(strings.TrimSpace(paramString(params, "action")))
 	switch action {
 	case "create":
@@ -1075,21 +1253,21 @@ func executeCronManage(ctx sdk.Context, store *CronStore, params map[string]any)
 		if err != nil {
 			return errorResult(err.Error())
 		}
-		return jsonResult(map[string]any{
+		return jsonResult(attachScheduler(map[string]any{
 			"success": true,
 			"job":     job,
-		}, false)
+		}), false)
 
 	case "list":
 		jobs, err := store.List(true)
 		if err != nil {
 			return errorResult(err.Error())
 		}
-		return jsonResult(map[string]any{
+		return jsonResult(attachScheduler(map[string]any{
 			"success": true,
 			"jobs":    jobs,
 			"count":   len(jobs),
-		}, false)
+		}), false)
 
 	case "get":
 		jobID := paramString(params, "job_id")
@@ -1097,10 +1275,10 @@ func executeCronManage(ctx sdk.Context, store *CronStore, params map[string]any)
 		if err != nil {
 			return errorResult(err.Error())
 		}
-		return jsonResult(map[string]any{
+		return jsonResult(attachScheduler(map[string]any{
 			"success": true,
 			"job":     job,
-		}, false)
+		}), false)
 
 	case "pause":
 		jobID := paramString(params, "job_id")
@@ -1108,10 +1286,10 @@ func executeCronManage(ctx sdk.Context, store *CronStore, params map[string]any)
 		if err != nil {
 			return errorResult(err.Error())
 		}
-		return jsonResult(map[string]any{
+		return jsonResult(attachScheduler(map[string]any{
 			"success": true,
 			"job":     job,
-		}, false)
+		}), false)
 
 	case "resume":
 		jobID := paramString(params, "job_id")
@@ -1119,10 +1297,10 @@ func executeCronManage(ctx sdk.Context, store *CronStore, params map[string]any)
 		if err != nil {
 			return errorResult(err.Error())
 		}
-		return jsonResult(map[string]any{
+		return jsonResult(attachScheduler(map[string]any{
 			"success": true,
 			"job":     job,
-		}, false)
+		}), false)
 
 	case "remove":
 		jobID := paramString(params, "job_id")
@@ -1130,10 +1308,10 @@ func executeCronManage(ctx sdk.Context, store *CronStore, params map[string]any)
 		if err != nil {
 			return errorResult(err.Error())
 		}
-		return jsonResult(map[string]any{
+		return jsonResult(attachScheduler(map[string]any{
 			"success": true,
 			"removed": removed,
-		}, false)
+		}), false)
 
 	case "run_now", "run":
 		jobID := paramString(params, "job_id")

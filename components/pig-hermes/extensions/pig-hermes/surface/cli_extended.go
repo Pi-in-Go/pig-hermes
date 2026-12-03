@@ -83,7 +83,14 @@ var commonModelPresets = []modelPreset{
 }
 
 func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
-	dir := filepath.Dir(path)
+	// Preserve symlinks: if path is a symlink, write atomically to its resolved target.
+	targetPath := path
+	if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		if resolved, err := filepath.EvalSymlinks(path); err == nil && resolved != "" {
+			targetPath = resolved
+		}
+	}
+	dir := filepath.Dir(targetPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -107,7 +114,7 @@ func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
 		cleanup()
 		return err
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := os.Rename(tmpName, targetPath); err != nil {
 		cleanup()
 		return err
 	}
@@ -182,13 +189,23 @@ type yamlEntry struct {
 	Node *yamlNode
 }
 
+type yamlMutation struct {
+	Op     string // "set_scalar", "set_list", "delete"
+	Path   string
+	Scalar string
+	Items  []string
+}
+
 type yamlNode struct {
-	Kind     yamlKind
-	Scalar   string
-	Quoted   bool
-	EmptyMap bool
-	Items    []string
-	Entries  []*yamlEntry
+	Kind      yamlKind
+	Scalar    string
+	Quoted    bool
+	EmptyMap  bool
+	Items     []string
+	Entries   []*yamlEntry
+	rawSource string
+	hasSource bool
+	mutations []yamlMutation
 }
 
 func newYAMLMap() *yamlNode {
@@ -262,6 +279,7 @@ func (n *yamlNode) setScalarPath(dotted, val string) {
 		cur = next
 	}
 	cur.setChild(parts[len(parts)-1], &yamlNode{Kind: yamlScalar, Scalar: val})
+	n.mutations = append(n.mutations, yamlMutation{Op: "set_scalar", Path: dotted, Scalar: val})
 }
 
 func (n *yamlNode) setListPath(dotted string, items []string) {
@@ -278,11 +296,16 @@ func (n *yamlNode) setListPath(dotted string, items []string) {
 	cp := make([]string, len(items))
 	copy(cp, items)
 	cur.setChild(parts[len(parts)-1], &yamlNode{Kind: yamlList, Items: cp})
+	n.mutations = append(n.mutations, yamlMutation{Op: "set_list", Path: dotted, Items: cp})
 }
 
 func (n *yamlNode) deletePath(dotted string) bool {
 	parts := strings.Split(dotted, ".")
-	return deletePathRec(n, parts)
+	removed := deletePathRec(n, parts)
+	if removed {
+		n.mutations = append(n.mutations, yamlMutation{Op: "delete", Path: dotted})
+	}
+	return removed
 }
 
 func deletePathRec(cur *yamlNode, parts []string) bool {
@@ -311,7 +334,10 @@ func loadYAMLDoc(path string) (*yamlNode, error) {
 		}
 		return nil, err
 	}
-	return parseYAMLDoc(string(raw)), nil
+	doc := parseYAMLDoc(string(raw))
+	doc.rawSource = string(raw)
+	doc.hasSource = true
+	return doc, nil
 }
 
 func preserveFileMode(path string, defaultPerm os.FileMode) os.FileMode {
@@ -322,9 +348,379 @@ func preserveFileMode(path string, defaultPerm os.FileMode) os.FileMode {
 }
 
 func saveYAMLDoc(path string, root *yamlNode) error {
+	if root != nil && root.hasSource {
+		patched := root.rawSource
+		for _, m := range root.mutations {
+			switch m.Op {
+			case "set_scalar":
+				patched = patchYAMLSetScalar(patched, m.Path, m.Scalar)
+			case "set_list":
+				patched = patchYAMLSetList(patched, m.Path, m.Items)
+			case "delete":
+				patched = patchYAMLDeletePath(patched, m.Path)
+			}
+		}
+		root.rawSource = patched
+		root.mutations = nil
+		return atomicWriteFile(path, []byte(patched), preserveFileMode(path, 0o600))
+	}
 	var b strings.Builder
 	renderYAMLNode(&b, root, 0)
 	return atomicWriteFile(path, []byte(b.String()), preserveFileMode(path, 0o600))
+}
+
+// ── Comment- & structure-preserving YAML line patcher ────────────────────────
+
+type yamlKeySpan struct {
+	startLine int
+	endLine   int // exclusive
+	indent    int
+	valuePart string // raw text after ":" (trimmed)
+	comment   string // trailing inline comment if any (including leading space + #)
+	wasQuoted bool
+}
+
+func splitYAMLLines(content string) []string {
+	if content == "" {
+		return nil
+	}
+	trimmed := strings.TrimSuffix(content, "\n")
+	return strings.Split(trimmed, "\n")
+}
+
+func joinYAMLLines(lines []string) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+func yamlLineIndent(line string) int {
+	return len(line) - len(strings.TrimLeft(line, " "))
+}
+
+func isYAMLBlockScalarIndicator(v string) bool {
+	v = strings.TrimSpace(stripSimpleYAMLComment(v))
+	if v == "" {
+		return false
+	}
+	ch := v[0]
+	if ch != '|' && ch != '>' {
+		return false
+	}
+	rest := strings.TrimSpace(v[1:])
+	for i := range len(rest) {
+		c := rest[i]
+		if c != '-' && c != '+' && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// splitYAMLKeyValue parses a mapping line (ignoring list items, comments, and blank lines).
+func splitYAMLKeyValue(line string) (indent int, key, val, inlineComment string, ok bool) {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "- ") || trimmed == "-" {
+		return 0, "", "", "", false
+	}
+	indent = yamlLineIndent(line)
+	colonIdx := strings.IndexByte(trimmed, ':')
+	if colonIdx <= 0 {
+		return 0, "", "", "", false
+	}
+	// Ensure colon is followed by end-of-line or whitespace (not e.g. a URL or unquoted scalar).
+	if colonIdx+1 < len(trimmed) && trimmed[colonIdx+1] != ' ' && trimmed[colonIdx+1] != '\t' {
+		return 0, "", "", "", false
+	}
+	key = strings.TrimSpace(trimmed[:colonIdx])
+	if key == "" || strings.HasPrefix(key, "\"") || strings.HasPrefix(key, "'") {
+		key = unquoteSimpleYAML(key)
+	}
+	rawVal := strings.TrimSpace(trimmed[colonIdx+1:])
+	if rawVal != "" && rawVal[0] != '"' && rawVal[0] != '\'' {
+		if idx := strings.Index(rawVal, " #"); idx >= 0 {
+			inlineComment = rawVal[idx:]
+			rawVal = strings.TrimSpace(rawVal[:idx])
+		} else if strings.HasPrefix(rawVal, "#") {
+			inlineComment = " " + rawVal
+			rawVal = ""
+		}
+	}
+	return indent, key, rawVal, inlineComment, true
+}
+
+// findYAMLBlockEnd returns the exclusive end line of a YAML key block starting at startLine with keyIndent.
+// It skips over block scalars, nested maps, list-of-maps, and indentless sequences belonging to the key,
+// while stopping before trailing blank lines or comments at <= keyIndent that belong to the next sibling.
+func findYAMLBlockEnd(lines []string, startLine, keyIndent int, rawVal string) int {
+	n := len(lines)
+	end := startLine + 1
+	if isYAMLBlockScalarIndicator(rawVal) {
+		// Block scalar continues while non-empty lines are strictly more indented than keyIndent.
+		lastContent := startLine
+		for i := startLine + 1; i < n; i++ {
+			t := strings.TrimSpace(lines[i])
+			if t == "" {
+				continue
+			}
+			if yamlLineIndent(lines[i]) > keyIndent {
+				lastContent = i
+				continue
+			}
+			break
+		}
+		return lastContent + 1
+	}
+	if rawVal != "" {
+		// Single-line scalar/flow value.
+		return end
+	}
+	lastContent := startLine
+	for i := startLine + 1; i < n; i++ {
+		t := strings.TrimSpace(lines[i])
+		if t == "" {
+			continue
+		}
+		ind := yamlLineIndent(lines[i])
+		if ind > keyIndent {
+			lastContent = i
+			continue
+		}
+		// Indentless sequence item at the same indent as its parent key (e.g. `command_allowlist:\n- "foo"`).
+		if ind == keyIndent && (strings.HasPrefix(t, "- ") || t == "-") {
+			lastContent = i
+			continue
+		}
+		break
+	}
+	return lastContent + 1
+}
+
+// findYAMLPath locates the deepest matching prefix of parts within lines[start:end].
+// Returns (matchedSpan, matchedDepth, parentSpan, parentChildIndent).
+func findYAMLPath(lines []string, parts []string) (span *yamlKeySpan, depth int, parent *yamlKeySpan, childIndent int) {
+	curStart := 0
+	curEnd := len(lines)
+	expectedIndent := -1
+	childIndent = 0
+
+	for idx, wantKey := range parts {
+		var found *yamlKeySpan
+		inBlockScalar := false
+		blockScalarIndent := 0
+		for i := curStart; i < curEnd; i++ {
+			line := lines[i]
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+			ind := yamlLineIndent(line)
+			if inBlockScalar {
+				if ind > blockScalarIndent {
+					continue
+				}
+				inBlockScalar = false
+			}
+			// Ignore lines deeper than expected mapping level.
+			if expectedIndent >= 0 && ind > expectedIndent {
+				continue
+			}
+			if expectedIndent >= 0 && ind < expectedIndent {
+				break
+			}
+			kInd, k, v, cmt, ok := splitYAMLKeyValue(line)
+			if !ok {
+				continue
+			}
+			if expectedIndent < 0 {
+				expectedIndent = kInd
+			}
+			if kInd != expectedIndent {
+				continue
+			}
+			if isYAMLBlockScalarIndicator(v) {
+				inBlockScalar = true
+				blockScalarIndent = kInd
+			}
+			if k == wantKey {
+				blkEnd := findYAMLBlockEnd(lines, i, kInd, v)
+				found = &yamlKeySpan{
+					startLine: i,
+					endLine:   blkEnd,
+					indent:    kInd,
+					valuePart: v,
+					comment:   cmt,
+					wasQuoted: isQuotedSimpleYAML(v),
+				}
+				break
+			}
+		}
+		if found == nil {
+			if parent != nil {
+				childIndent = detectYAMLChildIndent(lines, parent.startLine+1, parent.endLine, parent.indent)
+			}
+			return nil, idx, parent, childIndent
+		}
+		parent = found
+		depth = idx + 1
+		curStart = found.startLine + 1
+		curEnd = found.endLine
+		expectedIndent = -1
+	}
+	return parent, len(parts), parent, childIndent
+}
+
+func detectYAMLChildIndent(lines []string, start, end, parentIndent int) int {
+	for i := start; i < end; i++ {
+		t := strings.TrimSpace(lines[i])
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		ind := yamlLineIndent(lines[i])
+		if ind > parentIndent {
+			return ind
+		}
+	}
+	return parentIndent + 2
+}
+
+func patchYAMLSetScalar(content, dotted, val string) string {
+	parts := strings.Split(dotted, ".")
+	if len(parts) == 0 {
+		return content
+	}
+	lines := splitYAMLLines(content)
+	span, depth, parent, childIndent := findYAMLPath(lines, parts)
+
+	if span != nil && depth == len(parts) {
+		pad := strings.Repeat(" ", span.indent)
+		formatted := formatYAMLScalar(val, span.wasQuoted)
+		newLine := fmt.Sprintf("%s%s: %s%s", pad, parts[len(parts)-1], formatted, span.comment)
+		out := make([]string, 0, len(lines)-(span.endLine-span.startLine)+1)
+		out = append(out, lines[:span.startLine]...)
+		out = append(out, newLine)
+		out = append(out, lines[span.endLine:]...)
+		return joinYAMLLines(out)
+	}
+
+	// Build missing nested suffix lines.
+	remaining := parts[depth:]
+	var insert []string
+	baseIndent := 0
+	insertAt := len(lines)
+	replaceParentLine := false
+	if parent != nil && depth > 0 {
+		baseIndent = childIndent
+		insertAt = parent.endLine
+		// If parent was previously a scalar or empty map `{}` (not a block map), turn it into a block map header.
+		if parent.valuePart != "" {
+			replaceParentLine = true
+		}
+	}
+	for i, k := range remaining {
+		pad := strings.Repeat(" ", baseIndent+i*2)
+		if i == len(remaining)-1 {
+			insert = append(insert, fmt.Sprintf("%s%s: %s", pad, k, formatYAMLScalar(val, false)))
+		} else {
+			insert = append(insert, fmt.Sprintf("%s%s:", pad, k))
+		}
+	}
+
+	out := make([]string, 0, len(lines)+len(insert))
+	if replaceParentLine && parent != nil {
+		parentKey := parts[depth-1]
+		parentPad := strings.Repeat(" ", parent.indent)
+		out = append(out, lines[:parent.startLine]...)
+		out = append(out, fmt.Sprintf("%s%s:%s", parentPad, parentKey, parent.comment))
+		out = append(out, insert...)
+		out = append(out, lines[parent.endLine:]...)
+		return joinYAMLLines(out)
+	}
+	out = append(out, lines[:insertAt]...)
+	out = append(out, insert...)
+	out = append(out, lines[insertAt:]...)
+	return joinYAMLLines(out)
+}
+
+func patchYAMLSetList(content, dotted string, items []string) string {
+	parts := strings.Split(dotted, ".")
+	if len(parts) == 0 {
+		return content
+	}
+	lines := splitYAMLLines(content)
+	span, depth, parent, childIndent := findYAMLPath(lines, parts)
+
+	buildListLines := func(key string, indent int, comment string) []string {
+		pad := strings.Repeat(" ", indent)
+		if len(items) == 0 {
+			return []string{fmt.Sprintf("%s%s: []%s", pad, key, comment)}
+		}
+		res := make([]string, 0, len(items)+1)
+		res = append(res, fmt.Sprintf("%s%s:%s", pad, key, comment))
+		for _, item := range items {
+			res = append(res, fmt.Sprintf("%s  - %s", pad, formatYAMLScalar(item, false)))
+		}
+		return res
+	}
+
+	if span != nil && depth == len(parts) {
+		repl := buildListLines(parts[len(parts)-1], span.indent, span.comment)
+		out := make([]string, 0, len(lines)-(span.endLine-span.startLine)+len(repl))
+		out = append(out, lines[:span.startLine]...)
+		out = append(out, repl...)
+		out = append(out, lines[span.endLine:]...)
+		return joinYAMLLines(out)
+	}
+
+	remaining := parts[depth:]
+	var insert []string
+	baseIndent := 0
+	insertAt := len(lines)
+	replaceParentLine := false
+	if parent != nil && depth > 0 {
+		baseIndent = childIndent
+		insertAt = parent.endLine
+		if parent.valuePart != "" {
+			replaceParentLine = true
+		}
+	}
+	for i, k := range remaining {
+		if i == len(remaining)-1 {
+			insert = append(insert, buildListLines(k, baseIndent+i*2, "")...)
+		} else {
+			insert = append(insert, fmt.Sprintf("%s%s:", strings.Repeat(" ", baseIndent+i*2), k))
+		}
+	}
+	out := make([]string, 0, len(lines)+len(insert))
+	if replaceParentLine && parent != nil {
+		parentPad := strings.Repeat(" ", parent.indent)
+		out = append(out, lines[:parent.startLine]...)
+		out = append(out, fmt.Sprintf("%s%s:%s", parentPad, parts[depth-1], parent.comment))
+		out = append(out, insert...)
+		out = append(out, lines[parent.endLine:]...)
+		return joinYAMLLines(out)
+	}
+	out = append(out, lines[:insertAt]...)
+	out = append(out, insert...)
+	out = append(out, lines[insertAt:]...)
+	return joinYAMLLines(out)
+}
+
+func patchYAMLDeletePath(content, dotted string) string {
+	parts := strings.Split(dotted, ".")
+	if len(parts) == 0 {
+		return content
+	}
+	lines := splitYAMLLines(content)
+	span, depth, _, _ := findYAMLPath(lines, parts)
+	if span == nil || depth != len(parts) {
+		return content
+	}
+	out := make([]string, 0, len(lines)-(span.endLine-span.startLine))
+	out = append(out, lines[:span.startLine]...)
+	out = append(out, lines[span.endLine:]...)
+	return joinYAMLLines(out)
 }
 
 func parseYAMLDoc(content string) *yamlNode {

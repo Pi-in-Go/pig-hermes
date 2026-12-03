@@ -793,3 +793,32 @@ func TestThemeAccentANSIIsTruecolor(t *testing.T) {
 		}
 	}
 }
+
+func TestFullscreenDynamicViewHeight(t *testing.T) {
+	// 24-row terminal must clamp cleanly so body + 3 footer rows + overlay chrome fit within 24 rows.
+	h24 := computeFullscreenViewHeight(24)
+	if h24 < 6 || h24+3 > 20 {
+		t.Fatalf("computeFullscreenViewHeight(24) = %d; want compact height fitting 24-row terminal", h24)
+	}
+	// Larger terminal scales up proportionally.
+	h50 := computeFullscreenViewHeight(50)
+	if h50 <= h24 {
+		t.Fatalf("expected 50-row height (%d) > 24-row height (%d)", h50, h24)
+	}
+	// Non-positive falls back to default.
+	if got := computeFullscreenViewHeight(0); got != defaultFullscreenViewHeight {
+		t.Fatalf("computeFullscreenViewHeight(0) = %d, want %d", got, defaultFullscreenViewHeight)
+	}
+
+	surf, _, _ := newTestSurface(t)
+	dag := newDAGPagerComponent(surf, "", 24)
+	defer dag.Dispose()
+	if dag.viewHeight != h24 {
+		t.Fatalf("dagPagerComponent.viewHeight = %d, want %d", dag.viewHeight, h24)
+	}
+	board := newBotsBoardComponent(surf, 24)
+	defer board.Dispose()
+	if board.viewHeight != h24 {
+		t.Fatalf("botsBoardComponent.viewHeight = %d, want %d", board.viewHeight, h24)
+	}
+}

@@ -315,7 +315,7 @@ func (s *surfaceState) runInteractiveDAGOverlay(ctx sdk.Context, runID string) e
 	if ctx.HasUI() {
 		runs, err := s.dags.List()
 		if err == nil && len(runs) > 0 {
-			comp := newDAGPagerComponent(s, runID)
+			comp := newDAGPagerComponent(s, runID, ctx.Height())
 			if handled, err := s.launchFullscreenOverlay(ctx, "OMH / DAG", comp); err == nil && handled {
 				return nil
 			}
@@ -508,7 +508,7 @@ func memoryFileFillPercent(path string, limit int) int {
 
 func (s *surfaceState) runInteractiveBotsOverlay(ctx sdk.Context) error {
 	if ctx.HasUI() {
-		comp := newBotsBoardComponent(s)
+		comp := newBotsBoardComponent(s, ctx.Height())
 		if handled, err := s.launchFullscreenOverlay(ctx, "Hermes bots", comp); err == nil && handled {
 			return nil
 		}

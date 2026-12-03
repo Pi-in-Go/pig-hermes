@@ -502,3 +502,416 @@ func TestCollapsedToolCardPreviewAndExpandHint(t *testing.T) {
 		t.Fatalf("expected collapsed tool preview and expand hint, got:\n%s", plain)
 	}
 }
+
+func TestTabsControlCharsAndEmojiWidthSanitization(t *testing.T) {
+	p := defaultPalette()
+
+	// Tabs expand to 2 spaces and C0/C1 control characters are stripped.
+	if got := sanitizePlain("\tfoo\x07\x1bbar\x7f\u0085baz"); got != "  foobarbaz" {
+		t.Fatalf("sanitizePlain = %q, want %q", got, "  foobarbaz")
+	}
+	if got := visibleWidth("\tAB"); got != 4 {
+		t.Fatalf("visibleWidth(\\tAB) = %d, want 4", got)
+	}
+	// Emoji presentation, CJK wide, and combining marks via sdk/tui.VisibleWidth.
+	if got := visibleWidth("🚀"); got != 2 {
+		t.Fatalf("visibleWidth(🚀) = %d, want 2", got)
+	}
+	if got := visibleWidth("e\u0301"); got != 1 {
+		t.Fatalf("visibleWidth(e+combining acute) = %d, want 1", got)
+	}
+	if got := visibleWidth("漢字"); got != 4 {
+		t.Fatalf("visibleWidth(漢字) = %d, want 4", got)
+	}
+
+	// Code fences with tabs and control chars never overflow width or emit raw tabs/BEL.
+	md := "```go\n\tfmt.Println(\"hi\x07\")\n```"
+	mdLines := renderMarkdownNode(fe.MarkdownText{Role: fe.RoleAssistant, Text: md}, 40, p)
+	for _, l := range mdLines {
+		if strings.ContainsAny(stripANSI(l), "\t\x07\r") {
+			t.Fatalf("code fence leaked raw tab/control char: %q", l)
+		}
+		if w := visibleWidth(l); w > 40 {
+			t.Fatalf("code fence line overflowed width 40 (%d): %q", w, stripANSI(l))
+		}
+	}
+
+	// Diffs and expanded tool output sanitize tabs and control chars.
+	diffLines := renderDiffLines("a.go", "+\tfmt.Println(\x07)\n", 40, p, true)
+	for _, l := range diffLines {
+		if strings.ContainsAny(stripANSI(l), "\t\x07\r") {
+			t.Fatalf("diff leaked raw tab/control char: %q", l)
+		}
+	}
+	tcLines := renderToolCardNode(fe.ToolCard{
+		Name: "bash", Header: "bash", Status: fe.ToolDone, Expanded: true,
+		Output: "\tcol1\tcol2\x07\n",
+	}, 40, p)
+	for _, l := range tcLines {
+		if strings.ContainsAny(stripANSI(l), "\t\x07\r") {
+			t.Fatalf("tool output leaked raw tab/control char: %q", l)
+		}
+	}
+}
+
+func TestAutoWrapAndMouseModeEscapeSequences(t *testing.T) {
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 80})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	openSeq := buf.String()
+	if !strings.Contains(openSeq, "\x1b[?7l") {
+		t.Fatalf("expected auto-wrap disable \\x1b[?7l on enter, got %q", openSeq)
+	}
+	if !strings.Contains(openSeq, "\x1b[?1000h\x1b[?1006h") {
+		t.Fatalf("expected SGR mouse enable on enter, got %q", openSeq)
+	}
+
+	buf.Reset()
+	sess.Suspend()
+	suspSeq := buf.String()
+	if !strings.Contains(suspSeq, "\x1b[?1006l\x1b[?1000l") || !strings.Contains(suspSeq, "\x1b[?7h") {
+		t.Fatalf("expected mouse disable + auto-wrap restore on Suspend, got %q", suspSeq)
+	}
+
+	buf.Reset()
+	sess.Resume()
+	resSeq := buf.String()
+	if !strings.Contains(resSeq, "\x1b[?7l") || !strings.Contains(resSeq, "\x1b[?1000h\x1b[?1006h") {
+		t.Fatalf("expected auto-wrap disable + mouse enable on Resume, got %q", resSeq)
+	}
+
+	buf.Reset()
+	_ = sess.Close()
+	closeSeq := buf.String()
+	if !strings.Contains(closeSeq, "\x1b[?1006l\x1b[?1000l") || !strings.Contains(closeSeq, "\x1b[?7h") {
+		t.Fatalf("expected mouse disable + auto-wrap restore on Close, got %q", closeSeq)
+	}
+
+	// Opt-out via PIG_HERMES_NO_MOUSE=1 suppresses mouse reporting sequences.
+	buf.Reset()
+	noMouseSess, err := Frontend().Open(fe.Env{
+		Out:     &buf,
+		Columns: 80,
+		Getenv: func(k string) string {
+			if k == "PIG_HERMES_NO_MOUSE" {
+				return "1"
+			}
+			return ""
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open no-mouse: %v", err)
+	}
+	defer func() { _ = noMouseSess.Close() }()
+	if strings.Contains(buf.String(), "\x1b[?1000h") || strings.Contains(buf.String(), "\x1b[?1006h") {
+		t.Fatalf("expected PIG_HERMES_NO_MOUSE=1 to suppress mouse reporting, got %q", buf.String())
+	}
+}
+
+func TestSelectorMultilineTitleDescriptionConfirmAndWindowing(t *testing.T) {
+	p := defaultPalette()
+	items := make([]fe.SelectorItem, 25)
+	for i := range items {
+		items[i] = fe.SelectorItem{
+			ID:    "item-" + string(rune('A'+i)),
+			Label: "Option " + string(rune('A'+i)),
+		}
+	}
+	sel := fe.Selector{
+		Title:       "Approve command execution?\nSecond title line that should wrap cleanly",
+		Description: "Line one of approval description.\nLine two with extra details that wrap across multiple rows in the selector dialog.",
+		Tabs: []fe.SelectorTab{
+			{ID: "all", Label: "All"},
+			{ID: "safe", Label: "Safe"},
+		},
+		Tab:        "all",
+		Searchable: true,
+		Query:      "opt",
+		Confirm:    "Delete selected entry?\nThis action cannot be undone.",
+		Loading:    true,
+		Status:     "Showing filtered results\nPress Tab to switch scope",
+		Selected:   items[12].ID,
+		Items:      items,
+	}
+	lines := renderSelectorFloatBox(sel, 56, p)
+	for _, l := range lines {
+		if strings.Contains(l, "\n") || strings.Contains(l, "\r") {
+			t.Fatalf("selector row contains raw newline: %q", l)
+		}
+	}
+	plain := stripANSI(strings.Join(lines, "\n"))
+	for _, want := range []string{
+		"Approve command execution?",
+		"Second title line",
+		"Line one of approval description.",
+		"Line two with extra details",
+		"[All]",
+		"Safe",
+		"❯ opt",
+		"Delete selected entry?",
+		"This action cannot be undone.",
+		"Loading…",
+		"↑ 4 more",
+		"↓ 5 more",
+		"Showing filtered results",
+		"Press Tab to switch scope",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("selector missing %q in:\n%s", want, plain)
+		}
+	}
+}
+
+func TestTallDockPreservesTopRowsAndOverlayNoExcessiveClipping(t *testing.T) {
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 60})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	s := sess.(*session)
+	s.mu.Lock()
+	s.rows = 10
+	s.mu.Unlock()
+
+	// Build a tall dock widget (like OMH /dag or /bots) exceeding 10 rows.
+	dockLines := make([]string, 20)
+	dockLines[0] = "DAG HEADER ROW 0"
+	for i := 1; i < len(dockLines); i++ {
+		dockLines[i] = "dag node row"
+	}
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "dock", Index: 0, Node: fe.Lines{Lines: dockLines}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply tall dock: %v", err)
+	}
+	s.mu.Lock()
+	frame := s.composeFrameLocked(60, 10)
+	s.mu.Unlock()
+	if len(frame) != 10 {
+		t.Fatalf("expected 10 frame rows, got %d", len(frame))
+	}
+	if !strings.Contains(stripANSI(frame[0]), "DAG HEADER ROW 0") {
+		t.Fatalf("expected tall dock to preserve top header row, got row 0 = %q", stripANSI(frame[0]))
+	}
+	if !strings.Contains(stripANSI(frame[9]), "more dock rows") {
+		t.Fatalf("expected truncation indicator on bottom row of tall dock, got %q", stripANSI(frame[9]))
+	}
+
+	// Wide overlay (58 cols in 60-col terminal) must NOT be wrapped in a 6-cell FloatBox that clips it.
+	wideLine := strings.Repeat("X", 58)
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "dock", Index: 0, Node: fe.Lines{Lines: nil}},
+			{Kind: fe.Insert, Region: fe.RegionOverlay, ID: "overlay.1", Index: 0, Node: fe.Overlay{
+				Lines: []string{wideLine},
+				Width: 58,
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply wide overlay: %v", err)
+	}
+	s.mu.Lock()
+	ovFrame := s.composeFrameLocked(60, 10)
+	s.mu.Unlock()
+	joinedOv := stripANSI(strings.Join(ovFrame, "\n"))
+	if !strings.Contains(joinedOv, wideLine) {
+		t.Fatalf("wide overlay line was clipped by FloatBox overhead:\n%s", joinedOv)
+	}
+}
+
+func TestKittyKeysAndReleaseIgnored(t *testing.T) {
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 80})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	s := sess.(*session)
+	s.mu.Lock()
+	s.rows = 14
+	s.mu.Unlock()
+
+	var submitted *fe.FormSubmit
+	s.env.SubmitForm = func(sub fe.FormSubmit) { submitted = &sub }
+
+	lines := make([]string, 30)
+	for i := range lines {
+		lines[i] = "line"
+	}
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "m1", Index: 0, Node: fe.Lines{Lines: lines}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	// Kitty key-release event must be ignored (not handled).
+	if sess.HandleInput("\x1b[5;1:3~") {
+		t.Fatalf("expected Kitty PgUp release event to be ignored")
+	}
+	// Kitty PgUp with NumLock bit (1+128=129) + repeat event type (:2) must scroll.
+	if !sess.HandleInput("\x1b[5;129:2~") || s.scrollOffset <= 0 {
+		t.Fatalf("expected Kitty NumLock+repeat PgUp to scroll, scrollOffset=%d", s.scrollOffset)
+	}
+	// Kitty End (\x1b[1;129F) jumps to bottom.
+	if !sess.HandleInput("\x1b[1;129F") || s.scrollOffset != 0 {
+		t.Fatalf("expected Kitty NumLock End to jump to latest, scrollOffset=%d", s.scrollOffset)
+	}
+
+	// Kitty Esc (\x1b[27u) cancels an active FormCard, while Esc release (\x1b[27;1:3u) is ignored.
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "fc1", Index: 1, Node: fe.FormCard{
+				FormID: "f-kitty",
+				Title:  "Confirm",
+				Sections: []fe.FormSection{{
+					ID:     "s1",
+					Fields: []fe.FormField{{ID: "ok", Kind: "radio", Options: []fe.FormOption{{Value: "yes", Label: "Yes"}}}},
+				}},
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply FormCard: %v", err)
+	}
+	if sess.HandleInput("\x1b[27;1:3u") {
+		t.Fatalf("expected Kitty Esc release to be ignored")
+	}
+	if submitted != nil {
+		t.Fatalf("Esc release must not cancel form")
+	}
+	if !sess.HandleInput("\x1b[27u") {
+		t.Fatalf("expected Kitty Esc press \\x1b[27u to cancel form")
+	}
+	if submitted == nil || submitted.Submitted || submitted.FormID != "f-kitty" {
+		t.Fatalf("expected cancelled FormSubmit, got %+v", submitted)
+	}
+}
+
+func TestFormCardMultiFieldNavigationDefaultsAndEditorGuard(t *testing.T) {
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 80})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	var submitted *fe.FormSubmit
+	s := sess.(*session)
+	s.env.SubmitForm = func(sub fe.FormSubmit) { submitted = &sub }
+
+	card := fe.FormCard{
+		FormID: "multi-1",
+		Title:  "Deploy Config",
+		Sections: []fe.FormSection{{
+			ID: "s1",
+			Fields: []fe.FormField{
+				{
+					ID:      "env",
+					Kind:    "radio",
+					Label:   "Environment",
+					Default: "staging",
+					Options: []fe.FormOption{
+						{Value: "dev", Label: "Dev"},
+						{Value: "staging", Label: "Staging"},
+						{Value: "prod", Label: "Prod"},
+					},
+				},
+				{
+					ID:      "flags",
+					Kind:    "checkbox",
+					Label:   "Flags",
+					Default: []string{"dry-run"},
+					Options: []fe.FormOption{
+						{Value: "dry-run", Label: "Dry Run"},
+						{Value: "verbose", Label: "Verbose"},
+					},
+				},
+				{
+					ID:      "tag",
+					Kind:    "text",
+					Label:   "Release Tag",
+					Default: "v1.",
+				},
+				{
+					ID:      "replicas",
+					Kind:    "number",
+					Label:   "Replicas",
+					Default: 2,
+				},
+			},
+		}},
+	}
+
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "fc", Index: 0, Node: card},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "typing", Cursor: 6, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	// When dock editor has text, j/k/space must NOT be stolen by the form.
+	if sess.HandleInput("j") || sess.HandleInput("k") || sess.HandleInput(" ") {
+		t.Fatalf("form must not steal j/k/space when editor has active text")
+	}
+
+	// Clear editor text so form interaction is active.
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Clear editor: %v", err)
+	}
+
+	// Default "staging" should be active (optIdx == 1). Press Down to select "prod", Tab to flags.
+	if !sess.HandleInput("\x1b[B") || !sess.HandleInput(" ") {
+		t.Fatalf("expected Down+Space on radio field")
+	}
+	if !sess.HandleInput("\t") {
+		t.Fatalf("expected Tab to advance to checkbox field")
+	}
+	// Move to second checkbox ("verbose") and toggle it on (keeping default "dry-run").
+	if !sess.HandleInput("\x1b[B") || !sess.HandleInput(" ") {
+		t.Fatalf("expected Down+Space on checkbox field")
+	}
+	// Tab to text field (default "v1."), type "2".
+	if !sess.HandleInput("\t") || !sess.HandleInput("2") {
+		t.Fatalf("expected Tab and typing on text field")
+	}
+	// Enter on non-last field advances to number field (default "2"), backspace and type "5", then Enter submits.
+	if !sess.HandleInput("\r") {
+		t.Fatalf("expected Enter on text field to advance to number field")
+	}
+	if submitted != nil {
+		t.Fatalf("Enter on non-last field must advance, not submit early")
+	}
+	if !sess.HandleInput("\x7f") || !sess.HandleInput("5") || !sess.HandleInput("\r") {
+		t.Fatalf("expected Backspace, '5', Enter on last number field")
+	}
+	if submitted == nil || !submitted.Submitted {
+		t.Fatalf("expected submitted FormSubmit, got %+v", submitted)
+	}
+	if submitted.Values["env"] != "prod" {
+		t.Fatalf("env = %v, want prod", submitted.Values["env"])
+	}
+	flags, _ := submitted.Values["flags"].([]string)
+	if len(flags) != 2 || flags[0] != "dry-run" || flags[1] != "verbose" {
+		t.Fatalf("flags = %#v, want [dry-run verbose]", submitted.Values["flags"])
+	}
+	if submitted.Values["tag"] != "v1.2" {
+		t.Fatalf("tag = %v, want v1.2", submitted.Values["tag"])
+	}
+	if submitted.Values["replicas"] != float64(5) {
+		t.Fatalf("replicas = %#v, want float64(5)", submitted.Values["replicas"])
+	}
+}

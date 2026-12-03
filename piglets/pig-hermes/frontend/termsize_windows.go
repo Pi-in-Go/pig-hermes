@@ -4,6 +4,7 @@ package frontend
 
 import (
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -51,5 +52,25 @@ func queryTerminalSize() (cols, rows int, ok bool) {
 }
 
 func watchResize(onResize func()) func() {
-	return func() {}
+	done := make(chan struct{})
+	go func() {
+		lastCols, lastRows, lastOK := queryTerminalSize()
+		ticker := time.NewTicker(200 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				c, r, ok := queryTerminalSize()
+				if ok && (!lastOK || c != lastCols || r != lastRows) {
+					lastCols, lastRows, lastOK = c, r, true
+					onResize()
+				}
+			}
+		}
+	}()
+	return func() {
+		close(done)
+	}
 }

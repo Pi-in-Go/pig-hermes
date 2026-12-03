@@ -18,11 +18,13 @@ package frontend
 
 import (
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
 )
 
 // Frontend is the member's factory, the symbol the Piglet build registers.
@@ -89,8 +91,8 @@ type formState struct {
 	optIdx     int
 	multiCheck map[string]map[string]bool // fieldID -> optionValue -> checked
 	singlePick map[string]string          // fieldID -> optionValue
+	textVal    map[string]string          // fieldID -> text/number value
 }
-
 type session struct {
 	mu sync.Mutex
 
@@ -155,11 +157,22 @@ func (s *session) StructuredTranscript() fe.StructuredTranscriptOptions {
 	}
 }
 
+func (s *session) mouseEnabled() bool {
+	if s.env.Getenv != nil && s.env.Getenv("PIG_HERMES_NO_MOUSE") == "1" {
+		return false
+	}
+	return true
+}
+
 func (s *session) enterAltScreenLocked() {
 	if s.inAltScr || s.env.Out == nil {
 		return
 	}
-	_, _ = io.WriteString(s.env.Out, "\x1b[?1049h\x1b[2J\x1b[H")
+	seq := "\x1b[?1049h\x1b[?7l\x1b[2J\x1b[H"
+	if s.mouseEnabled() {
+		seq += "\x1b[?1000h\x1b[?1006h"
+	}
+	_, _ = io.WriteString(s.env.Out, seq)
 	s.inAltScr = true
 }
 
@@ -167,10 +180,14 @@ func (s *session) leaveAltScreenLocked() {
 	if !s.inAltScr || s.env.Out == nil {
 		return
 	}
-	_, _ = io.WriteString(s.env.Out, "\x1b[?25h\x1b[?1049l")
+	seq := ""
+	if s.mouseEnabled() {
+		seq += "\x1b[?1006l\x1b[?1000l"
+	}
+	seq += "\x1b[?7h\x1b[?25h\x1b[?1049l"
+	_, _ = io.WriteString(s.env.Out, seq)
 	s.inAltScr = false
 }
-
 func (s *session) InputReady() {}
 
 func (s *session) Columns() (main, dock int) {
@@ -199,12 +216,15 @@ func (s *session) HandleInput(data string) bool {
 	if isTerminalQueryResponse(data) {
 		return false
 	}
+	// Ignore Kitty key-release events so they never trigger duplicate actions.
+	if tui.IsKeyRelease(data) {
+		return false
+	}
 	s.mu.Lock()
 	if s.closed || s.suspended {
 		s.mu.Unlock()
 		return false
 	}
-
 	// Never hijack active PiG Selector, Settings, or Overlay modals.
 	if _, ok := s.findSelectorLocked(); ok {
 		s.mu.Unlock()
@@ -266,24 +286,23 @@ func (s *session) parseScrollInputLocked(data string) (delta int, jumpBottom boo
 		editorEmpty = false
 	}
 
-	switch data {
-	case "\x1b[5~", "\x1b[1;2A": // PgUp, Shift+Up
+	switch {
+	case tui.MatchesKey(data, tui.Key.PageUp) || tui.MatchesKey(data, tui.Key.Shift(tui.Key.Up)):
 		if s.maxScroll > 0 || s.scrollOffset > 0 {
 			return halfPage, false, true
 		}
 		return 0, false, false
-	case "\x1b[6~", "\x1b[1;2B": // PgDn, Shift+Down
+	case tui.MatchesKey(data, tui.Key.PageDown) || tui.MatchesKey(data, tui.Key.Shift(tui.Key.Down)):
 		if s.maxScroll > 0 || s.scrollOffset > 0 {
 			return -halfPage, false, true
 		}
 		return 0, false, false
-	case "\x1b[F", "\x1b[4~", "\x1bOF": // End when scrolled up and editor empty
+	case tui.MatchesKey(data, tui.Key.End):
 		if editorEmpty && s.scrollOffset > 0 {
 			return 0, true, true
 		}
 		return 0, false, false
 	}
-
 	// SGR mouse wheel: \x1b[<64;x;yM (wheel up) / \x1b[<65;x;yM (wheel down).
 	if strings.HasPrefix(data, "\x1b[<") && (strings.HasSuffix(data, "M") || strings.HasSuffix(data, "m")) {
 		body := data[3 : len(data)-1]
@@ -353,13 +372,20 @@ func (s *session) Apply(frame fe.Frame) error {
 	if s.closed {
 		return nil
 	}
+	// Refresh terminal size on Apply as a fallback when resize signals are unavailable.
+	if c, r, ok := queryTerminalSize(); ok && c > 0 && r > 0 {
+		if c != s.cols || r != s.rows {
+			s.cols = c
+			s.rows = r
+			s.prevLines = nil
+		}
+	}
 	if frame.Theme != nil {
 		s.theme = paletteFromTheme(frame.Theme)
 	}
 	for _, op := range frame.Ops {
 		s.applyOpLocked(op)
 	}
-	// Sync spinner ticker with Working node presence.
 	if w, ok := s.findWorkingLocked(); ok {
 		interval := w.Interval
 		if interval < 80*time.Millisecond {
@@ -485,6 +511,18 @@ func flattenFormFields(card fe.FormCard) []fe.FormField {
 	return fields
 }
 
+func isTextFormField(f fe.FormField) bool {
+	if len(f.Options) > 0 {
+		return false
+	}
+	switch strings.ToLower(f.Kind) {
+	case "text", "textarea", "number", "":
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *session) ensureFormStateLocked(card fe.FormCard) {
 	if s.form.formID == card.FormID {
 		return
@@ -493,15 +531,63 @@ func (s *session) ensureFormStateLocked(card fe.FormCard) {
 		formID:     card.FormID,
 		multiCheck: make(map[string]map[string]bool),
 		singlePick: make(map[string]string),
+		textVal:    make(map[string]string),
 	}
-	for _, f := range flattenFormFields(card) {
+	fields := flattenFormFields(card)
+	for _, f := range fields {
 		if strings.EqualFold(f.Kind, "checkbox") {
-			s.form.multiCheck[f.ID] = make(map[string]bool)
+			m := make(map[string]bool)
+			switch def := f.Default.(type) {
+			case []string:
+				for _, v := range def {
+					m[v] = true
+				}
+			case []any:
+				for _, v := range def {
+					if sv, ok := v.(string); ok {
+						m[sv] = true
+					}
+				}
+			case string:
+				if def != "" {
+					m[def] = true
+				}
+			}
+			s.form.multiCheck[f.ID] = m
 		} else if len(f.Options) > 0 {
 			if def, ok := f.Default.(string); ok && def != "" {
 				s.form.singlePick[f.ID] = def
 			} else {
 				s.form.singlePick[f.ID] = f.Options[0].Value
+			}
+		} else {
+			switch def := f.Default.(type) {
+			case string:
+				s.form.textVal[f.ID] = def
+			case int:
+				s.form.textVal[f.ID] = strconv.Itoa(def)
+			case int64:
+				s.form.textVal[f.ID] = strconv.FormatInt(def, 10)
+			case float64:
+				s.form.textVal[f.ID] = strconv.FormatFloat(def, 'f', -1, 64)
+			}
+		}
+	}
+	if len(fields) > 0 {
+		s.syncFormOptIdxLocked(fields[0])
+	}
+}
+
+func (s *session) syncFormOptIdxLocked(f fe.FormField) {
+	s.form.optIdx = 0
+	if len(f.Options) == 0 || strings.EqualFold(f.Kind, "checkbox") {
+		return
+	}
+	if cur := s.form.singlePick[f.ID]; cur != "" {
+		for i, opt := range f.Options {
+			if opt.Value == cur {
+				s.form.optIdx = i
+				return
 			}
 		}
 	}
@@ -513,24 +599,140 @@ func (s *session) handleFormInputLocked(card fe.FormCard, data string) (bool, *f
 	if len(fields) == 0 {
 		return false, nil
 	}
-	if s.form.fieldIdx >= len(fields) {
+	if s.form.fieldIdx < 0 || s.form.fieldIdx >= len(fields) {
 		s.form.fieldIdx = 0
 	}
 	f := fields[s.form.fieldIdx]
-	switch data {
-	case "\x1b": // Esc cancels form
+
+	// When the dock editor has non-empty text, don't steal typing keys (j/k/space/text)
+	// from the editor; only Esc/Tab/Shift+Tab/arrows/Enter remain active for the form.
+	editorHasText := false
+	if ed, hasEd := s.findEditorLocked(); hasEd && ed.Text != "" {
+		editorHasText = true
+	}
+
+	// Esc cancels form (supports both legacy \x1b and Kitty CSI-u \x1b[27u).
+	if tui.MatchesKey(data, tui.Key.Escape) {
 		return true, &fe.FormSubmit{FormID: card.FormID, Submitted: false}
-	case "\x1b[A", "k": // Up
-		if s.form.optIdx > 0 {
+	}
+
+	// Tab / Shift+Tab navigate between fields.
+	if tui.MatchesKey(data, tui.Key.Tab) {
+		if len(fields) > 1 {
+			s.form.fieldIdx = (s.form.fieldIdx + 1) % len(fields)
+			s.syncFormOptIdxLocked(fields[s.form.fieldIdx])
+		}
+		return true, nil
+	}
+	if tui.MatchesKey(data, tui.Key.Shift(tui.Key.Tab)) {
+		if len(fields) > 1 {
+			s.form.fieldIdx = (s.form.fieldIdx - 1 + len(fields)) % len(fields)
+			s.syncFormOptIdxLocked(fields[s.form.fieldIdx])
+		}
+		return true, nil
+	}
+
+	// Up / Down navigation (crosses field boundaries when reaching top/bottom of a field).
+	isUp := tui.MatchesKey(data, tui.Key.Up) || (!editorHasText && !isTextFormField(f) && data == "k")
+	isDown := tui.MatchesKey(data, tui.Key.Down) || (!editorHasText && !isTextFormField(f) && data == "j")
+	if isUp {
+		if !isTextFormField(f) && s.form.optIdx > 0 {
 			s.form.optIdx--
+		} else if s.form.fieldIdx > 0 {
+			s.form.fieldIdx--
+			prev := fields[s.form.fieldIdx]
+			if len(prev.Options) > 0 {
+				s.form.optIdx = len(prev.Options) - 1
+			} else {
+				s.form.optIdx = 0
+			}
 		}
 		return true, nil
-	case "\x1b[B", "j": // Down
-		if s.form.optIdx+1 < len(f.Options) {
+	}
+	if isDown {
+		if !isTextFormField(f) && s.form.optIdx+1 < len(f.Options) {
 			s.form.optIdx++
+		} else if s.form.fieldIdx+1 < len(fields) {
+			s.form.fieldIdx++
+			s.syncFormOptIdxLocked(fields[s.form.fieldIdx])
 		}
 		return true, nil
-	case " ": // Toggle checkbox or select radio
+	}
+
+	// Enter: on a non-last field, advance to the next field if current field is text/number
+	// or if there are more fields; on the last field (or single-field form), submit.
+	if tui.MatchesKey(data, tui.Key.Enter) {
+		if !isTextFormField(f) && s.form.optIdx >= 0 && s.form.optIdx < len(f.Options) && !strings.EqualFold(f.Kind, "checkbox") {
+			s.form.singlePick[f.ID] = f.Options[s.form.optIdx].Value
+		}
+		if s.form.fieldIdx+1 < len(fields) {
+			s.form.fieldIdx++
+			s.syncFormOptIdxLocked(fields[s.form.fieldIdx])
+			return true, nil
+		}
+		vals := make(map[string]any, len(fields))
+		for _, fld := range fields {
+			if strings.EqualFold(fld.Kind, "checkbox") {
+				var picked []string
+				for _, opt := range fld.Options {
+					if s.form.multiCheck[fld.ID][opt.Value] {
+						picked = append(picked, opt.Value)
+					}
+				}
+				vals[fld.ID] = picked
+			} else if isTextFormField(fld) {
+				raw := s.form.textVal[fld.ID]
+				if strings.EqualFold(fld.Kind, "number") && raw != "" {
+					if n, err := strconv.ParseFloat(raw, 64); err == nil {
+						vals[fld.ID] = n
+					} else {
+						vals[fld.ID] = raw
+					}
+				} else {
+					vals[fld.ID] = raw
+				}
+			} else {
+				vals[fld.ID] = s.form.singlePick[fld.ID]
+			}
+		}
+		return true, &fe.FormSubmit{FormID: card.FormID, Submitted: true, Values: vals}
+	}
+
+	// Text / number field typing (only when dock editor is empty).
+	if isTextFormField(f) && !editorHasText {
+		if tui.MatchesKey(data, tui.Key.Backspace) {
+			cur := []rune(s.form.textVal[f.ID])
+			if len(cur) > 0 {
+				s.form.textVal[f.ID] = string(cur[:len(cur)-1])
+			}
+			return true, nil
+		}
+		ch := ""
+		if decoded, ok := tui.DecodePrintableKey(data); ok {
+			ch = decoded
+		} else if len(data) > 0 && !strings.HasPrefix(data, "\x1b") && data[0] >= 0x20 && data[0] != 0x7f {
+			ch = sanitizePlain(data)
+		}
+		if ch != "" {
+			if strings.EqualFold(f.Kind, "number") {
+				var filtered strings.Builder
+				for _, r := range ch {
+					if (r >= '0' && r <= '9') || r == '.' || r == '-' || r == '+' {
+						filtered.WriteRune(r)
+					}
+				}
+				ch = filtered.String()
+			}
+			if ch != "" {
+				s.form.textVal[f.ID] += ch
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+
+	// Space toggles checkbox or selects radio option (only when editor is empty).
+	if !editorHasText && tui.MatchesKey(data, tui.Key.Space) {
 		if s.form.optIdx >= 0 && s.form.optIdx < len(f.Options) {
 			val := f.Options[s.form.optIdx].Value
 			if strings.EqualFold(f.Kind, "checkbox") {
@@ -543,26 +745,8 @@ func (s *session) handleFormInputLocked(card fe.FormCard, data string) (bool, *f
 			}
 		}
 		return true, nil
-	case "\r", "\n": // Submit
-		if s.form.optIdx >= 0 && s.form.optIdx < len(f.Options) && !strings.EqualFold(f.Kind, "checkbox") {
-			s.form.singlePick[f.ID] = f.Options[s.form.optIdx].Value
-		}
-		vals := make(map[string]any, len(fields))
-		for _, fld := range fields {
-			if strings.EqualFold(fld.Kind, "checkbox") {
-				var picked []string
-				for _, opt := range fld.Options {
-					if s.form.multiCheck[fld.ID][opt.Value] {
-						picked = append(picked, opt.Value)
-					}
-				}
-				vals[fld.ID] = picked
-			} else {
-				vals[fld.ID] = s.form.singlePick[fld.ID]
-			}
-		}
-		return true, &fe.FormSubmit{FormID: card.FormID, Submitted: true, Values: vals}
 	}
+
 	return false, nil
 }
 

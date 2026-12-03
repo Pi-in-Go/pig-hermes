@@ -1035,3 +1035,49 @@ func TestDelegateCallerTaskAndLaneIDsAndLiveControl(t *testing.T) {
 		t.Fatalf("expected error stopping unknown subagent")
 	}
 }
+
+func TestCronSchedulerHonestStatusReporting(t *testing.T) {
+	store := NewCronStore(filepath.Join(t.TempDir(), "cron", "jobs.json"))
+	sched := NewCronScheduler(store, 15*time.Second)
+
+	// Before Start, cronjob_manage honestly reports scheduler_active=false.
+	res := executeCronManageWithScheduler(sdk.Context{}, store, sched, map[string]any{
+		"action":   "create",
+		"name":     "daily-check",
+		"schedule": "every 1h",
+		"prompt":   "check status",
+	})
+	if res.IsError {
+		t.Fatalf("create failed: %s", res.Content)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(res.Content), &payload); err != nil {
+		t.Fatalf("unmarshal create result: %v", err)
+	}
+	if active, _ := payload["scheduler_active"].(bool); active {
+		t.Fatalf("expected scheduler_active=false before Start, got true")
+	}
+	note, _ := payload["scheduler_note"].(string)
+	if !strings.Contains(note, "not active") {
+		t.Fatalf("expected honest inactive scheduler_note, got %q", note)
+	}
+
+	// After Start, scheduler_active=true; after Stop, false again.
+	sched.Start(sdk.Context{})
+	defer sched.Stop()
+	if !sched.IsActive() {
+		t.Fatalf("expected scheduler active after Start")
+	}
+	listRes := executeCronManageWithScheduler(sdk.Context{}, store, sched, map[string]any{"action": "list"})
+	var listPayload map[string]any
+	if err := json.Unmarshal([]byte(listRes.Content), &listPayload); err != nil {
+		t.Fatalf("unmarshal list result: %v", err)
+	}
+	if active, _ := listPayload["scheduler_active"].(bool); !active {
+		t.Fatalf("expected scheduler_active=true while running, got false")
+	}
+	sched.Stop()
+	if sched.IsActive() {
+		t.Fatalf("expected scheduler inactive after Stop")
+	}
+}

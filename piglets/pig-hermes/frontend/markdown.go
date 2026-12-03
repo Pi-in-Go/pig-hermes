@@ -72,7 +72,8 @@ func renderMarkdownLines(src string, contentWidth int, p palette) []string {
 			if innerW < 8 {
 				innerW = 8
 			}
-			chunks := hardWrapPlain(raw, innerW)
+			cleanRaw := sanitizePlain(raw)
+			chunks := hardWrapPlain(cleanRaw, innerW)
 			codeBg := bgSeq(p.codeBg)
 			for _, ch := range chunks {
 				highlighted := highlightCodeLine(ch, fenceLang, p)
@@ -82,7 +83,6 @@ func renderMarkdownLines(src string, contentWidth int, p palette) []string {
 				}
 				out = append(out, codeBg+fgSeq(p.border)+"│ "+highlighted+codeBg+strings.Repeat(" ", pad)+fgSeq(p.border)+" │"+resetAll)
 			}
-			continue
 		}
 
 		if trimmedLine == "" {
@@ -278,6 +278,7 @@ func styleInlineMarkdown(s string, p palette) string {
 // wrapPlainWords wraps plain text at whitespace boundaries to maxW cells,
 // hard-breaking single tokens wider than maxW.
 func wrapPlainWords(s string, maxW int) []string {
+	s = sanitizePlain(s)
 	if maxW <= 1 {
 		return []string{s}
 	}
@@ -342,6 +343,7 @@ func wrapPlainWords(s string, maxW int) []string {
 
 // hardWrapPlain splits s into chunks of at most maxW terminal cells.
 func hardWrapPlain(s string, maxW int) []string {
+	s = sanitizePlain(s)
 	if maxW <= 1 {
 		return []string{s}
 	}
@@ -388,7 +390,7 @@ func renderDiffLines(diffPath, diffText string, width int, p palette, expanded b
 		out = append(out, gutter+fg(p.dim, "diff "+diffPath))
 	}
 	for i := range maxLines {
-		l := rawLines[i]
+		l := sanitizePlain(rawLines[i])
 		clipped := truncatePlain(l, avail)
 		switch {
 		case strings.HasPrefix(l, "+++") || strings.HasPrefix(l, "---"):

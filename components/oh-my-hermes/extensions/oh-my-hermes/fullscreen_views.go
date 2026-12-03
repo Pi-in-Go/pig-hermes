@@ -554,14 +554,35 @@ var (
 	_ sdk.RemoteComponentDisposer    = (*dagPagerComponent)(nil)
 )
 
-func newDAGPagerComponent(s *surfaceState, runID string) *dagPagerComponent {
+const (
+	defaultFullscreenViewHeight = 28
+	minFullscreenViewHeight     = 6
+	maxFullscreenViewHeight     = 60
+	overlayChromeReserveRows    = 8
+)
+
+// computeFullscreenViewHeight derives body viewport height from terminal height
+// so 24-row terminals never clip headers or footers.
+func computeFullscreenViewHeight(termHeight int) int {
+	if termHeight <= 0 {
+		return defaultFullscreenViewHeight
+	}
+	h := int(float64(termHeight)*0.9) - overlayChromeReserveRows
+	return clampInt(h, minFullscreenViewHeight, maxFullscreenViewHeight)
+}
+
+func newDAGPagerComponent(s *surfaceState, runID string, termHeight ...int) *dagPagerComponent {
+	th := 0
+	if len(termHeight) > 0 {
+		th = termHeight[0]
+	}
 	c := &dagPagerComponent{
 		surface:           s,
 		runID:             strings.TrimSpace(runID),
 		needsInitialFocus: true,
 		folded:            make(map[string]bool),
 		showDetails:       true,
-		viewHeight:        28,
+		viewHeight:        computeFullscreenViewHeight(th),
 		stopCh:            make(chan struct{}),
 	}
 	c.reloadLocked()
@@ -1519,11 +1540,15 @@ var (
 	_ sdk.RemoteComponentDisposer    = (*botsBoardComponent)(nil)
 )
 
-func newBotsBoardComponent(s *surfaceState) *botsBoardComponent {
+func newBotsBoardComponent(s *surfaceState, termHeight ...int) *botsBoardComponent {
+	th := 0
+	if len(termHeight) > 0 {
+		th = termHeight[0]
+	}
 	c := &botsBoardComponent{
 		surface:    s,
 		level:      1,
-		viewHeight: 28,
+		viewHeight: computeFullscreenViewHeight(th),
 		stopCh:     make(chan struct{}),
 	}
 	c.refreshSnapshot()

@@ -15,27 +15,38 @@ type commandRule struct {
 }
 
 // dangerousCommandRules mirrors Hermes's hardline + dangerous-command detection tables
-// in tools/approval_detection.py.
+// in tools/approval_detection.py. Commands are normalized before matching so flag splits
+// (`rm -r -f`, `rm --recursive --force`), extra whitespace, and line continuations cannot bypass rules.
 var dangerousCommandRules = []commandRule{
 	// Hardline (unconditional blocks)
 	{
-		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?rm\s+-[a-z]*r[a-z]*f[a-z]*\s+(?:/\s*$|/\*\s*$|/\s+[;&|]|~/?\s*$|"\$HOME"\s*$|\$HOME\s*$)`),
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?rm\s+(?:-(?:[a-z]*r[a-z]*f|[a-z]*f[a-z]*r)[a-z]*\b|(?:(?:-[a-z]*r[a-z]*|--recursive)\s+(?:-[a-z]*f[a-z]*|--force)|(?:-[a-z]*f[a-z]*|--force)\s+(?:-[a-z]*r[a-z]*|--recursive))\b)(?:\s+--no-preserve-root|\s+--)?\s+(?:/(?:\*|\s|$|[;&|])|~/?(?:\*|\s|$|[;&|])|"?\$HOME"?/?(?:\*|\s|$|[;&|])|"?\$\{HOME\}"?/?(?:\*|\s|$|[;&|]))`),
 		description: "recursive forced deletion of root or home directory",
 		hardline:    true,
 	},
 	{
-		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?rm\s+-[a-z]*f[a-z]*r[a-z]*\s+(?:/\s*$|/\*\s*$|/\s+[;&|]|~/?\s*$|"\$HOME"\s*$|\$HOME\s*$)`),
-		description: "recursive forced deletion of root or home directory",
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?find\s+(?:/|/\*|~/?|"?\$HOME"?)(?:\s+[^;&|\n]*)?\s+-delete\b`),
+		description: "recursive find -delete on root or home directory",
 		hardline:    true,
 	},
 	{
-		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?mkfs(?:\.[a-z0-9]+)?\b`),
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?mkfs(?:\.[a-z0-9_-]+)?\b`),
 		description: "format filesystem with mkfs",
 		hardline:    true,
 	},
 	{
-		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?dd\b.*\bof=/dev/(?:sd|nvme|hd|vd|disk)`),
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?(?:wipefs|fdisk|parted|gdisk|sfdisk|diskutil\s+erase(?:Disk|Volume))\b`),
+		description: "destructive disk partitioning or wipe",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?dd\b[^\n;|&]*\bof=/dev/(?:sd|nvme|hd|vd|xvd|mmcblk|r?disk)`),
 		description: "raw block device overwrite with dd",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)>\s*/dev/(?:sd|nvme|hd|vd|xvd|mmcblk|r?disk)`),
+		description: "direct write to raw block device",
 		hardline:    true,
 	},
 	{
@@ -44,26 +55,49 @@ var dangerousCommandRules = []commandRule{
 		hardline:    true,
 	},
 	{
-		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?(?:shutdown|reboot|poweroff|halt)\b`),
+		re:          regexp.MustCompile(`(?i)\b(?:while\s+true|for\s*\(\s*;\s*;\s*\))\b[^;\n]*&\s*(?:done|\})`),
+		description: "unbounded background fork loop",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?(?:shutdown|reboot|poweroff|halt|init\s+[06])\b`),
 		description: "host shutdown or reboot",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?chmod\s+(?:-[a-z]*R[a-z]*|--recursive)\s+(?:0?777|a\+rwx)\s+/(?:\s|$|[;&|])`),
+		description: "recursive world-writable permissions on root filesystem (chmod -R 777 /)",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)(?:^|[;&|\n]\s*)(?:sudo\s+)?chown\s+(?:-[a-z]*R[a-z]*|--recursive)\s+\S+\s+/(?:\s|$|[;&|])`),
+		description: "recursive ownership change on root filesystem (chown -R /)",
 		hardline:    true,
 	},
 
 	// Dangerous (require confirmation when !Yolo)
 	{
-		re:          regexp.MustCompile(`(?i)\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r`),
+		re:          regexp.MustCompile(`(?i)\brm\s+(?:-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r|(?:-[a-z]*r[a-z]*|--recursive)\s+(?:-[a-z]*f[a-z]*|--force)|(?:-[a-z]*f[a-z]*|--force)\s+(?:-[a-z]*r[a-z]*|--recursive))\b`),
 		description: "recursive forced delete (rm -rf)",
 	},
 	{
-		re:          regexp.MustCompile(`(?i)\bchmod\s+-R\s+777\b`),
+		re:          regexp.MustCompile(`(?i)\bfind\b[^\n;|&]*\s-delete\b`),
+		description: "bulk deletion via find -delete",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\bchmod\s+(?:-[a-z]*R[a-z]*|--recursive)\s+(?:0?777|a\+rwx)\b`),
 		description: "recursive world-writable permissions (chmod -R 777)",
 	},
 	{
-		re:          regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|python3?)\b`),
+		re:          regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|ksh|python3?|perl|ruby|node)\b`),
 		description: "download and pipe directly to shell/interpreter",
 	},
 	{
-		re:          regexp.MustCompile(`(?i)\bgit\s+push\b.*(?:--force|-f)\b`),
+		re:          regexp.MustCompile(`(?i)\b(?:sh|bash|zsh)\s+-c\s+["']?\$\((?:curl|wget)\b`),
+		description: "remote script execution via subshell download",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\bgit\s+push\b.*(?:--force(?:-with-lease)?|-f)\b`),
 		description: "git force push",
 	},
 	{
@@ -79,8 +113,32 @@ var dangerousCommandRules = []commandRule{
 		description: "destructive SQL statement",
 	},
 	{
-		re:          regexp.MustCompile(`(?i)(?:>|>>|\btee\b)\s*(?:/etc/|/private/etc/|~/.ssh/|~/\.bashrc|~/\.zshrc)`),
+		re:          regexp.MustCompile(`(?i)(?:>|>>|\btee\b)\s*(?:/etc/|/private/etc/|~/.ssh/|~/\.bashrc|~/\.zshrc|~/\.profile|\$HOME/\.ssh/)`),
 		description: "overwrite sensitive system or shell config file",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\b(?:killall|pkill)\s+-9\b|\bkill\s+-9\s+-1\b`),
+		description: "forced mass process termination",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\b(?:iptables\s+-F|ufw\s+disable|pfctl\s+-d)\b`),
+		description: "disable or flush host firewall",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\b(?:docker|podman)\s+(?:system\s+prune|rm\s+-f|rmi\s+-f)\b`),
+		description: "destructive container/image removal",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\bkubectl\s+delete\b`),
+		description: "Kubernetes resource deletion",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\b(?:systemctl|launchctl)\s+(?:stop|disable|unload)\b`),
+		description: "stop or disable system service",
+	},
+	{
+		re:          regexp.MustCompile(`(?i)\b(?:crontab\s+-r|shred\b|srm\b)`),
+		description: "destructive crontab wipe or secure file shred",
 	},
 	{
 		re:          regexp.MustCompile(`(?i)\bsudo\b`),
@@ -88,15 +146,32 @@ var dangerousCommandRules = []commandRule{
 	},
 }
 
+var (
+	lineContinuationRe = regexp.MustCompile(`\\\r?\n`)
+	horizontalSpaceRe  = regexp.MustCompile(`[ \t]+`)
+)
+
+// normalizeCommandForDangerCheck collapses backslash line continuations and repeated
+// horizontal whitespace (preserving newlines so command boundaries remain accurate).
+func normalizeCommandForDangerCheck(command string) string {
+	s := strings.TrimSpace(command)
+	if s == "" {
+		return ""
+	}
+	s = lineContinuationRe.ReplaceAllString(s, " ")
+	s = horizontalSpaceRe.ReplaceAllString(s, " ")
+	return strings.TrimSpace(s)
+}
+
 // checkDangerousCommand classifies a shell command.
 // Returns (reason, hardline). Empty reason means the command is not flagged.
 func checkDangerousCommand(command string) (string, bool) {
-	trimmed := strings.TrimSpace(command)
-	if trimmed == "" {
+	normalized := normalizeCommandForDangerCheck(command)
+	if normalized == "" {
 		return "", false
 	}
 	for _, rule := range dangerousCommandRules {
-		if rule.re.MatchString(trimmed) {
+		if rule.re.MatchString(normalized) {
 			return rule.description, rule.hardline
 		}
 	}

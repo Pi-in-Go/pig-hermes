@@ -700,3 +700,93 @@ func TestCLIExtended_StatusToolsMemorySubcommands(t *testing.T) {
 		t.Fatalf("expected memory cleared and user retained, got:\n%s", out)
 	}
 }
+
+func TestCLIExtended_ConfigSetPreservesCommentsListOfMapsBlockScalarsAndSymlinks(t *testing.T) {
+	root := setupIsolatedHermesEnv(t)
+	realCfg := filepath.Join(root, "real-config.yaml")
+	cfgPath := filepath.Join(root, "config.yaml")
+
+	initialYAML := strings.Join([]string{
+		"# Top-level Hermes configuration comment",
+		"model:",
+		"  # Model provider comment",
+		"  provider: openai # inline provider comment",
+		"  default: gpt-4o",
+		"",
+		"# Complex list-of-maps (e.g. fallback providers)",
+		"fallback_models:",
+		"  - provider: anthropic",
+		"    model: claude-sonnet-4-5",
+		"  - provider: google",
+		"    model: gemini-2.5-pro",
+		"",
+		"# Multi-line block scalar",
+		"system_prompt: |",
+		"  You are Hermes.",
+		"  Keep comments intact.",
+		"",
+		"display:",
+		"  skin: default",
+	}, "\n") + "\n"
+
+	if err := os.WriteFile(realCfg, []byte(initialYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(realCfg, cfgPath); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		if err := os.WriteFile(cfgPath, []byte(initialYAML), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Update an existing key and add a new nested key.
+	res, _, errOut := dispatchCLI("", "config", "set", "model.default", "gpt-5")
+	if !res.Handled || res.Exit != 0 {
+		t.Fatalf("config set model.default failed: err=%q", errOut)
+	}
+	res, _, errOut = dispatchCLI("", "config", "set", "terminal.backend", "local")
+	if !res.Handled || res.Exit != 0 {
+		t.Fatalf("config set terminal.backend failed: err=%q", errOut)
+	}
+
+	// Verify symlink was preserved on Unix.
+	if runtime.GOOS != "windows" {
+		fi, err := os.Lstat(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fi.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("expected config.yaml to remain a symlink, got mode %v", fi.Mode())
+		}
+	}
+
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(raw)
+	for _, want := range []string{
+		"# Top-level Hermes configuration comment",
+		"  # Model provider comment",
+		"  provider: openai # inline provider comment",
+		"  default: gpt-5",
+		"# Complex list-of-maps (e.g. fallback providers)",
+		"  - provider: anthropic",
+		"    model: claude-sonnet-4-5",
+		"  - provider: google",
+		"    model: gemini-2.5-pro",
+		"# Multi-line block scalar",
+		"system_prompt: |",
+		"  You are Hermes.",
+		"  Keep comments intact.",
+		"terminal:",
+		"  backend: local",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("expected %q preserved in config.yaml, got:\n%s", want, got)
+		}
+	}
+}

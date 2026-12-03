@@ -372,6 +372,26 @@ func utf16OffsetToRuneOffset(s string, utf16Off int) int {
 	return runes
 }
 
+// wrapMultilinePlain splits text on newlines first so raw newlines are never
+// emitted into a painted row, then word-wraps each paragraph to maxW cells.
+func wrapMultilinePlain(s string, maxW int) []string {
+	if s == "" {
+		return nil
+	}
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	rawLines := strings.Split(s, "\n")
+	out := make([]string, 0, len(rawLines))
+	for _, raw := range rawLines {
+		if strings.TrimSpace(raw) == "" {
+			out = append(out, "")
+			continue
+		}
+		out = append(out, wrapPlainWords(raw, maxW)...)
+	}
+	return out
+}
+
 // renderSelectorFloatBox renders a PiG Selector (such as /model, /login, /resume,
 // confirm dialogs) inside Hermes's double-bordered FloatBox.
 func renderSelectorFloatBox(sel fe.Selector, width int, p palette) []string {
@@ -382,34 +402,52 @@ func renderSelectorFloatBox(sel fe.Selector, width int, p palette) []string {
 	var rows []string
 
 	if sel.Title != "" {
-		rows = append(rows, fgBold(p.primary, sel.Title))
+		for _, line := range wrapMultilinePlain(sel.Title, innerW) {
+			rows = append(rows, fgBold(p.primary, line))
+		}
 	}
 	if sel.Description != "" {
-		rows = append(rows, fg(p.muted, truncatePlain(sel.Description, innerW)))
+		for _, line := range wrapMultilinePlain(sel.Description, innerW) {
+			rows = append(rows, fg(p.muted, line))
+		}
 	}
 	if len(sel.Tabs) > 0 {
 		var tabs []string
 		for _, tb := range sel.Tabs {
+			lbl := sanitizePlain(tb.Label)
 			if tb.ID == sel.Tab {
-				tabs = append(tabs, fgBold(p.primary, "["+tb.Label+"]"))
+				tabs = append(tabs, fgBold(p.primary, "["+lbl+"]"))
 			} else {
-				tabs = append(tabs, fg(p.muted, tb.Label))
+				tabs = append(tabs, fg(p.muted, lbl))
 			}
 		}
 		rows = append(rows, strings.Join(tabs, "  "))
 	}
-	if sel.Searchable {
-		q := sel.Query
+	if sel.Searchable || sel.Query != "" {
+		q := sanitizePlain(sel.Query)
 		rows = append(rows, fg(p.accent, "❯ ")+fg(p.text, q)+"\x1b[7m \x1b[27m")
 	}
 	if sel.Confirm != "" {
-		rows = append(rows, fgBold(p.warn, sel.Confirm)+" "+fg(p.muted, "(Enter yes · Esc no)"))
+		confirmLines := wrapMultilinePlain(sel.Confirm, innerW)
+		for i, cl := range confirmLines {
+			if i == len(confirmLines)-1 {
+				hint := " (Enter yes · Esc no)"
+				if visibleWidth(cl)+visibleWidth(hint) <= innerW {
+					rows = append(rows, fgBold(p.warn, cl)+fg(p.muted, hint))
+				} else {
+					rows = append(rows, fgBold(p.warn, cl))
+					rows = append(rows, fg(p.muted, "(Enter yes · Esc no)"))
+				}
+			} else {
+				rows = append(rows, fgBold(p.warn, cl))
+			}
+		}
 	}
 	if sel.Loading {
 		rows = append(rows, fg(p.muted, "Loading…"))
 	}
 
-	// Render up to 16 visible items centered on Selected.
+	// Render up to 16 visible items centered on Selected, with ↑/↓ N more indicators.
 	maxVis := 16
 	selIdx := 0
 	for i, it := range sel.Items {
@@ -433,6 +471,10 @@ func renderSelectorFloatBox(sel fe.Selector, width int, p palette) []string {
 		end = len(sel.Items)
 	}
 
+	if start > 0 {
+		rows = append(rows, fg(p.dim, fmt.Sprintf("  ↑ %d more", start)))
+	}
+
 	for i := start; i < end; i++ {
 		it := sel.Items[i]
 		active := it.ID == sel.Selected
@@ -441,10 +483,10 @@ func renderSelectorFloatBox(sel fe.Selector, width int, p palette) []string {
 		if it.Checked {
 			mark = "✓ "
 		}
-		label := indent + mark + it.Label
+		label := indent + mark + sanitizePlain(it.Label)
 		detail := ""
 		if it.Detail != "" {
-			detail = "  " + it.Detail
+			detail = "  " + sanitizePlain(it.Detail)
 		}
 		if active {
 			bg := bgSeq(p.selectedBg)
@@ -467,8 +509,14 @@ func renderSelectorFloatBox(sel fe.Selector, width int, p palette) []string {
 		}
 	}
 
+	if remaining := len(sel.Items) - end; remaining > 0 {
+		rows = append(rows, fg(p.dim, fmt.Sprintf("  ↓ %d more", remaining)))
+	}
+
 	if sel.Status != "" {
-		rows = append(rows, fg(p.dim, truncatePlain(sel.Status, innerW)))
+		for _, line := range wrapMultilinePlain(sel.Status, innerW) {
+			rows = append(rows, fg(p.dim, line))
+		}
 	} else if len(sel.Items) > 0 {
 		rows = append(rows, fg(p.dim, fmt.Sprintf("↑↓ navigate · Enter select · Esc cancel (%d/%d)", selIdx+1, len(sel.Items))))
 	}
@@ -706,15 +754,54 @@ func (s *session) renderFormCardLocked(card fe.FormCard, width int, p palette) [
 	var rows []string
 	fields := flattenFormFields(card)
 	for fi, f := range fields {
+		fieldFocused := fi == s.form.fieldIdx
 		if f.Label != "" {
-			rows = append(rows, fgBold(p.label, truncatePlain(f.Label, innerW)))
+			lblColor := p.label
+			if fieldFocused {
+				lblColor = p.primary
+			}
+			for _, wl := range wrapMultilinePlain(f.Label, innerW) {
+				rows = append(rows, fgBold(lblColor, wl))
+			}
 		}
 		if f.Description != "" {
-			rows = append(rows, fg(p.muted, truncatePlain(f.Description, innerW)))
+			for _, wl := range wrapMultilinePlain(f.Description, innerW) {
+				rows = append(rows, fg(p.muted, wl))
+			}
+		}
+		if isTextFormField(f) {
+			val := s.form.textVal[f.ID]
+			display := val
+			isPlaceholder := false
+			if display == "" && f.Placeholder != "" {
+				display = f.Placeholder
+				isPlaceholder = true
+			}
+			if fieldFocused {
+				bg := bgSeq(p.selectedBg)
+				var body string
+				if isPlaceholder {
+					body = fgSeq(p.dim) + truncatePlain(display, innerW-4)
+				} else {
+					body = fgSeq(p.text) + truncatePlain(display, innerW-4) + "\x1b[7m \x1b[27m"
+				}
+				line := bg + fgSeq(p.primary) + "\x1b[1m▸ \x1b[22m" + body
+				if w := visibleWidth(line); w < innerW {
+					line += strings.Repeat(" ", innerW-w)
+				}
+				rows = append(rows, line+resetAll)
+			} else {
+				if isPlaceholder {
+					rows = append(rows, "  "+fg(p.dim, truncatePlain(display, innerW-2)))
+				} else {
+					rows = append(rows, "  "+fg(p.text, truncatePlain(display, innerW-2)))
+				}
+			}
+			continue
 		}
 		isMulti := strings.EqualFold(f.Kind, "checkbox")
 		for oi, opt := range f.Options {
-			focused := fi == s.form.fieldIdx && oi == s.form.optIdx
+			focused := fieldFocused && oi == s.form.optIdx
 			mark := "○ "
 			if isMulti {
 				if s.form.multiCheck[f.ID][opt.Value] {
@@ -745,7 +832,11 @@ func (s *session) renderFormCardLocked(card fe.FormCard, width int, p palette) [
 			}
 		}
 	}
-	rows = append(rows, fg(p.dim, "↑↓ navigate · Space toggle · Enter submit · Esc cancel"))
+	hint := "↑↓ navigate · Space toggle · Enter submit · Esc cancel"
+	if len(fields) > 1 {
+		hint = "Tab/↑↓ field · Space toggle · Enter next/submit · Esc cancel"
+	}
+	rows = append(rows, fg(p.dim, hint))
 	return append(renderRoundedBox("☤ "+title, rows, width, p.primary, p.primary), "")
 }
 
@@ -851,7 +942,7 @@ func renderToolCardNode(tc fe.ToolCard, width int, p palette) []string {
 				contentW = 12
 			}
 			for _, l := range strings.Split(strings.TrimRight(tc.Output, "\n"), "\n") {
-				for _, w := range wrapPlainWords(l, contentW) {
+				for _, w := range wrapPlainWords(sanitizePlain(l), contentW) {
 					out = append(out, " "+fg(p.dim, "┊   ")+fg(p.muted, w))
 				}
 			}
@@ -978,10 +1069,22 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 
-	// Render non-fullscreen overlays in Hermes FloatBox above the composer.
+	// Render non-fullscreen overlays above the composer.
+	// Only wrap in FloatBox when the overlay lines fit inside the box's inner width
+	// (width-6) without clipping; otherwise render directly to avoid 6-cell border overhead.
 	for _, ovEntry := range s.overlays {
 		if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
-			dock = append(dock, renderFloatBox(ov.Lines, width, p.border)...)
+			maxLineW := 0
+			for _, l := range ov.Lines {
+				if lw := visibleWidth(l); lw > maxLineW {
+					maxLineW = lw
+				}
+			}
+			if width >= 12 && maxLineW <= width-6 {
+				dock = append(dock, renderFloatBox(ov.Lines, width, p.border)...)
+			} else {
+				dock = append(dock, ov.Lines...)
+			}
 		}
 	}
 
@@ -1029,7 +1132,23 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		dock = append(dock, extFooterLines[1:]...)
 	}
 
-	// 3. Slice scrollable transcript into remaining viewport rows above dock.
+	// 3. When dock exceeds the viewport height, keep the top/header rows visible
+	// instead of slicing off the top from the bottom, while preserving the bottom
+	// composer/status anchor when possible.
+	if len(dock) > rows {
+		if rows <= 2 {
+			dock = dock[:rows]
+		} else {
+			// Keep the top (rows-1) lines of the dock and add a subtle truncation hint on the last row.
+			omitted := len(dock) - (rows - 1)
+			clippedDock := make([]string, 0, rows)
+			clippedDock = append(clippedDock, dock[:rows-1]...)
+			clippedDock = append(clippedDock, " "+fg(p.dim, fmt.Sprintf("↓ %d more dock rows (resize terminal to view all)", omitted)))
+			dock = clippedDock
+		}
+	}
+
+	// 4. Slice scrollable transcript into remaining viewport rows above dock.
 	transcriptH := rows - len(dock)
 	if transcriptH < 0 {
 		transcriptH = 0
@@ -1085,7 +1204,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	out = append(out, visibleTranscript...)
 	out = append(out, dock...)
 	if len(out) > rows {
-		out = out[len(out)-rows:]
+		out = out[:rows]
 	}
 	for len(out) < rows {
 		out = append(out, "")
@@ -1226,7 +1345,7 @@ func (s *session) paintLocked() error {
 
 	lines := s.composeFrameLocked(cols, rows)
 	if len(lines) > rows {
-		lines = lines[len(lines)-rows:]
+		lines = lines[:rows]
 	}
 	for len(lines) < rows {
 		lines = append(lines, "")

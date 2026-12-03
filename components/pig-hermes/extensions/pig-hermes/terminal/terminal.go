@@ -26,6 +26,7 @@ const (
 	maxForegroundSec   = 600
 	defaultOutputBytes = 50000
 	defaultOutputLines = 2000
+	maxBufferedBytes   = 2 * 1024 * 1024 // 2 MiB hard memory cap for foreground command output
 	cwdSentinelPrefix  = "__PIG_HERMES_CWD__:"
 )
 
@@ -237,10 +238,20 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 		return errResult(fmt.Sprintf("terminal: %v", err)), nil
 	}
 
-	explicitWorkdir, _ := paramString(params, "workdir")
-	workdir, err := s.resolveWorkdir(ctx, explicitWorkdir)
+	backend, backendCfg, err := s.resolveBackend()
 	if err != nil {
 		return errResult(fmt.Sprintf("terminal: %v", err)), nil
+	}
+
+	explicitWorkdir, _ := paramString(params, "workdir")
+	var workdir string
+	if backend == "local" {
+		workdir, err = s.resolveWorkdir(ctx, explicitWorkdir)
+		if err != nil {
+			return errResult(fmt.Sprintf("terminal: %v", err)), nil
+		}
+	} else {
+		workdir = strings.TrimSpace(explicitWorkdir)
 	}
 
 	background := paramBool(params, "background", false)
@@ -265,7 +276,10 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 	}
 
 	if background {
-		mp, err := s.registry.start(command, workdir, os.Environ())
+		if backend != "local" {
+			return errResult(fmt.Sprintf("terminal: background execution is not supported on %q backend (refusing silent local fallback)", backend)), nil
+		}
+		mp, err := s.registry.start(command, workdir, scrubbedTerminalEnv(os.Environ()))
 		if err != nil {
 			return errResult(fmt.Sprintf("terminal: %v", err)), nil
 		}
@@ -281,7 +295,7 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 		return okResult(string(payload), res), nil
 	}
 
-	return s.runForeground(ctx, command, workdir, time.Duration(timeoutSec)*time.Second, explicitWorkdir == "")
+	return s.runForeground(ctx, backend, backendCfg, command, workdir, time.Duration(timeoutSec)*time.Second, backend == "local" && explicitWorkdir == "")
 }
 
 // stripTrailingBackgroundAmp detects an unquoted trailing background '&'
@@ -456,7 +470,89 @@ func parseApprovalChoice(choice string) string {
 	}
 }
 
-func (s *state) runForeground(ctx sdk.Context, command, workdir string, timeout time.Duration, trackCwd bool) (sdk.ToolResult, error) {
+type backendConfig struct {
+	dockerContainer string
+	sshHost         string
+	sshUser         string
+	sshPort         string
+}
+
+func (s *state) rawConfig(key string) string {
+	if s.cfg == nil || s.cfg.Raw == nil {
+		return ""
+	}
+	return strings.TrimSpace(s.cfg.Raw[key])
+}
+
+// resolveBackend reads terminal.backend from config and validates that non-local
+// backends are properly configured rather than silently falling back to host execution.
+func (s *state) resolveBackend() (string, backendConfig, error) {
+	backend := strings.ToLower(s.rawConfig("terminal.backend"))
+	if backend == "" || backend == "local" {
+		return "local", backendConfig{}, nil
+	}
+	switch backend {
+	case "docker":
+		container := s.rawConfig("terminal.docker_container")
+		if container == "" {
+			container = s.rawConfig("terminal.container")
+		}
+		if container == "" {
+			return "", backendConfig{}, errors.New("terminal.backend is set to \"docker\" but terminal.docker_container is not configured; refusing silent fallback to unsandboxed local host execution")
+		}
+		return "docker", backendConfig{dockerContainer: container}, nil
+	case "ssh":
+		host := s.rawConfig("terminal.ssh_host")
+		if host == "" {
+			return "", backendConfig{}, errors.New("terminal.backend is set to \"ssh\" but terminal.ssh_host is not configured; refusing silent fallback to unsandboxed local host execution")
+		}
+		return "ssh", backendConfig{
+			sshHost: host,
+			sshUser: s.rawConfig("terminal.ssh_user"),
+			sshPort: s.rawConfig("terminal.ssh_port"),
+		}, nil
+	default:
+		return "", backendConfig{}, fmt.Errorf("terminal.backend %q is not supported in this runtime; refusing silent fallback to unsandboxed local host execution", backend)
+	}
+}
+
+func buildBackendExecCommand(backend string, bcfg backendConfig, runCmd, workdir string) *exec.Cmd {
+	switch backend {
+	case "docker":
+		args := []string{"exec"}
+		if workdir != "" {
+			args = append(args, "-w", workdir)
+		}
+		args = append(args, bcfg.dockerContainer, "/bin/sh", "-c", runCmd)
+		return exec.Command("docker", args...)
+	case "ssh":
+		args := []string{"-o", "BatchMode=yes"}
+		if bcfg.sshPort != "" {
+			args = append(args, "-p", bcfg.sshPort)
+		}
+		target := bcfg.sshHost
+		if bcfg.sshUser != "" {
+			target = bcfg.sshUser + "@" + target
+		}
+		remoteCmd := runCmd
+		if workdir != "" {
+			remoteCmd = fmt.Sprintf("cd %s && %s", shellQuoteSingle(workdir), runCmd)
+		}
+		args = append(args, target, remoteCmd)
+		return exec.Command("ssh", args...)
+	default:
+		shell, args := shellCommand(runCmd)
+		cmd := exec.Command(shell, args...)
+		cmd.Dir = workdir
+		return cmd
+	}
+}
+
+func shellQuoteSingle(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'"
+}
+
+func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfig, command, workdir string, timeout time.Duration, trackCwd bool) (sdk.ToolResult, error) {
 	runCmd := command
 	if trackCwd && runtime.GOOS != "windows" {
 		// Preserve exit code while capturing final working directory.
@@ -466,7 +562,6 @@ func (s *state) runForeground(ctx sdk.Context, command, workdir string, timeout 
 		)
 	}
 
-	shell, args := shellCommand(runCmd)
 	execCtx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
@@ -481,14 +576,13 @@ func (s *state) runForeground(ctx sdk.Context, command, workdir string, timeout 
 		}()
 	}
 
-	cmd := exec.Command(shell, args...)
-	cmd.Dir = workdir
-	cmd.Env = os.Environ()
+	cmd := buildBackendExecCommand(backend, bcfg, runCmd, workdir)
+	cmd.Env = scrubbedTerminalEnv(os.Environ())
 	cmd.WaitDelay = 2 * time.Second
 	setProcGroup(cmd)
-	var combined syncBuffer
-	cmd.Stdout = &combined
-	cmd.Stderr = &combined
+	combined := newSyncBuffer(maxBufferedBytes)
+	cmd.Stdout = combined
+	cmd.Stderr = combined
 
 	if err := cmd.Start(); err != nil {
 		return errResult(fmt.Sprintf("terminal: failed to start command: %v", err)), nil
@@ -520,7 +614,12 @@ func (s *state) runForeground(ctx sdk.Context, command, workdir string, timeout 
 			s.setCwd(newCwd)
 		}
 	}
-
+	if combined.Truncated() {
+		if rawOutput != "" && !strings.HasSuffix(rawOutput, "\n") {
+			rawOutput += "\n"
+		}
+		rawOutput += fmt.Sprintf("[output capped at %d bytes; %d additional bytes discarded]", combined.maxBytes, combined.Dropped())
+	}
 	exitCode := 0
 	if timedOut {
 		exitCode = 124
@@ -700,13 +799,32 @@ func (s *state) executeProcessManage(ctx sdk.Context, params map[string]any) (an
 }
 
 type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
+	mu       sync.Mutex
+	buf      bytes.Buffer
+	maxBytes int
+	dropped  int64
+}
+
+func newSyncBuffer(maxBytes int) *syncBuffer {
+	return &syncBuffer{maxBytes: maxBytes}
 }
 
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	n := len(p)
+	if b.maxBytes > 0 {
+		rem := b.maxBytes - b.buf.Len()
+		if rem <= 0 {
+			b.dropped += int64(n)
+			return n, nil
+		}
+		if n > rem {
+			_, _ = b.buf.Write(p[:rem])
+			b.dropped += int64(n - rem)
+			return n, nil
+		}
+	}
 	return b.buf.Write(p)
 }
 
@@ -714,6 +832,89 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
+}
+
+func (b *syncBuffer) Truncated() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.dropped > 0
+}
+
+func (b *syncBuffer) Dropped() int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.dropped
+}
+
+// scrubbedTerminalEnv removes sensitive secret environment variables from child
+// subprocesses (matching webmcp/execute_code.go) while preserving safe shell vars.
+func scrubbedTerminalEnv(environ []string) []string {
+	out := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok {
+			continue
+		}
+		if isSensitiveTerminalEnvKey(k) {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+var safeTerminalEnvKeep = map[string]bool{
+	"PATH":           true,
+	"HOME":           true,
+	"TMPDIR":         true,
+	"TEMP":           true,
+	"TMP":            true,
+	"LANG":           true,
+	"LC_ALL":         true,
+	"TERM":           true,
+	"HERMES_HOME":    true,
+	"HERMES_PROFILE": true,
+	"USER":           true,
+	"SHELL":          true,
+	"PWD":            true,
+	"SYSTEMROOT":     true,
+	"COMSPEC":        true,
+	"PATHEXT":        true,
+	"WINDIR":         true,
+}
+
+var sensitiveTerminalEnvSubstrings = []string{
+	"KEY",
+	"TOKEN",
+	"SECRET",
+	"PASSWORD",
+	"PASSWD",
+	"CREDENTIAL",
+	"AUTH",
+	"DSN",
+	"WEBHOOK",
+	"CREDS",
+	"BEARER",
+	"APIKEY",
+	"COOKIE",
+	"PAT",
+	"DATABASE_URL",
+}
+
+func isSensitiveTerminalEnvKey(key string) bool {
+	upper := strings.ToUpper(strings.TrimSpace(key))
+	if upper == "" {
+		return true
+	}
+	if safeTerminalEnvKeep[upper] {
+		return false
+	}
+	for _, sub := range sensitiveTerminalEnvSubstrings {
+		if strings.Contains(upper, sub) {
+			return true
+		}
+	}
+	return false
 }
 
 func safeCwd(ctx sdk.Context) string {

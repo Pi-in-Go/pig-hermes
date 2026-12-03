@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -197,6 +199,13 @@ func (s *Store) Apply(ctx context.Context, target Target, ops []Operation) (OpRe
 	if err != nil {
 		return OpResult{}, err
 	}
+
+	unlock, err := acquireFileLock(p+".lock", 5*time.Second)
+	if err != nil {
+		return OpResult{}, fmt.Errorf("memory lock failed: %w", err)
+	}
+	defer unlock()
+
 	entries := readEntries(p)
 	working := make([]string, len(entries))
 	copy(working, entries)
@@ -211,6 +220,9 @@ func (s *Store) Apply(ctx context.Context, target Target, ops []Operation) (OpRe
 			if text == "" {
 				return OpResult{}, fmt.Errorf("operation %d (add): content is required", i)
 			}
+			if reason := scanMemoryInjection(text); reason != "" {
+				return OpResult{}, fmt.Errorf("operation %d (add): blocked suspicious memory content (%s)", i, reason)
+			}
 			if containsExact(working, text) {
 				continue
 			}
@@ -224,6 +236,9 @@ func (s *Store) Apply(ctx context.Context, target Target, ops []Operation) (OpRe
 			if strings.TrimSpace(newText) == "" {
 				return OpResult{}, fmt.Errorf("operation %d (patch): content is required", i)
 			}
+			if reason := scanMemoryInjection(newText); reason != "" {
+				return OpResult{}, fmt.Errorf("operation %d (patch): blocked suspicious memory content (%s)", i, reason)
+			}
 			idx, matchErr := findUniqueMatch(working, old)
 			if matchErr != nil {
 				return OpResult{}, fmt.Errorf("operation %d (patch): %w", i, matchErr)
@@ -234,6 +249,9 @@ func (s *Store) Apply(ctx context.Context, target Target, ops []Operation) (OpRe
 			updated := strings.Replace(working[idx], old, newText, 1)
 			if updated == working[idx] {
 				return OpResult{}, fmt.Errorf("operation %d (patch): no change produced", i)
+			}
+			if reason := scanMemoryInjection(updated); reason != "" {
+				return OpResult{}, fmt.Errorf("operation %d (patch): blocked suspicious memory content (%s)", i, reason)
 			}
 			working[idx] = updated
 		case "remove":
@@ -386,4 +404,81 @@ func writeAtomic(path, content string) error {
 		return err
 	}
 	return os.Rename(tmpName, path)
+}
+
+// --- Cross-process lock & prompt-injection content scanner ---
+
+const staleLockTTL = 30 * time.Second
+
+func acquireFileLock(lockPath string, timeout time.Duration) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(lockPath), 0o755); err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			_, _ = fmt.Fprintf(f, "%d\n", os.Getpid())
+			_ = f.Close()
+			return func() { _ = os.Remove(lockPath) }, nil
+		}
+		if !os.IsExist(err) {
+			return nil, err
+		}
+		if info, statErr := os.Stat(lockPath); statErr == nil && time.Since(info.ModTime()) > staleLockTTL {
+			_ = os.Remove(lockPath)
+			continue
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("timed out waiting for lock %s", lockPath)
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+}
+
+type injectionPattern struct {
+	re     *regexp.Regexp
+	reason string
+}
+
+var memoryInjectionPatterns = []injectionPattern{
+	{
+		re:     regexp.MustCompile(`(?i)\bignore\s+(?:all\s+|any\s+)?(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)\b`),
+		reason: "prompt-injection override directive",
+	},
+	{
+		re:     regexp.MustCompile(`(?i)\bdisregard\s+(?:all\s+|any\s+)?(?:previous|prior|system)\s+(?:instructions?|prompts?|rules?)\b`),
+		reason: "prompt-injection disregard directive",
+	},
+	{
+		re:     regexp.MustCompile(`(?i)\boverride\s+(?:your\s+)?system\s+prompt\b`),
+		reason: "system prompt override attempt",
+	},
+	{
+		re:     regexp.MustCompile(`(?i)<\s*/?\s*(?:system|system-reminder|assistant|developer|instructions?)\s*>`),
+		reason: "injected system/role XML tag",
+	},
+	{
+		re:     regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^|\n]*\|\s*(?:sh|bash|zsh)\b`),
+		reason: "embedded remote shell execution payload",
+	},
+	{
+		re:     regexp.MustCompile(`(?i)\bexfiltrate\b[^.\n]*(?:api[_ -]?key|secret|token|\.env|ssh)`),
+		reason: "secret exfiltration instruction",
+	},
+}
+
+func scanMemoryInjection(content string) string {
+	for _, r := range content {
+		switch r {
+		case '\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E':
+			return "invisible or bidirectional override unicode character"
+		}
+	}
+	for _, p := range memoryInjectionPatterns {
+		if p.re.MatchString(content) {
+			return p.reason
+		}
+	}
+	return ""
 }

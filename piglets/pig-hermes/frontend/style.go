@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
 )
 
 // palette holds resolved truecolor hex tokens for Hermes TUI rendering.
@@ -213,74 +213,65 @@ func stripANSI(s string) string {
 	return b.String()
 }
 
-// visibleWidth returns the approximate terminal cell width of s ignoring ANSI escapes.
-func visibleWidth(s string) int {
-	plain := stripANSI(s)
-	w := 0
-	for _, r := range plain {
-		w += runeWidth(r)
-	}
-	return w
-}
-
-func runeWidth(r rune) int {
-	if r < 32 || r == 0x7f {
-		return 0
-	}
-	// Combining marks
-	if (r >= 0x0300 && r <= 0x036f) || (r >= 0xfe00 && r <= 0xfe0f) || r == 0x200d {
-		return 0
-	}
-	// Wide CJK / fullwidth / emoji blocks
-	if (r >= 0x1100 && r <= 0x115f) ||
-		(r >= 0x2e80 && r <= 0x303e) ||
-		(r >= 0x3041 && r <= 0x33ff) ||
-		(r >= 0x3400 && r <= 0x4dbf) ||
-		(r >= 0x4e00 && r <= 0xa4cf) ||
-		(r >= 0xac00 && r <= 0xd7a3) ||
-		(r >= 0xf900 && r <= 0xfaff) ||
-		(r >= 0xfe30 && r <= 0xfe6f) ||
-		(r >= 0xff01 && r <= 0xff60) ||
-		(r >= 0xffe0 && r <= 0xffe6) ||
-		(r >= 0x1f300 && r <= 0x1faff) {
-		return 2
-	}
-	return 1
-}
-
-// truncatePlain clips plain text (no ANSI) to maxW cells with optional ellipsis.
-func truncatePlain(s string, maxW int) string {
-	if maxW <= 0 {
+// sanitizePlain expands tabs to 2 spaces and strips C0/C1 control characters
+// (including CR, LF, DEL, and ESC) so plain text never corrupts terminal rows.
+func sanitizePlain(s string) string {
+	if s == "" {
 		return ""
 	}
-	if visibleWidth(s) <= maxW {
-		return s
-	}
-	if maxW == 1 {
-		return "…"
-	}
-	var b strings.Builder
-	w := 0
-	for _, r := range s {
-		rw := runeWidth(r)
-		if w+rw > maxW-1 {
+	needsWork := false
+	for i := range len(s) {
+		b := s[i]
+		if b < 0x20 || b == 0x7f {
+			needsWork = true
 			break
 		}
-		b.WriteRune(r)
-		w += rw
+		if b == 0xc2 && i+1 < len(s) && s[i+1] >= 0x80 && s[i+1] <= 0x9f {
+			needsWork = true
+			break
+		}
 	}
-	b.WriteRune('…')
+	if !needsWork {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r == '\t':
+			b.WriteString("  ")
+		case r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f):
+			// drop C0/DEL/C1 control characters
+		default:
+			b.WriteRune(r)
+		}
+	}
 	return b.String()
 }
 
-// truncateANSI clips an ANSI-styled string to maxW visible cells and resets SGR.
-func truncateANSI(s string, maxW int) string {
-	if maxW <= 0 {
+// sanitizeANSI expands tabs to 2 spaces and strips C0/C1 control characters
+// while preserving valid ANSI CSI/OSC/APC/DCS escape sequences.
+func sanitizeANSI(s string) string {
+	if s == "" {
 		return ""
 	}
+	needsWork := false
+	for i := range len(s) {
+		b := s[i]
+		if b < 0x20 || b == 0x7f {
+			needsWork = true
+			break
+		}
+		if b == 0xc2 && i+1 < len(s) && s[i+1] >= 0x80 && s[i+1] <= 0x9f {
+			needsWork = true
+			break
+		}
+	}
+	if !needsWork {
+		return s
+	}
 	var b strings.Builder
-	w := 0
-	truncated := false
+	b.Grow(len(s))
 	for i := 0; i < len(s); {
 		if s[i] == '\x1b' && i+1 < len(s) {
 			next := s[i+1]
@@ -314,28 +305,76 @@ func truncateANSI(s string, maxW int) string {
 				continue
 			}
 		}
-		r, sz := utf8.DecodeRuneInString(s[i:])
-		rw := runeWidth(r)
-		if w+rw > maxW {
-			truncated = true
-			break
+		if s[i] == '\t' {
+			b.WriteString("  ")
+			i++
+			continue
 		}
-		b.WriteString(s[i : i+sz])
-		w += rw
-		i += sz
-	}
-	if truncated {
-		b.WriteString(resetAll)
+		if s[i] < 0x20 || s[i] == 0x7f {
+			i++
+			continue
+		}
+		if s[i] == 0xc2 && i+1 < len(s) && s[i+1] >= 0x80 && s[i+1] <= 0x9f {
+			i += 2
+			continue
+		}
+		b.WriteByte(s[i])
+		i++
 	}
 	return b.String()
 }
 
+// visibleWidth returns the terminal cell width of s using sdk/tui.VisibleWidth
+// after expanding tabs to 2 spaces and stripping C0/C1 control characters.
+func visibleWidth(s string) int {
+	return tui.VisibleWidth(sanitizeANSI(s))
+}
+
+// runeWidth returns the terminal cell width of a single rune via sdk/tui.VisibleWidth.
+func runeWidth(r rune) int {
+	if r == '\t' {
+		return 2
+	}
+	if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+		return 0
+	}
+	return tui.VisibleWidth(string(r))
+}
+
+// truncatePlain sanitizes and clips plain text (no ANSI) to maxW cells with optional ellipsis.
+func truncatePlain(s string, maxW int) string {
+	if maxW <= 0 {
+		return ""
+	}
+	s = sanitizePlain(s)
+	if tui.VisibleWidth(s) <= maxW {
+		return s
+	}
+	if maxW == 1 {
+		return "…"
+	}
+	return tui.SliceByColumn(s, 0, maxW-1, true) + "…"
+}
+
+// truncateANSI sanitizes and clips an ANSI-styled string to maxW visible cells and resets SGR.
+func truncateANSI(s string, maxW int) string {
+	if maxW <= 0 {
+		return ""
+	}
+	s = sanitizeANSI(s)
+	if tui.VisibleWidth(s) <= maxW {
+		return s
+	}
+	return tui.TruncateToWidth(s, maxW, "", false)
+}
+
 // padRight pads s (which may contain ANSI escapes) with spaces to exactly targetW cells.
 func padRight(s string, targetW int) string {
-	w := visibleWidth(s)
+	s = sanitizeANSI(s)
+	w := tui.VisibleWidth(s)
 	if w > targetW {
 		s = truncateANSI(s, targetW)
-		w = visibleWidth(s)
+		w = tui.VisibleWidth(s)
 	}
 	if w < targetW {
 		return s + strings.Repeat(" ", targetW-w)
@@ -350,7 +389,7 @@ func paintRowOnBg(line, bg string, cols int) string {
 		return ""
 	}
 	clipped := truncateANSI(line, cols)
-	w := visibleWidth(clipped)
+	w := tui.VisibleWidth(clipped)
 	bgS := bgSeq(bg)
 	if bgS == "" {
 		if w < cols {
