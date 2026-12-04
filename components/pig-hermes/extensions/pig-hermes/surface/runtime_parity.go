@@ -130,6 +130,13 @@ func ApplyRuntimeConfig(ctx sdk.Context, st *state) {
 			}
 		}
 	}
+
+	// 5. Surface v0.23.6 deprecation warnings once per session state.
+	if !alreadyApplied {
+		for _, w := range cfg.CheckDeprecations() {
+			ctx.Notify("Hermes config warning: "+w.Message, "warning")
+		}
+	}
 }
 
 // RunCompressCommand executes live conversation compaction via PiG's Compact API

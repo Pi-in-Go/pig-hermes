@@ -790,3 +790,50 @@ func TestCLIExtended_ConfigSetPreservesCommentsListOfMapsBlockScalarsAndSymlinks
 		}
 	}
 }
+
+func TestCLI_DoctorStatusAndConfigCheckV0236Deprecations(t *testing.T) {
+	root := setupIsolatedHermesEnv(t)
+	cfgPath := filepath.Join(root, "config.yaml")
+	yamlCfg := "memory:\n  provider: retaindb\nbyterover:\n  api_key: old\nplatforms:\n  feishu:\n    app_id: cli_1\n  dingtalk:\n    client_id: dt_1\n"
+	if err := os.WriteFile(cfgPath, []byte(yamlCfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. hermes-status shows upstream v0.23.6
+	res, out, errOut := dispatchCLI("", "hermes-status")
+	if !res.Handled || res.Exit != 0 {
+		t.Fatalf("hermes-status failed: %+v err=%q", res, errOut)
+	}
+	if !strings.Contains(out, config.UpstreamVersion) {
+		t.Errorf("expected hermes-status output to contain %q, got:\n%s", config.UpstreamVersion, out)
+	}
+	// 2. doctor warns on removed providers and notes plugin-moved platforms
+	res, out, errOut = dispatchCLI("", "doctor")
+	if !res.Handled || res.Exit != 0 {
+		t.Fatalf("doctor failed: %+v err=%q", res, errOut)
+	}
+	for _, want := range []string{
+		"v0.23.6",
+		"retaindb",
+		"byterover",
+		"Feishu/Lark",
+		"QQ Bot",
+		"DingTalk",
+		"Weixin",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected doctor output to contain %q, got:\n%s", want, out)
+		}
+	}
+
+	// 3. config check surfaces deprecation warnings
+	res, out, errOut = dispatchCLI("", "config", "check")
+	if !res.Handled || res.Exit != 0 {
+		t.Fatalf("config check failed: %+v err=%q", res, errOut)
+	}
+	for _, want := range []string{"retaindb", "byterover", "feishu", "dingtalk", "v0.23.6"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected config check output to contain %q, got:\n%s", want, out)
+		}
+	}
+}

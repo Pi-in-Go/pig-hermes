@@ -4,12 +4,104 @@ package config
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
 )
+
+// UpstreamVersion and UpstreamCommit record the pinned NousResearch/hermes-agent
+// release tag and full 40-character commit SHA.
+const (
+	UpstreamVersion = "v0.23.6"
+	UpstreamCommit  = "a6d60eda2aa6d0bf59189a79647ca8e35600a141"
+)
+
+// RemovedMemoryProviders lists memory providers removed in Hermes Agent v0.23.6.
+var RemovedMemoryProviders = map[string]string{
+	"byterover": "v0.23.6",
+	"retaindb":  "v0.23.6",
+}
+
+// PluginMovedPlatforms lists messaging platforms moved from core to plugins in Hermes Agent v0.23.6.
+var PluginMovedPlatforms = map[string]string{
+	"feishu":   "Feishu / Lark (installed by default as a plugin, idle until configured)",
+	"lark":     "Feishu / Lark (installed by default as a plugin, idle until configured)",
+	"qq":       "QQ Bot (now runs as a plugin instead of in core)",
+	"dingtalk": "DingTalk (now runs as a plugin instead of in core)",
+	"weixin":   "Weixin (now runs as a plugin instead of in core)",
+}
+
+// DeprecationWarning describes a configuration key or value affected by an upstream change.
+type DeprecationWarning struct {
+	Key     string
+	Value   string
+	Message string
+}
+
+// CheckDeprecations inspects loaded config keys and values for providers removed
+// or platforms moved to plugins in Hermes Agent v0.23.6.
+func (c *Config) CheckDeprecations() []DeprecationWarning {
+	if c == nil || len(c.Raw) == 0 {
+		return nil
+	}
+	var warnings []DeprecationWarning
+	seen := make(map[string]bool)
+	add := func(key, val, msg string) {
+		id := key + "|" + val
+		if seen[id] {
+			return
+		}
+		seen[id] = true
+		warnings = append(warnings, DeprecationWarning{
+			Key:     key,
+			Value:   val,
+			Message: msg,
+		})
+	}
+
+	// Check removed memory providers (ByteRover, RetainDB) configured via memory.provider
+	// or dedicated provider blocks.
+	for _, key := range []string{"memory.provider", "memory_provider"} {
+		val := strings.ToLower(strings.TrimSpace(c.Raw[key]))
+		if ver, removed := RemovedMemoryProviders[val]; removed {
+			add(key, val, fmt.Sprintf("memory provider %q was removed in Hermes Agent %s; remove %s from config.yaml or switch to the built-in memory store", val, ver, key))
+		}
+	}
+	for k := range c.Raw {
+		lk := strings.ToLower(k)
+		for prov, ver := range RemovedMemoryProviders {
+			if lk == "memory."+prov || strings.HasPrefix(lk, "memory."+prov+".") ||
+				lk == prov || strings.HasPrefix(lk, prov+".") {
+				add(k, prov, fmt.Sprintf("memory provider %q (config key %q) was removed in Hermes Agent %s; remove it from config.yaml", prov, k, ver))
+			}
+		}
+	}
+
+	// Check messaging platforms moved from core to plugins in v0.23.6.
+	for k := range c.Raw {
+		lk := strings.ToLower(k)
+		for plat, note := range PluginMovedPlatforms {
+			if lk == "platforms."+plat || strings.HasPrefix(lk, "platforms."+plat+".") ||
+				lk == "gateway."+plat || strings.HasPrefix(lk, "gateway."+plat+".") ||
+				lk == "messaging."+plat || strings.HasPrefix(lk, "messaging."+plat+".") ||
+				lk == plat || strings.HasPrefix(lk, plat+".") {
+				add("plugin:"+plat, plat, fmt.Sprintf("platform %q moved from core to a plugin in Hermes Agent v0.23.6: %s", plat, note))
+			}
+		}
+	}
+
+	sort.Slice(warnings, func(i, j int) bool {
+		if warnings[i].Key != warnings[j].Key {
+			return warnings[i].Key < warnings[j].Key
+		}
+		return warnings[i].Value < warnings[j].Value
+	})
+	return warnings
+}
 
 // Config holds the core Hermes configuration keys used by pig-hermes and derived Piglets.
 type Config struct {

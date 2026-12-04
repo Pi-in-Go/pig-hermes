@@ -1,8 +1,8 @@
 # pig-hermes
 
-An unofficial Go homage to Nous Research's **Hermes Agent** built as a single fused Go Piglet binary on PiG `v0.8.0`.
+An unofficial Go homage to Nous Research's **Hermes Agent** (`v0.23.6`) built as a single fused Go Piglet binary on PiG `v0.9.0`.
 
-> Unofficial and not affiliated with or endorsed by Nous Research. Pinned against `NousResearch/hermes-agent` commit `45e9584556a97f50a3cb6394a6e7f6afa97bb66a`. See `PARITY.md` for exact ported, host-native, `HOST`-blocked, and out-of-scope surfaces.
+> Unofficial and not affiliated with or endorsed by Nous Research. Pinned against `NousResearch/hermes-agent` `v0.23.6` (`a6d60eda2aa6d0bf59189a79647ca8e35600a141`). See `PARITY.md` for exact ported, host-native, `HOST`-blocked, and out-of-scope surfaces.
 
 ## What It Ships
 

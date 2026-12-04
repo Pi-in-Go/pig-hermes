@@ -497,7 +497,7 @@ func runStatusSubcommand(env clihook.Env, _ []string) int {
 	userPct := calcPercent(userChars, userLimit)
 
 	out := envOut(env)
-	fmt.Fprintf(out, "Hermes Status\n")
+	fmt.Fprintf(out, "Hermes Status (upstream %s)\n", config.UpstreamVersion)
 	fmt.Fprintf(out, "  Profile:     %s\n", p.ProfileName)
 	fmt.Fprintf(out, "  HERMES_HOME: %s\n", p.Home)
 	fmt.Fprintf(out, "  Config:      %s\n", p.ConfigFile)
@@ -516,15 +516,19 @@ func runDoctorSubcommand(env clihook.Env, _ []string) int {
 	out := envOut(env)
 	exitCode := 0
 
-	fmt.Fprintf(out, "Hermes Doctor (%s)\n", p.ProfileName)
+	fmt.Fprintf(out, "Hermes Doctor (%s, upstream %s)\n", p.ProfileName, config.UpstreamVersion)
 
-	// 1. Config file
+	// 1. Config file & v0.23.6 deprecation/migration checks
 	if _, err := os.Stat(p.ConfigFile); err == nil {
 		fmt.Fprintf(out, "  [OK]   config: %s\n", p.ConfigFile)
+		if cfg, loadErr := config.Load(p.ConfigFile, p.EnvFile); loadErr == nil && cfg != nil {
+			for _, w := range cfg.CheckDeprecations() {
+				fmt.Fprintf(out, "  [WARN] %s\n", w.Message)
+			}
+		}
 	} else {
 		fmt.Fprintf(out, "  [INFO] config: %s (not found; using defaults)\n", p.ConfigFile)
 	}
-
 	// 2. Memories dir
 	if info, err := os.Stat(p.MemoriesDir); err == nil && info.IsDir() {
 		fmt.Fprintf(out, "  [OK]   memories dir: %s\n", p.MemoriesDir)
@@ -561,6 +565,9 @@ func runDoctorSubcommand(env clihook.Env, _ []string) int {
 			fmt.Fprintf(out, "  [WARN] tool %s: not found in PATH\n", bin)
 		}
 	}
+
+	// 6. Plugin-moved messaging platforms note (v0.23.6)
+	fmt.Fprintf(out, "  [INFO] messaging plugins: Feishu/Lark, QQ Bot, DingTalk, and Weixin run as plugins (moved out of core in %s)\n", config.UpstreamVersion)
 
 	return exitCode
 }

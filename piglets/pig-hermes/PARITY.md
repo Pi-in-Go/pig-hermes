@@ -1,7 +1,7 @@
 # `pig-hermes` Parity Report (`PARITY.md`)
 
 **Status:** Verified (`6/6` oracle cases PASS, `6/6` unit mutations KILLED, `0` blocking SDK/fuse gaps, `0` accidental network calls, `0` leaked PIDs)  
-**Upstream:** `NousResearch/hermes-agent` @ `45e9584556a97f50a3cb6394a6e7f6afa97bb66a` (MIT)  
+**Upstream:** `NousResearch/hermes-agent` @ `a6d60eda2aa6d0bf59189a79647ca8e35600a141` (`v0.23.6`, MIT)  
 **Host:** PiG `v0.9.0` (D91 fullscreen alternate-screen frontend + `StructuredTranscriptSession` + `ScreenSession`)  
 **Framing:** Unofficial Go homage to Nous Research's Hermes Agent on PiG. Not affiliated with or endorsed by Nous Research. Parity is a goal, not a promise.
 
@@ -12,7 +12,7 @@
 | Ported in Go (`PORTABLE_GO_STDLIB` + `NEEDS_EXTERNAL_CLI`) | 189 | 25 Hermes tools, bounded memory & skills, 3-tier system prompt, `session_search`, delegation, todo, clarify, cron, web/MCP/code-exec, 22 slash commands (incl. `/clear`, `/title`, `/compress`), 9 skins, 13 CLI subcommands, native D91 fullscreen TUI |
 | Reused Natively from PiG v0.9.0 (`HOST_PIG_NATIVE`) | 50 | JSONL sessions, compaction, `pig-mcp-adapter` / `builtin:mcp`, providers/models/auth, TUI/RPC, built-in slash commands (with redundant PiG-only commands stripped via `strip.commands`) |
 | PiG Host / SDK Blockers (`HOST`) | 4 | Cited below with exact `file:line` in `~/work/pig-080-release` |
-| Out-of-Scope Platform Daemons (`OUT_OF_SCOPE_LISTED`) | 27 | Multi-platform messaging gateway (`gateway/`), systemd/launchd cron daemon, Ink `tui_gateway/`, Electron pane, `acp_adapter/` (Pigpen ships `pig-acp`), RL `batch_runner.py`, cloud sandboxes |
+| Out-of-Scope Platform Daemons (`OUT_OF_SCOPE_LISTED`) | 27 | Multi-platform messaging gateway (`gateway/`; Feishu/Lark, QQ Bot, DingTalk, and Weixin moved from core to plugins in `v0.23.6`), systemd/launchd cron daemon, Ink `tui_gateway/`, Electron pane, `acp_adapter/` (Pigpen ships `pig-acp`), RL `batch_runner.py`, cloud sandboxes |
 
 ## PiG v0.8.0 Host Blockers (`HOST`)
 

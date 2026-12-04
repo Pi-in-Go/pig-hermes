@@ -1,6 +1,6 @@
 # pig-hermes
 
-Unofficial Go Piglet ports of [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) (`pig-hermes`) and [rlaope/oh-my-hermes](https://github.com/rlaope/oh-my-hermes) (`oh-my-hermes-pig`) for [PiG](https://github.com/MichaelKinsy/PiG) v0.9.0+.
+Unofficial Go Piglet ports of [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) (`v0.23.6`, `pig-hermes`) and [rlaope/oh-my-hermes](https://github.com/rlaope/oh-my-hermes) (`v5.0.1`, `oh-my-hermes-pig`) for [PiG](https://github.com/MichaelKinsy/PiG) v0.9.0+.
 
 Neither Piglet is affiliated with or endorsed by Nous Research or the `oh-my-hermes` contributors. Both upstreams are MIT-licensed; see [`LICENSE`](LICENSE), each component's `CREDITS.md`, `provenance.json`, and `licenses/` directory for full attribution and pinned upstream commits.
 

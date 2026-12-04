@@ -215,3 +215,75 @@ display:
 		t.Fatalf("expected display.skin=poseidon after mcp_servers sequence, got %q", cfg.Skin)
 	}
 }
+
+func TestUpstreamVersionAndV0236Deprecations(t *testing.T) {
+	if config.UpstreamVersion != "v0.23.6" {
+		t.Fatalf("expected UpstreamVersion v0.23.6, got %q", config.UpstreamVersion)
+	}
+	if len(config.UpstreamCommit) != 40 || config.UpstreamCommit != "a6d60eda2aa6d0bf59189a79647ca8e35600a141" {
+		t.Fatalf("unexpected UpstreamCommit: %q", config.UpstreamCommit)
+	}
+
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	envPath := filepath.Join(dir, ".env")
+
+	// Clean config produces zero deprecation warnings.
+	if err := os.WriteFile(cfgPath, []byte("model: gpt-5\nmemory:\n  memory_char_limit: 2200\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cleanCfg, err := config.Load(cfgPath, envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if warns := cleanCfg.CheckDeprecations(); len(warns) != 0 {
+		t.Fatalf("expected 0 warnings for clean config, got %+v", warns)
+	}
+
+	// Removed memory providers (byterover, retaindb) + moved messaging platforms (feishu, qq, dingtalk, weixin).
+	yamlCfg := strings.Join([]string{
+		"memory:",
+		"  provider: byterover",
+		"  retaindb:",
+		"    url: https://retain.example",
+		"platforms:",
+		"  feishu:",
+		"    app_id: cli_123",
+		"  qq:",
+		"    bot_id: qq_1",
+		"gateway:",
+		"  dingtalk:",
+		"    client_id: dt_1",
+		"  weixin:",
+		"    token: wx_1",
+		"",
+	}, "\n")
+	if err := os.WriteFile(cfgPath, []byte(yamlCfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(cfgPath, envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warns := cfg.CheckDeprecations()
+	var combined strings.Builder
+	for _, w := range warns {
+		combined.WriteString(w.Message)
+		combined.WriteByte('\n')
+	}
+	out := combined.String()
+	for _, want := range []string{
+		"byterover",
+		"retaindb",
+		"removed in Hermes Agent v0.23.6",
+		"feishu",
+		"qq",
+		"dingtalk",
+		"weixin",
+		"moved from core to a plugin in Hermes Agent v0.23.6",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected deprecation warning containing %q, got:\n%s", want, out)
+		}
+	}
+}

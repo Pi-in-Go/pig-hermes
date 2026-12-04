@@ -941,7 +941,7 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 	_, userChars, userLimit, _ := s.memStore.ReadLive(memory.TargetUser)
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Hermes Session Status\n")
+	fmt.Fprintf(&b, "Hermes Session Status (upstream %s)\n", config.UpstreamVersion)
 	fmt.Fprintf(&b, "  Profile:   %s (%s)\n", profile, home)
 	fmt.Fprintf(&b, "  Skin:      %s\n", skin)
 	fmt.Fprintf(&b, "  MEMORY.md: %d/%d (%d%%) | USER.md: %d/%d (%d%%)\n",

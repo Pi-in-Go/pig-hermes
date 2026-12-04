@@ -1640,6 +1640,9 @@ func runConfigCheck(p paths.ProfilePaths, out, errOut io.Writer) int {
 	} else {
 		fmt.Fprintf(out, "  ○ missing optional keys: %s\n", strings.Join(missing, ", "))
 	}
+	for _, w := range cfg.CheckDeprecations() {
+		fmt.Fprintf(out, "  ! warning: %s\n", w.Message)
+	}
 	return 0
 }
 
