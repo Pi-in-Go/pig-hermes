@@ -140,7 +140,7 @@ func handleBrowserExec(ctx context.Context, params map[string]any, cfg *config.C
 
 	maxBytes := maxOutputBytes(cfg)
 	start := time.Now()
-	cmd := exec.Command(cliPath, fullArgs...)
+	cmd := exec.CommandContext(ctx, cliPath, fullArgs...)
 	setProcGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
 

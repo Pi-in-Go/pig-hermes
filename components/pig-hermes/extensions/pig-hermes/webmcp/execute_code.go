@@ -130,7 +130,7 @@ func handleExecuteCode(ctx context.Context, params map[string]any, timeoutSec, m
 	}
 
 	start := time.Now()
-	cmd := exec.Command(interp, scriptPath)
+	cmd := exec.CommandContext(ctx, interp, scriptPath)
 	cmd.Dir = tmpDir
 	cmd.Env = scrubbedExecEnv(os.Environ())
 	setProcGroup(cmd)

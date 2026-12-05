@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "name": "pig-hermes-dogfood",
+  "agent": "pig-hermes",
+  "binary": "pig-hermes",
+  "portMapFile": "portmap.json",
+  "protocol": "openai",
+  "model": {
+    "provider": "porter",
+    "id": "porter-1",
+    "name": "Porter 1",
+    "apiKey": "porter-test-key",
+    "reasoning": false,
+    "contextWindow": 128000,
+    "maxTokens": 4096
+  },
+  "dropIn": [
+    {
+      "id": "hermes-home-readonly-and-filetools",
+      "description": "Reads ~/.hermes/SOUL.md and workspace AGENTS.md read-only without mutating seeded upstream files; exposes all 18 core Hermes wire tools and zero PiG built-in tools.",
+      "upstreamFiles": {
+        ".hermes/SOUL.md": "You are Hermes Porter DropIn Identity.\n"
+      },
+      "workspaceFiles": {
+        "AGENTS.md": "Always keep edits atomic.\n",
+        "demo.txt": "line one\nline two\nline three\n"
+      },
+      "prompt": "Read demo.txt, patch line two to LINE_TWO, and search for LINE_TWO.",
+      "turns": [
+        {
+          "toolCalls": [
+            {
+              "id": "hermes_read_1",
+              "name": "read_file",
+              "arguments": {
+                "path": "demo.txt"
+              }
+            }
+          ]
+        },
+        {
+          "toolCalls": [
+            {
+              "id": "hermes_patch_1",
+              "name": "patch",
+              "arguments": {
+                "path": "demo.txt",
+                "old_string": "line two",
+                "new_string": "LINE_TWO"
+              }
+            }
+          ]
+        },
+        {
+          "toolCalls": [
+            {
+              "id": "hermes_search_1",
+              "name": "search_files",
+              "arguments": {
+                "pattern": "LINE_TWO"
+              }
+            }
+          ]
+        },
+        {
+          "text": "HERMES_DROPIN_OK: patched and searched demo.txt."
+        }
+      ],
+      "expect": {
+        "exitCode": 0,
+        "toolsPresent": [
+          "read_file",
+          "write_file",
+          "patch",
+          "search_files",
+          "terminal",
+          "process_manage",
+          "memory",
+          "skills_list",
+          "skill_view",
+          "skill_manage",
+          "session_search",
+          "delegate_task",
+          "todo_list",
+          "clarify",
+          "cronjob_manage",
+          "web_search",
+          "web_extract",
+          "execute_code"
+        ],
+        "toolsAbsent": [
+          "read",
+          "write",
+          "edit",
+          "bash",
+          "grep",
+          "find",
+          "ls"
+        ],
+        "requestBodyContains": [
+          "Hermes Porter DropIn Identity",
+          "Always keep edits atomic."
+        ],
+        "fileContains": {
+          "demo.txt": [
+            "LINE_TWO"
+          ]
+        },
+        "finalTextContains": [
+          "HERMES_DROPIN_OK"
+        ],
+        "requireZeroExternalNet": true,
+        "requireZeroLeakedPIDs": true,
+        "preserveUpstreamFiles": true
+      }
+    }
+  ],
+  "ptySuites": [
+    {
+      "id": "hermes-vt100-floatbox-skin-and-resize",
+      "description": "Drives real pig-hermes on a live 120x36 POSIX PTY + VT100 2D cell grid: verifies truecolor startup, FloatBox autocomplete above composer on /sk, /skin ares, resize to 90x28, and clean /quit exit.",
+      "rows": 36,
+      "cols": 120,
+      "extraArgs": [
+        "--offline"
+      ],
+      "expectExitCode": 0,
+      "steps": [
+        {
+          "name": "startup-truecolor",
+          "action": "wait_settle",
+          "ms": 8000,
+          "settleQuietMs": 500,
+          "minWaitMs": 800,
+          "waitFor": [
+            "❯"
+          ],
+          "caseInsensitive": true,
+          "containsAny": [
+            "hermes",
+            "☤",
+            "porter-1"
+          ],
+          "requireTrueColor": true,
+          "minSGRCount": 8,
+          "requireAlive": true
+        },
+        {
+          "name": "type-slash-sk",
+          "action": "type",
+          "text": "/sk"
+        },
+        {
+          "name": "assert-floatbox-autocomplete",
+          "action": "wait_settle",
+          "ms": 2500,
+          "settleQuietMs": 300,
+          "minWaitMs": 250,
+          "waitFor": [
+            "/skin",
+            "╚"
+          ],
+          "contains": [
+            "╔",
+            "╚",
+            "/skin",
+            "❯ /sk"
+          ],
+          "above": [
+            {
+              "upper": "╔",
+              "lower": "╚"
+            },
+            {
+              "upper": "╚",
+              "lower": "❯ /sk",
+              "useLastLower": true
+            }
+          ],
+          "requireAlive": true
+        },
+        {
+          "name": "dismiss-floatbox",
+          "action": "key",
+          "text": "Esc"
+        },
+        {
+          "name": "clear-draft",
+          "action": "key",
+          "text": "Backspace",
+          "repeat": 3
+        },
+        {
+          "name": "switch-skin-ares",
+          "action": "type",
+          "text": "/skin ares"
+        },
+        {
+          "name": "submit-skin-ares",
+          "action": "key",
+          "text": "Enter"
+        },
+        {
+          "name": "assert-skin-applied",
+          "action": "wait_settle",
+          "ms": 2500,
+          "settleQuietMs": 300,
+          "minWaitMs": 250,
+          "caseInsensitive": true,
+          "contains": [
+            "ares"
+          ],
+          "requireAlive": true
+        },
+        {
+          "name": "resize-90x28",
+          "action": "resize",
+          "cols": 90,
+          "rows": 28
+        },
+        {
+          "name": "verify-after-resize",
+          "action": "wait_settle",
+          "ms": 2000,
+          "settleQuietMs": 300,
+          "minWaitMs": 250,
+          "contains": [
+            "❯"
+          ],
+          "requireAlive": true
+        },
+        {
+          "name": "type-quit",
+          "action": "type",
+          "text": "/quit"
+        },
+        {
+          "name": "submit-quit",
+          "action": "key",
+          "text": "Enter"
+        },
+        {
+          "name": "wait-clean-exit",
+          "action": "wait_exit",
+          "ms": 5000
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "upstream": {
+    "name": "hermes-agent",
+    "version": "0.23.6",
+    "repoUrl": "https://github.com/NousResearch/hermes-agent",
+    "commit": "a6d60eda2aa6d0bf59189a79647ca8e35600a141",
+    "extractedAt": "2026-12-05",
+    "extractor": "hermes-agent-0.23.6-source"
+  },
+  "items": [
+    {
+      "id": "tool:read_file",
+      "category": "tool",
+      "name": "read_file",
+      "description": "Read file contents with pagination, truncation, binary/notebook handling, and read tracking",
+      "upstreamRef": "tools/file_tools.py"
+    },
+    {
+      "id": "tool:write_file",
+      "category": "tool",
+      "name": "write_file",
+      "description": "Atomic file write with staleness guard, symlink write-through, and active config hard-deny",
+      "upstreamRef": "tools/file_tools.py"
+    },
+    {
+      "id": "tool:patch",
+      "category": "tool",
+      "name": "patch",
+      "description": "Fuzzy search-and-replace and V4A multi-file atomic patch tool",
+      "upstreamRef": "tools/file_tools.py"
+    },
+    {
+      "id": "tool:search_files",
+      "category": "tool",
+      "name": "search_files",
+      "description": "Content and filename search across workspace",
+      "upstreamRef": "tools/file_tools.py"
+    },
+    {
+      "id": "tool:terminal",
+      "category": "tool",
+      "name": "terminal",
+      "description": "Shell command execution with 5-choice dangerous-command approval modal and additive allowlist",
+      "upstreamRef": "tools/terminal_tool.py"
+    },
+    {
+      "id": "tool:process_manage",
+      "category": "tool",
+      "name": "process_manage",
+      "description": "Manage background shell processes (list, poll, write, kill)",
+      "upstreamRef": "tools/process_registry.py"
+    },
+    {
+      "id": "tool:memory",
+      "category": "tool",
+      "name": "memory",
+      "description": "Bounded persistent user/agent memory store with atomic batch edits",
+      "upstreamRef": "tools/memory_tool.py"
+    },
+    {
+      "id": "tool:skills_list",
+      "category": "tool",
+      "name": "skills_list",
+      "description": "List available Hermes skills by precedence",
+      "upstreamRef": "tools/skills_tool.py"
+    },
+    {
+      "id": "tool:skill_view",
+      "category": "tool",
+      "name": "skill_view",
+      "description": "View a Hermes skill definition and instructions",
+      "upstreamRef": "tools/skills_tool.py"
+    },
+    {
+      "id": "tool:skill_manage",
+      "category": "tool",
+      "name": "skill_manage",
+      "description": "Create, update, or delete Hermes skills safely",
+      "upstreamRef": "tools/skills_tool.py"
+    },
+    {
+      "id": "tool:session_search",
+      "category": "tool",
+      "name": "session_search",
+      "description": "Search PiG JSONL sessions and read-only upstream ~/.hermes/state.db sessions",
+      "upstreamRef": "tools/session_search_tool.py"
+    },
+    {
+      "id": "tool:delegate_task",
+      "category": "tool",
+      "name": "delegate_task",
+      "description": "Delegate subagent tasks with toolset routing, depth guards, and list/steer/stop control",
+      "upstreamRef": "tools/delegate_tool.py"
+    },
+    {
+      "id": "tool:todo_list",
+      "category": "tool",
+      "name": "todo_list",
+      "description": "Structured task list tracking persisted across compaction",
+      "upstreamRef": "tools/todo_tool.py"
+    },
+    {
+      "id": "tool:clarify",
+      "category": "tool",
+      "name": "clarify",
+      "description": "Ask user clarifying questions in interactive or headless mode",
+      "upstreamRef": "tools/clarify_tool.py"
+    },
+    {
+      "id": "tool:cronjob_manage",
+      "category": "tool",
+      "name": "cronjob_manage",
+      "description": "Manage scheduled cron jobs in ~/.hermes/cron/jobs.json",
+      "upstreamRef": "tools/cronjob_tools.py"
+    },
+    {
+      "id": "tool:web_search",
+      "category": "tool",
+      "name": "web_search",
+      "description": "Web search via DuckDuckGo / configured search provider",
+      "upstreamRef": "tools/web_tools.py"
+    },
+    {
+      "id": "tool:web_extract",
+      "category": "tool",
+      "name": "web_extract",
+      "description": "Fetch and extract readable text from URLs",
+      "upstreamRef": "tools/web_tools.py"
+    },
+    {
+      "id": "tool:execute_code",
+      "category": "tool",
+      "name": "execute_code",
+      "description": "Execute sandboxed Python/JS snippets with scrubbed env and spilling stdout",
+      "upstreamRef": "tools/code_execution_tool.py"
+    },
+    {
+      "id": "tool:tool_search",
+      "category": "tool",
+      "name": "tool_search",
+      "description": "Search available tools by keyword ranking",
+      "upstreamRef": "tools/tool_search.py"
+    },
+    {
+      "id": "tool:tool_describe",
+      "category": "tool",
+      "name": "tool_describe",
+      "description": "Inspect tool schemas by name",
+      "upstreamRef": "tools/tool_search.py"
+    },
+    {
+      "id": "tool:tool_call",
+      "category": "tool",
+      "name": "tool_call",
+      "description": "Invoke tools dynamically with recursion guard",
+      "upstreamRef": "tools/tool_search.py"
+    },
+    {
+      "id": "tool:browser_exec",
+      "category": "tool",
+      "name": "browser_exec",
+      "description": "Browser automation via browser-use CLI bridge",
+      "upstreamRef": "tools/browser_tool.py"
+    },
+    {
+      "id": "tool:vision_analyze",
+      "category": "tool",
+      "name": "vision_analyze",
+      "description": "Analyze local image files via multimodal vision API",
+      "upstreamRef": "tools/vision_tools.py"
+    },
+    {
+      "id": "tool:image_generate",
+      "category": "tool",
+      "name": "image_generate",
+      "description": "Generate images via configured image generation API",
+      "upstreamRef": "tools/image_generation_tool.py"
+    },
+    {
+      "id": "tool:text_to_speech",
+      "category": "tool",
+      "name": "text_to_speech",
+      "description": "Text-to-speech via OpenAI or macOS say",
+      "upstreamRef": "tools/tts_tool.py"
+    },
+    {
+      "id": "plugin:python-bridge",
+      "category": "plugin",
+      "name": "hermes-python-plugin-bridge",
+      "description": "Out-of-process NDJSON JSON-RPC bridge for unmodified Hermes Python plugins (plugin.yaml & plugin.json)",
+      "upstreamRef": "hermes_cli/plugins.py"
+    },
+    {
+      "id": "command:hermes-slash-commands",
+      "category": "command",
+      "name": "hermes-slash-commands",
+      "description": "Hermes slash commands (/skin, /status, /context, /sessions, /compress, /tools, /banner, /indicator, /plugins, /quit)",
+      "upstreamRef": "cli.py"
+    },
+    {
+      "id": "cli:hermes-subcommands",
+      "category": "cli",
+      "name": "hermes-subcommands",
+      "description": "Headless Hermes CLI subcommands (setup, config, model, mcp, sessions, insights, logs, plugins, status, tools, memory)",
+      "upstreamRef": "hermes_cli/main.py"
+    },
+    {
+      "id": "ui:hermes-fullscreen-tui",
+      "category": "ui",
+      "name": "hermes-fullscreen-tui",
+      "description": "Native PiG D91 fullscreen alternate-screen TUI with 9 Hermes skins, FloatBox autocomplete, responsive footer, and NO_COLOR support",
+      "upstreamRef": "cli.py"
+    },
+    {
+      "id": "daemon:messaging-gateway",
+      "category": "daemon",
+      "name": "messaging-gateway",
+      "description": "Multi-platform messaging gateway (Telegram, Discord, Slack, WhatsApp, Signal)",
+      "upstreamRef": "gateway/"
+    },
+    {
+      "id": "daemon:system-cron-daemon",
+      "category": "daemon",
+      "name": "system-cron-daemon",
+      "description": "Background systemd/launchd cron scheduler daemon",
+      "upstreamRef": "cron/scheduler.py"
+    },
+    {
+      "id": "daemon:cloud-sandboxes",
+      "category": "daemon",
+      "name": "cloud-sandboxes",
+      "description": "Remote Modal/Daytona/Singularity cloud execution sandboxes",
+      "upstreamRef": "environments/"
+    }
+  ]
+}

@@ -707,7 +707,7 @@ func synthesizeMacOSSay(ctx context.Context, text, voice, outPath string) sdk.To
 	sayCtx, cancel := context.WithTimeout(ctx, defaultSayTimeout)
 	defer cancel()
 
-	cmd := exec.Command(sayPath, args...)
+	cmd := exec.CommandContext(sayCtx, sayPath, args...)
 	setProcGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
 	stderrBuf := newBoundedBuffer(8192)

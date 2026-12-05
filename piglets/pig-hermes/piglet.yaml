@@ -45,3 +45,5 @@ slots:
 discovery:
   extensions: [user, workspace]
   skills: [user, workspace]
+settings:
+  quietStartup: true
