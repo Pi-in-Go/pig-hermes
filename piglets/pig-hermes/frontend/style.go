@@ -13,7 +13,7 @@ import (
 // palette holds resolved truecolor hex tokens for Hermes TUI rendering.
 type palette struct {
 	dark          bool
-	background    string // full-viewport canvas background (#16141A dark / #FAF6EE light)
+	background    string // optional canvas background (empty = terminal default background)
 	codeBg        string // tinted fenced code block surface (#1F1C26 dark / #EFE9DC light)
 	primary       string // double-border FloatBox / accent gold (#FFD700)
 	border        string // muted border / rule (#CD7F32)
@@ -37,7 +37,7 @@ type palette struct {
 func defaultPalette() palette {
 	return palette{
 		dark:          true,
-		background:    "#16141A",
+		background:    "",
 		codeBg:        "#1F1C26",
 		primary:       "#FFD700",
 		border:        "#CD7F32",
@@ -66,7 +66,7 @@ func paletteFromTheme(t *fe.Theme) palette {
 	}
 	p.dark = t.Dark
 	if !t.Dark {
-		p.background = "#FAF6EE"
+		p.background = ""
 		p.codeBg = "#EFE9DC"
 		p.primary = "#C8961E"
 		p.border = "#B8860B"
@@ -94,7 +94,8 @@ func paletteFromTheme(t *fe.Theme) palette {
 			}
 		}
 	}
-	pick(&p.background, "pageBg", "background")
+	// Keep p.background empty so empty viewport rows inherit the terminal's default
+	// background instead of painting an opaque full-screen fill (matching hermes --tui).
 	pick(&p.codeBg, "cardBg", "toolPendingBg", "userMessageBg")
 	pick(&p.primary, "borderAccent", "accent")
 	pick(&p.accent, "accent", "borderAccent")
@@ -399,8 +400,9 @@ func padRight(s string, targetW int) string {
 	return s
 }
 
-// paintRowOnBg paints line across the full cols width on the given background hex,
-// ensuring internal ANSI resets restore bg instead of bleeding the terminal default.
+// paintRowOnBg paints line across the full cols width. When bg is empty, it uses the
+// terminal's default background (\x1b[49m / no opaque RGB fill) so the TUI blends
+// seamlessly into the user's terminal just like hermes --tui.
 func paintRowOnBg(line, bg string, cols int) string {
 	if cols <= 0 {
 		return ""
@@ -409,8 +411,17 @@ func paintRowOnBg(line, bg string, cols int) string {
 	w := tui.VisibleWidth(clipped)
 	bgS := bgSeq(bg)
 	if bgS == "" {
+		if noColorEnabled() {
+			if w < cols {
+				return clipped + strings.Repeat(" ", cols-w)
+			}
+			return clipped
+		}
+		if clipped == "" {
+			return "\x1b[49m" + strings.Repeat(" ", cols)
+		}
 		if w < cols {
-			return clipped + strings.Repeat(" ", cols-w)
+			return clipped + "\x1b[49m" + strings.Repeat(" ", cols-w)
 		}
 		return clipped
 	}

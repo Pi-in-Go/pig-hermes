@@ -290,7 +290,7 @@ func TestHelpHintBoxAndStartupResourcePanel(t *testing.T) {
 	}
 }
 
-func TestAltScreenFullBgPaintAndClose(t *testing.T) {
+func TestAltScreenDefaultTerminalBgAndClose(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	var buf bytes.Buffer
 	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 80})
@@ -316,9 +316,12 @@ func TestAltScreenFullBgPaintAndClose(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
-	// Every painted row must carry truecolor background \x1b[48;2;22;20;26m (#16141A).
-	if !strings.Contains(buf.String(), "\x1b[48;2;22;20;26m") {
-		t.Fatalf("expected full-viewport truecolor background paint, got %q", buf.String())
+	// Empty viewport rows must use terminal default background (\x1b[49m), NOT an opaque dark-purple RGB fill.
+	if strings.Contains(buf.String(), "\x1b[48;2;22;20;26m") {
+		t.Fatalf("must NOT paint opaque full-screen purple background \\x1b[48;2;22;20;26m, got %q", buf.String())
+	}
+	if !strings.Contains(buf.String(), "\x1b[49m") {
+		t.Fatalf("expected terminal default background reset \\x1b[49m on empty rows, got %q", buf.String())
 	}
 
 	buf.Reset()
@@ -1026,5 +1029,101 @@ func TestCompactViewportKeepsComposerVisible(t *testing.T) {
 	}
 	if !strings.Contains(stripANSI(frame[4]), "❯") {
 		t.Fatalf("expected composer prompt visible on row 4 at 18x5, got %q", stripANSI(frame[4]))
+	}
+}
+
+func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
+	// 1. Wide color terminal: full golden block-art HERMES-AGENT banner + subtitle + welcome box,
+	//    and NO opaque full-screen purple background RGB.
+	t.Setenv("NO_COLOR", "")
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	buf.Reset()
+	if err := sess.Apply(fe.Frame{
+		Theme: &fe.Theme{
+			Name:   "hermes-default",
+			Dark:   true,
+			Colors: map[string]string{"pageBg": "#16141A"},
+		},
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{
+				Model:     "claude-sonnet-4",
+				Cwd:       "~/workspace/demo",
+				GitBranch: "main",
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply startup: %v", err)
+	}
+	raw := buf.String()
+	plain := stripANSI(raw)
+	if !strings.Contains(plain, "██  ██ ██████ █████▄") {
+		t.Fatalf("expected wide HERMES-AGENT block-art banner on empty startup, got:\n%s", plain)
+	}
+	if !strings.Contains(plain, "⚚ PiG-Hermes · Messenger of the Digital Gods") {
+		t.Fatalf("expected Hermes subtitle on empty startup, got:\n%s", plain)
+	}
+	if !strings.Contains(plain, "⚚ Welcome") || !strings.Contains(plain, "claude-sonnet-4") || !strings.Contains(plain, "~/workspace/demo (main)") {
+		t.Fatalf("expected welcome box with model/cwd/branch, got:\n%s", plain)
+	}
+	for _, hint := range []string{"/model", "/status", "/help", "Ctrl+C"} {
+		if !strings.Contains(plain, hint) {
+			t.Fatalf("expected key hint %q in welcome box, got:\n%s", hint, plain)
+		}
+	}
+	// Must emit golden truecolor (#E6B450 -> 230;180;80) and must NOT emit opaque purple full-screen bg.
+	if !strings.Contains(raw, "\x1b[1;38;2;230;180;80m") {
+		t.Fatalf("expected golden truecolor banner SGR \\x1b[1;38;2;230;180;80m")
+	}
+	if strings.Contains(raw, "\x1b[48;2;22;20;26m") || strings.Contains(raw, "\x1b[48;2;20;20;34m") {
+		t.Fatalf("must NOT emit opaque full-screen purple background codes, got %q", raw)
+	}
+
+	// 2. After a user message enters the transcript, the empty-startup banner must hide.
+	buf.Reset()
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "u1", Index: 0, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "explain this repo"}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply user turn: %v", err)
+	}
+	afterPlain := stripANSI(buf.String())
+	if strings.Contains(afterPlain, "Messenger of the Digital Gods") || strings.Contains(afterPlain, "██  ██ ██████ █████▄") {
+		t.Fatalf("expected empty-startup banner to hide after user turn, got:\n%s", afterPlain)
+	}
+	if !strings.Contains(afterPlain, "explain this repo") {
+		t.Fatalf("expected user message in transcript, got:\n%s", afterPlain)
+	}
+
+	// 3. NO_COLOR=1: banner still renders in plain text with 0 color SGRs.
+	t.Setenv("NO_COLOR", "1")
+	var ncBuf bytes.Buffer
+	ncSess, err := Frontend().Open(fe.Env{Out: &ncBuf, Columns: 120})
+	if err != nil {
+		t.Fatalf("Open NO_COLOR: %v", err)
+	}
+	defer func() { _ = ncSess.Close() }()
+	ncBuf.Reset()
+	if err := ncSess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{Model: "claude-sonnet-4", Cwd: "~/demo", GitBranch: "main"}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply NO_COLOR: %v", err)
+	}
+	ncRaw := ncBuf.String()
+	if strings.Contains(ncRaw, "\x1b[38;") || strings.Contains(ncRaw, "\x1b[48;") || strings.Contains(ncRaw, "\x1b[49m") || strings.Contains(ncRaw, "\x1b[1;") || strings.Contains(ncRaw, "\x1b[0m") {
+		t.Fatalf("NO_COLOR=1 startup banner leaked color SGR escape sequences: %q", ncRaw)
+	}
+	if !strings.Contains(ncRaw, "⚚ PiG-Hermes · Messenger of the Digital Gods") {
+		t.Fatalf("expected plain startup banner text under NO_COLOR=1, got:\n%s", ncRaw)
 	}
 }

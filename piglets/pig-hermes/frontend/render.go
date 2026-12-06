@@ -1190,9 +1190,14 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	// 4. Slice scrollable transcript into remaining viewport rows above dock.
+	// When the transcript is empty (before first user turn), render the iconic
+	// golden HERMES-AGENT block-art banner + welcome box matching hermes --tui.
 	transcriptH := rows - len(dock)
 	if transcriptH < 0 {
 		transcriptH = 0
+	}
+	if len(transcript) == 0 && transcriptH > 0 {
+		transcript = renderEmptyStartupBanner(footer, width, transcriptH, p)
 	}
 	if len(transcript) > transcriptH {
 		s.maxScroll = len(transcript) - transcriptH
@@ -1240,7 +1245,6 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			}
 		}
 	}
-
 	out := make([]string, 0, rows)
 	out = append(out, visibleTranscript...)
 	out = append(out, dock...)
@@ -1249,6 +1253,118 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 	for len(out) < rows {
 		out = append(out, "")
+	}
+	return out
+}
+
+// hermesBlockBanner is the iconic golden block-art HERMES-AGENT banner shown on
+// empty startup, matching real hermes --tui's top-left framing.
+// Uses pure block elements (█, ▀, ▄) so it never collides with FloatBox double borders (╔/╚).
+var hermesBlockBanner = []string{
+	"██  ██ ██████ █████▄ ██   ██ ██████ ▄█████        ▄████▄  ▄█████ ██████ ██   ██ ██████",
+	"██  ██ ██     ██  ██ ███▄███ ██     ██            ██  ██ ██      ██     ███  ██   ██  ",
+	"██████ █████  █████▀ ██▀█▀██ █████  ▀████▄  ████  ██████ ██  ███ █████  ██▀█ ██   ██  ",
+	"██  ██ ██     ██  ██ ██   ██ ██         ██        ██  ██ ██   ██ ██     ██ ▀███   ██  ",
+	"██  ██ ██████ ██  ██ ██   ██ ██████ █████▀        ██  ██  ▀█████ ██████ ██   ██   ██  ",
+}
+var hermesCompactBanner = []string{
+	"█ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀   ▄▀█ █▀▀ █▀▀ █▄ █ ▀█▀",
+	"█▀█ █▀▀ █▀▄ █ ▀ █ █▀▀ ▄█ ▀ █▀█ █▄█ █▀▀ █ ▀█  █ ",
+	"▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀   ▀ ▀ ▀▀▀ ▀▀▀ ▀  ▀  ▀ ",
+}
+
+// renderEmptyStartupBanner renders the golden HERMES-AGENT block-art banner,
+// subtitle, and amber-bordered welcome box on empty startup (before first user turn).
+func renderEmptyStartupBanner(footer *fe.Footer, width, maxRows int, p palette) []string {
+	if maxRows <= 0 || width < 16 {
+		return nil
+	}
+	const (
+		goldBright = "#E6B450"
+		goldWarm   = "#D49B35"
+		amberEdge  = "#8C6D32"
+	)
+
+	var out []string
+	if maxRows >= 12 {
+		out = append(out, "")
+	}
+
+	switch {
+	case width >= 88 && maxRows >= 8:
+		for i, line := range hermesBlockBanner {
+			color := goldBright
+			if i >= 3 {
+				color = goldWarm
+			}
+			out = append(out, " "+fgBold(color, line))
+		}
+	case width >= 50 && maxRows >= 6:
+		for i, line := range hermesCompactBanner {
+			color := goldBright
+			if i >= 2 {
+				color = goldWarm
+			}
+			out = append(out, " "+fgBold(color, line))
+		}
+	default:
+		out = append(out, " "+fgBold(goldBright, "HERMES-AGENT"))
+	}
+
+	if len(out) < maxRows {
+		subtitle := "⚚ PiG-Hermes · Messenger of the Digital Gods"
+		out = append(out, " "+fg(p.dim, truncatePlain(subtitle, width-2)))
+	}
+
+	// Amber-bordered welcome/status box when vertical space permits.
+	if maxRows-len(out) >= 6 && width >= 36 {
+		out = append(out, "")
+		model := "default"
+		cwd := ""
+		branch := ""
+		if footer != nil {
+			if m := strings.TrimSpace(footer.Routed.Model); m != "" {
+				model = m
+			} else if m := strings.TrimSpace(footer.Model); m != "" && m != "unknown" {
+				model = m
+			}
+			cwd = strings.TrimSpace(footer.Cwd)
+			branch = strings.TrimSpace(footer.GitBranch)
+		}
+		boxW := width
+		if boxW > 76 {
+			boxW = 76
+		}
+		innerW := boxW - 6
+		if innerW < 16 {
+			innerW = 16
+		}
+
+		var inner []string
+		inner = append(inner, fg(goldWarm, "Model  ")+fg(p.text, truncatePlain(model, innerW-7)))
+		if cwd != "" {
+			loc := cwd
+			if branch != "" {
+				loc += " (" + branch + ")"
+			}
+			inner = append(inner, fg(goldWarm, "CWD    ")+fg(p.muted, truncatePlain(loc, innerW-7)))
+		} else if branch != "" {
+			inner = append(inner, fg(goldWarm, "Branch ")+fg(p.muted, truncatePlain(branch, innerW-7)))
+		}
+		hints := fg(goldBright, "/model") + fg(p.dim, " switch  ·  ") +
+			fg(goldBright, "/status") + fg(p.dim, " info  ·  ") +
+			fg(goldBright, "/help") + fg(p.dim, " commands  ·  ") +
+			fg(goldBright, "Ctrl+C") + fg(p.dim, " exit")
+		inner = append(inner, truncateANSI(hints, innerW))
+
+		box := renderRoundedBox("⚚ Welcome", inner, boxW, amberEdge, goldBright)
+		if len(out)+len(box) <= maxRows {
+			out = append(out, box...)
+		}
+	}
+
+	if len(out) > maxRows {
+		out = out[:maxRows]
 	}
 	return out
 }
@@ -1367,7 +1483,7 @@ func renderMergedExtStatusRule(extLine string, working *fe.Working, spinFrame in
 }
 
 // paintLocked renders the current tree to the full alternate-screen viewport
-// using DEC 2026 synchronized updates, full-viewport theme background painting
+// using DEC 2026 synchronized updates, default-terminal-background row padding
 // (paintRowOnBg), and row-level differential painting.
 func (s *session) paintLocked() error {
 	if s.env.Out == nil {
