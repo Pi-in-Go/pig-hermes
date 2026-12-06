@@ -1262,15 +1262,18 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	return out
 }
 
-// pigBlockPrefix / pigCompactPrefix render the PiG emerald block-art prefix
-// paired with the golden HERMES / OH-MY-HERMES title on empty startup.
-// Uses pure block elements (█, ▀, ▄) so it never collides with FloatBox double borders (╔/╚).
+// pigBlockPrefix / hermesBlockBanner / omhBlockBanner match hermes --tui's exact
+// 6-row shadowed ANSI Shadow block-art font (`ui-tui/src/banner.ts:46-53`) so
+// font size, 3D shadow depth, and top-left placement are 1:1 with `hermes --tui`,
+// while using single-line shadow characters (`┐│┘└─`) instead of `╔`/`╚` so the
+// banner never collides with FloatBox double-border spatial checks.
 var pigBlockPrefix = []string{
-	"█████▄ ██  ▄█████",
-	"██  ██ ██ ██     ",
-	"█████▀ ██ ██  ███",
-	"██     ██ ██   ██",
-	"██     ██  ▀█████",
+	"██████┐ ██┐ ██████┐ ",
+	"██┌──██┐██│██┌────┘ ",
+	"██████┌┘██│██│  ███┐",
+	"██┌───┘ ██│██│   ██│",
+	"██│     ██│└██████┌┘",
+	"└─┘     └─┘ └─────┘ ",
 }
 var pigCompactPrefix = []string{
 	"█▀█ █ █▀▀",
@@ -1279,11 +1282,12 @@ var pigCompactPrefix = []string{
 }
 
 var hermesBlockBanner = []string{
-	"██  ██ ██████ █████▄ ██   ██ ██████ ▄█████",
-	"██  ██ ██     ██  ██ ███▄███ ██     ██    ",
-	"██████ █████  █████▀ ██▀█▀██ █████  ▀████▄",
-	"██  ██ ██     ██  ██ ██   ██ ██         ██",
-	"██  ██ ██████ ██  ██ ██   ██ ██████ █████▀",
+	"██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐",
+	"██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘",
+	"███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐",
+	"██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│",
+	"██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│",
+	"└─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘",
 }
 var hermesCompactBanner = []string{
 	"█ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀",
@@ -1292,11 +1296,12 @@ var hermesCompactBanner = []string{
 }
 
 var omhBlockBanner = []string{
-	" ▄████▄  ██  ██        ██   ██ ██   ██        ██  ██ ██████ █████▄ ██   ██ ██████ ▄█████",
-	"██    ██ ██  ██        ███▄███  ██ ██         ██  ██ ██     ██  ██ ███▄███ ██     ██    ",
-	"██    ██ ██████  ████  ██▀█▀██   ███    ████  ██████ █████  █████▀ ██▀█▀██ █████  ▀████▄",
-	"██    ██ ██  ██        ██   ██   ██           ██  ██ ██     ██  ██ ██   ██ ██         ██",
-	" ▀████▀  ██  ██        ██   ██   ██           ██  ██ ██████ ██  ██ ██   ██ ██████ █████▀",
+	" ██████┐ ██┐  ██┐     ███┐   ███┐██┐   ██┐     ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐",
+	"██┌───██┐██│  ██│     ████┐ ████│└██┐ ██┌┘     ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘",
+	"██│   ██│███████│████┐██┌████┌██│ └████┌┘ ████┐███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐",
+	"██│   ██│██┌──██│└───┘██│└██┌┘██│  └██┌┘  └───┘██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│",
+	"└██████┌┘██│  ██│     ██│ └─┘ ██│   ██│        ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│",
+	" └─────┘ └─┘  └─┘     └─┘     └─┘   └─┘        └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘",
 }
 
 var omhCompactBanner = []string{
@@ -1486,9 +1491,6 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 	isOMH := isOMHRuntime(footer, mark)
 
 	var out []string
-	if maxRows >= 12 {
-		out = append(out, "")
-	}
 
 	stopFor := func(i, total int, top, mid, bot string) string {
 		if total <= 3 {
@@ -1521,10 +1523,10 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 	}
 
 	switch {
-	case isOMH && width >= 112 && maxRows >= 8:
-		renderDualBanner(pigBlockPrefix, omhBlockBanner, "    ")
-	case !isOMH && width >= 66 && maxRows >= 8:
-		renderDualBanner(pigBlockPrefix, hermesBlockBanner, "    ")
+	case isOMH && width >= 122 && maxRows >= 9:
+		renderDualBanner(pigBlockPrefix, omhBlockBanner, "  ")
+	case !isOMH && width >= 75 && maxRows >= 9:
+		renderDualBanner(pigBlockPrefix, hermesBlockBanner, "  ")
 	case isOMH && width >= 60 && maxRows >= 6:
 		renderDualBanner(pigCompactPrefix, omhCompactBanner, "  ")
 	case !isOMH && width >= 38 && maxRows >= 6:

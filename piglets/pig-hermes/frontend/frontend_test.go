@@ -1063,8 +1063,8 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 	}
 	raw := buf.String()
 	plain := stripANSI(raw)
-	if !strings.Contains(plain, "█████▄ ██  ▄█████") || !strings.Contains(plain, "██  ██ ██████ █████▄") {
-		t.Fatalf("expected wide PIG HERMES block-art banner on empty startup, got:\n%s", plain)
+	if !strings.Contains(plain, "██████┐ ██┐ ██████┐") || !strings.Contains(plain, "██┐  ██┐███████┐██████┐") {
+		t.Fatalf("expected 6-row shadowed PIG HERMES block-art banner on empty startup, got:\n%s", plain)
 	}
 	if !strings.Contains(plain, "⚚ PiG-Hermes · Messenger of the Digital Gods") {
 		t.Fatalf("expected Hermes subtitle on empty startup, got:\n%s", plain)
@@ -1105,7 +1105,7 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 		t.Fatalf("Apply user turn: %v", err)
 	}
 	afterPlain := stripANSI(buf.String())
-	if strings.Contains(afterPlain, "Messenger of the Digital Gods") || strings.Contains(afterPlain, "█████▄ ██  ▄█████") || strings.Contains(afterPlain, "██  ██ ██████ █████▄") {
+	if strings.Contains(afterPlain, "Messenger of the Digital Gods") || strings.Contains(afterPlain, "██████┐ ██┐ ██████┐") || strings.Contains(afterPlain, "██┐  ██┐███████┐██████┐") {
 		t.Fatalf("expected empty-startup banner to hide after user turn, got:\n%s", afterPlain)
 	}
 	if !strings.Contains(afterPlain, "explain this repo") {
@@ -1190,7 +1190,7 @@ func TestEmptyStartupBannerOMHBrandTouches(t *testing.T) {
 			t.Fatalf("expected OMH banner to include color SGR %q", sgr)
 		}
 	}
-	if !strings.Contains(plain, "█████▄ ██  ▄█████") {
+	if !strings.Contains(plain, "█▀█ █ █▀▀") && !strings.Contains(plain, "██████┐ ██┐ ██████┐") {
 		t.Fatalf("expected OMH banner to include emerald PIG block-art prefix, got:\n%s", plain)
 	}
 }
