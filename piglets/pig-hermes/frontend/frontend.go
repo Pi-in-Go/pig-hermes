@@ -100,6 +100,7 @@ type session struct {
 	cols  int
 	rows  int
 	theme palette
+	mark  fe.Mark
 
 	mainNodes []treeNode
 	dockNodes []treeNode
@@ -382,6 +383,9 @@ func (s *session) Apply(frame fe.Frame) error {
 	}
 	if frame.Theme != nil {
 		s.theme = paletteFromTheme(frame.Theme)
+	}
+	if frame.Mark != nil && len(frame.Mark.Pixels) > 0 {
+		s.mark = *frame.Mark
 	}
 	for _, op := range frame.Ops {
 		s.applyOpLocked(op)

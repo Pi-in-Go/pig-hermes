@@ -1127,3 +1127,46 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 		t.Fatalf("expected plain startup banner text under NO_COLOR=1, got:\n%s", ncRaw)
 	}
 }
+
+func TestEmptyStartupBannerOMHBrandTouches(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
+	if err != nil {
+		t.Fatalf("Open OMH: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	buf.Reset()
+	if err := sess.Apply(fe.Frame{
+		Mark: &fe.Mark{
+			Width:  16,
+			Height: 14,
+			Pixels: []fe.MarkPixel{
+				{X: 4, Y: 0, Color: "#FDE047"},
+				{X: 1, Y: 5, Color: "#00CED1"},
+				{X: 4, Y: 4, Color: "#48A381"},
+			},
+		},
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{
+				Model:     "claude-sonnet-5.5",
+				Cwd:       "~/piggy",
+				GitBranch: "main",
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply OMH: %v", err)
+	}
+	raw := buf.String()
+	plain := stripANSI(raw)
+	for _, want := range []string{"Oh-My-Hermes PiG", "Crowned Winged-Pig", "/dag", "/bots", "/omh-model"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("expected OMH banner to include %q, got:\n%s", want, plain)
+		}
+	}
+	// Must emit PiG emerald (#48A381 -> 72;163;129) and OMH sky (#00CED1 -> 0;206;209) + crown gold (#FDE047 -> 253;224;71).
+	if !strings.Contains(raw, "72;163;129") || !strings.Contains(raw, "0;206;209") {
+		t.Fatalf("expected PiG emerald + OMH sky brand colors in crowned winged-pig banner")
+	}
+}

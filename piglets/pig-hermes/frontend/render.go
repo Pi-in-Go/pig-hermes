@@ -3,6 +3,7 @@ package frontend
 import (
 	"fmt"
 	"io"
+	"os"
 	"regexp"
 	"strings"
 	"unicode/utf16"
@@ -1197,7 +1198,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		transcriptH = 0
 	}
 	if len(transcript) == 0 && transcriptH > 0 {
-		transcript = renderEmptyStartupBanner(footer, width, transcriptH, p)
+		transcript = renderEmptyStartupBanner(footer, s.mark, width, transcriptH, p)
 	}
 	if len(transcript) > transcriptH {
 		s.maxScroll = len(transcript) - transcriptH
@@ -1273,9 +1274,155 @@ var hermesCompactBanner = []string{
 	"▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀   ▀ ▀ ▀▀▀ ▀▀▀ ▀  ▀  ▀ ",
 }
 
-// renderEmptyStartupBanner renders the golden HERMES-AGENT block-art banner,
+var omhBlockBanner = []string{
+	" ▄████▄  ██  ██        ██   ██ ██   ██        ██  ██ ██████ █████▄ ██   ██ ██████ ▄█████",
+	"██    ██ ██  ██        ███▄███  ██ ██         ██  ██ ██     ██  ██ ███▄███ ██     ██    ",
+	"██    ██ ██████  ████  ██▀█▀██   ███    ████  ██████ █████  █████▀ ██▀█▀██ █████  ▀████▄",
+	"██    ██ ██  ██        ██   ██   ██           ██  ██ ██     ██  ██ ██   ██ ██         ██",
+	" ▀████▀  ██  ██        ██   ██   ██           ██  ██ ██████ ██  ██ ██   ██ ██████ █████▀",
+}
+
+var omhCompactBanner = []string{
+	"▄▀▄ █ █   █▄ ▄█ █ █   █ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀",
+	"█ █ █▀█ ▀ █ ▀ █  █  ▀ █▀█ █▀▀ █▀▄ █ ▀ █ █▀▀ ▄█",
+	" ▀  ▀ ▀   ▀   ▀  ▀    ▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀",
+}
+
+// defaultPigMascotRows is PiG's canonical 16x14 emerald pig head (pig-default),
+// paired with the crowned winged-pig mark when oh-my-hermes-pig is active.
+var defaultPigMascotRows = []string{
+	"................",
+	"...OOOO..OOOO...",
+	"...OeeO..OeeO...",
+	"..OeePPPPPPeeO..",
+	".OPPPpPPPPpPPPO.",
+	".OPPWWPPPPWWPPO.",
+	".OPPWKPPPPKWPPO.",
+	".OPbbPssssPbbPO.",
+	".OPPPsKssKsPPPO.",
+	".OPPPPssssPPPPO.",
+	".OPPPPPPPPPPPPO.",
+	"..OPPPPPPPPPPO..",
+	"...OOOOOOOOOO...",
+	"................",
+}
+
+var omhCrownedPigRows = []string{
+	"....Y..YY..Y....",
+	"....GYGRRGYG....",
+	"....GGGGGGGG....",
+	"..OeOOOOOOOOeO..",
+	"WWOPPPpPPpPPPOWW",
+	"WCOPPWWPPWWPPOCW",
+	".COPPWKPPKWPPOC.",
+	"..OPbPssssPbPO..",
+	"..OPPsKssKsPPO..",
+	"..OPPPssssPPPO..",
+	"..OPPPPPPPPPPO..",
+	"...OPPPPPPPPO...",
+	"....OOOOOOOO....",
+	"................",
+}
+
+var pigBrandPalette = map[byte]string{
+	'Y': "#FDE047",
+	'G': "#F59E0B",
+	'R': "#F43F5E",
+	'O': "#18151D",
+	'K': "#18151D",
+	'P': "#48A381",
+	'p': "#64BE9E",
+	's': "#32775E",
+	'b': "#82DBBA",
+	'e': "#48A381",
+	'W': "#FEFEFE",
+	'C': "#00CED1",
+}
+
+func isOMHRuntime(footer *fe.Footer, mark fe.Mark) bool {
+	_ = footer
+	// Check for crowned winged-pig gold/sky pixels in frame.Mark.
+	for _, px := range mark.Pixels {
+		c := strings.ToUpper(px.Color)
+		if c == "#FDE047" || c == "#00CED1" {
+			return true
+		}
+	}
+	if len(os.Args) > 0 {
+		base := strings.ToLower(os.Args[0])
+		if strings.Contains(base, "oh-my-hermes") || strings.Contains(base, "omh") {
+			return true
+		}
+	}
+	return false
+}
+
+func renderPigMascotHalfBlocks(isOMH bool, mark fe.Mark) []string {
+	const w, h = 16, 14
+	var grid [h][w]string
+	if len(mark.Pixels) > 0 && mark.Width == w && mark.Height == h {
+		for _, px := range mark.Pixels {
+			if px.X >= 0 && px.X < w && px.Y >= 0 && px.Y < h && px.Color != "" {
+				grid[px.Y][px.X] = px.Color
+			}
+		}
+	} else {
+		src := defaultPigMascotRows
+		if isOMH {
+			src = omhCrownedPigRows
+		}
+		for y, row := range src {
+			for x := 0; x < len(row) && x < w; x++ {
+				if hex, ok := pigBrandPalette[row[x]]; ok {
+					grid[y][x] = hex
+				}
+			}
+		}
+	}
+	nc := noColorEnabled()
+	rows := make([]string, h/2)
+	for row := 0; row < h/2; row++ {
+		topY := row * 2
+		botY := topY + 1
+		var b strings.Builder
+		for x := 0; x < w; x++ {
+			tc := grid[topY][x]
+			bc := grid[botY][x]
+			if nc {
+				switch {
+				case tc == "" && bc == "":
+					b.WriteByte(' ')
+				case tc != "" && bc == "":
+					b.WriteRune('▀')
+				case tc == "" && bc != "":
+					b.WriteRune('▄')
+				default:
+					b.WriteRune('█')
+				}
+				continue
+			}
+			switch {
+			case tc == "" && bc == "":
+				b.WriteByte(' ')
+			case tc != "" && bc == "":
+				b.WriteString(fg(tc, "▀"))
+			case tc == "" && bc != "":
+				b.WriteString(fg(bc, "▄"))
+			case tc == bc:
+				b.WriteString(fg(tc, "█"))
+			default:
+				b.WriteString(fgSeq(tc) + bgSeq(bc) + "▀" + resetAll)
+			}
+		}
+		rows[row] = b.String()
+	}
+	return rows
+}
+
+// renderEmptyStartupBanner renders the golden HERMES-AGENT (or OH-MY-HERMES)
+// block-art banner paired with PiG's canonical emerald/crowned-winged pig mark,
 // subtitle, and amber-bordered welcome box on empty startup (before first user turn).
-func renderEmptyStartupBanner(footer *fe.Footer, width, maxRows int, p palette) []string {
+func renderEmptyStartupBanner(footer *fe.Footer, mark fe.Mark, width, maxRows int, p palette) []string {
 	if maxRows <= 0 || width < 16 {
 		return nil
 	}
@@ -1283,7 +1430,9 @@ func renderEmptyStartupBanner(footer *fe.Footer, width, maxRows int, p palette) 
 		goldBright = "#E6B450"
 		goldWarm   = "#D49B35"
 		amberEdge  = "#8C6D32"
+		omhSky     = "#00CED1"
 	)
+	isOMH := isOMHRuntime(footer, mark)
 
 	var out []string
 	if maxRows >= 12 {
@@ -1291,7 +1440,15 @@ func renderEmptyStartupBanner(footer *fe.Footer, width, maxRows int, p palette) 
 	}
 
 	switch {
-	case width >= 88 && maxRows >= 8:
+	case isOMH && width >= 92 && maxRows >= 8:
+		for i, line := range omhBlockBanner {
+			color := goldBright
+			if i >= 3 {
+				color = goldWarm
+			}
+			out = append(out, " "+fgBold(color, line))
+		}
+	case !isOMH && width >= 88 && maxRows >= 8:
 		for i, line := range hermesBlockBanner {
 			color := goldBright
 			if i >= 3 {
@@ -1299,7 +1456,15 @@ func renderEmptyStartupBanner(footer *fe.Footer, width, maxRows int, p palette) 
 			}
 			out = append(out, " "+fgBold(color, line))
 		}
-	case width >= 50 && maxRows >= 6:
+	case isOMH && width >= 50 && maxRows >= 6:
+		for i, line := range omhCompactBanner {
+			color := goldBright
+			if i >= 2 {
+				color = goldWarm
+			}
+			out = append(out, " "+fgBold(color, line))
+		}
+	case !isOMH && width >= 50 && maxRows >= 6:
 		for i, line := range hermesCompactBanner {
 			color := goldBright
 			if i >= 2 {
@@ -1308,16 +1473,23 @@ func renderEmptyStartupBanner(footer *fe.Footer, width, maxRows int, p palette) 
 			out = append(out, " "+fgBold(color, line))
 		}
 	default:
-		out = append(out, " "+fgBold(goldBright, "HERMES-AGENT"))
+		title := "HERMES-AGENT"
+		if isOMH {
+			title = "OH-MY-HERMES"
+		}
+		out = append(out, " "+fgBold(goldBright, title))
 	}
 
 	if len(out) < maxRows {
 		subtitle := "⚚ PiG-Hermes · Messenger of the Digital Gods"
+		if isOMH {
+			subtitle = "⚚ Oh-My-Hermes PiG · Crowned Winged-Pig Orchestration"
+		}
 		out = append(out, " "+fg(p.dim, truncatePlain(subtitle, width-2)))
 	}
 
-	// Amber-bordered welcome/status box when vertical space permits.
-	if maxRows-len(out) >= 6 && width >= 36 {
+	// Amber-bordered welcome/status box with PiG emerald/crowned-winged mascot mark.
+	if maxRows-len(out) >= 7 && width >= 36 {
 		out = append(out, "")
 		model := "default"
 		cwd := ""
@@ -1332,32 +1504,63 @@ func renderEmptyStartupBanner(footer *fe.Footer, width, maxRows int, p palette) 
 			branch = strings.TrimSpace(footer.GitBranch)
 		}
 		boxW := width
-		if boxW > 76 {
-			boxW = 76
+		if boxW > 90 {
+			boxW = 90
 		}
 		innerW := boxW - 6
 		if innerW < 16 {
 			innerW = 16
 		}
 
-		var inner []string
-		inner = append(inner, fg(goldWarm, "Model  ")+fg(p.text, truncatePlain(model, innerW-7)))
+		var info []string
+		info = append(info, fg(goldWarm, "Model  ")+fg(p.text, truncatePlain(model, innerW-7)))
 		if cwd != "" {
 			loc := cwd
 			if branch != "" {
 				loc += " (" + branch + ")"
 			}
-			inner = append(inner, fg(goldWarm, "CWD    ")+fg(p.muted, truncatePlain(loc, innerW-7)))
+			info = append(info, fg(goldWarm, "CWD    ")+fg(p.muted, truncatePlain(loc, innerW-7)))
 		} else if branch != "" {
-			inner = append(inner, fg(goldWarm, "Branch ")+fg(p.muted, truncatePlain(branch, innerW-7)))
+			info = append(info, fg(goldWarm, "Branch ")+fg(p.muted, truncatePlain(branch, innerW-7)))
+		}
+		if isOMH {
+			omhHints := fg(omhSky, "/dag") + fg(p.dim, " workflows  ·  ") +
+				fg(omhSky, "/bots") + fg(p.dim, " teams  ·  ") +
+				fg(omhSky, "/omh-model") + fg(p.dim, " routing")
+			info = append(info, truncateANSI(omhHints, innerW))
 		}
 		hints := fg(goldBright, "/model") + fg(p.dim, " switch  ·  ") +
 			fg(goldBright, "/status") + fg(p.dim, " info  ·  ") +
 			fg(goldBright, "/help") + fg(p.dim, " commands  ·  ") +
 			fg(goldBright, "Ctrl+C") + fg(p.dim, " exit")
-		inner = append(inner, truncateANSI(hints, innerW))
+		info = append(info, truncateANSI(hints, innerW))
 
-		box := renderRoundedBox("⚚ Welcome", inner, boxW, amberEdge, goldBright)
+		var inner []string
+		if innerW >= 54 && maxRows-len(out) >= 10 {
+			mascot := renderPigMascotHalfBlocks(isOMH, mark)
+			const gap = "   "
+			textW := innerW - 16 - len(gap)
+			startRow := (len(mascot) - len(info)) / 2
+			if startRow < 0 {
+				startRow = 0
+			}
+			for i, mrow := range mascot {
+				ti := i - startRow
+				if ti >= 0 && ti < len(info) {
+					inner = append(inner, mrow+gap+truncateANSI(info[ti], textW))
+				} else {
+					inner = append(inner, mrow)
+				}
+			}
+		} else {
+			inner = info
+		}
+
+		boxTitle := "⚚ Welcome"
+		if isOMH {
+			boxTitle = "⚚ Oh-My-Hermes"
+		}
+		box := renderRoundedBox(boxTitle, inner, boxW, amberEdge, goldBright)
 		if len(out)+len(box) <= maxRows {
 			out = append(out, box...)
 		}
