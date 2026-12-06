@@ -1262,20 +1262,33 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	return out
 }
 
-// hermesBlockBanner is the iconic golden block-art HERMES-AGENT banner shown on
-// empty startup, matching real hermes --tui's top-left framing.
+// pigBlockPrefix / pigCompactPrefix render the PiG emerald block-art prefix
+// paired with the golden HERMES / OH-MY-HERMES title on empty startup.
 // Uses pure block elements (█, ▀, ▄) so it never collides with FloatBox double borders (╔/╚).
+var pigBlockPrefix = []string{
+	"█████▄ ██  ▄█████",
+	"██  ██ ██ ██     ",
+	"█████▀ ██ ██  ███",
+	"██     ██ ██   ██",
+	"██     ██  ▀█████",
+}
+var pigCompactPrefix = []string{
+	"█▀█ █ █▀▀",
+	"█▀▀ █ █▄█",
+	"▀   ▀ ▀▀▀",
+}
+
 var hermesBlockBanner = []string{
-	"██  ██ ██████ █████▄ ██   ██ ██████ ▄█████        ▄████▄  ▄█████ ██████ ██   ██ ██████",
-	"██  ██ ██     ██  ██ ███▄███ ██     ██            ██  ██ ██      ██     ███  ██   ██  ",
-	"██████ █████  █████▀ ██▀█▀██ █████  ▀████▄  ████  ██████ ██  ███ █████  ██▀█ ██   ██  ",
-	"██  ██ ██     ██  ██ ██   ██ ██         ██        ██  ██ ██   ██ ██     ██ ▀███   ██  ",
-	"██  ██ ██████ ██  ██ ██   ██ ██████ █████▀        ██  ██  ▀█████ ██████ ██   ██   ██  ",
+	"██  ██ ██████ █████▄ ██   ██ ██████ ▄█████",
+	"██  ██ ██     ██  ██ ███▄███ ██     ██    ",
+	"██████ █████  █████▀ ██▀█▀██ █████  ▀████▄",
+	"██  ██ ██     ██  ██ ██   ██ ██         ██",
+	"██  ██ ██████ ██  ██ ██   ██ ██████ █████▀",
 }
 var hermesCompactBanner = []string{
-	"█ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀   ▄▀█ █▀▀ █▀▀ █▄ █ ▀█▀",
-	"█▀█ █▀▀ █▀▄ █ ▀ █ █▀▀ ▄█ ▀ █▀█ █▄█ █▀▀ █ ▀█  █ ",
-	"▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀   ▀ ▀ ▀▀▀ ▀▀▀ ▀  ▀  ▀ ",
+	"█ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀",
+	"█▀█ █▀▀ █▀▄ █ ▀ █ █▀▀ ▄█",
+	"▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀",
 }
 
 var omhBlockBanner = []string{
@@ -1423,7 +1436,7 @@ func renderPigMascotHalfBlocks(isOMH bool, mark fe.Mark) []string {
 	return rows
 }
 
-// renderEmptyStartupBanner renders the golden HERMES-AGENT (or OH-MY-HERMES)
+// renderEmptyStartupBanner renders the emerald PIG + golden HERMES (or OH-MY-HERMES)
 // block-art banner paired with PiG's canonical emerald/crowned-winged pig mark,
 // subtitle, and amber-bordered welcome box on empty startup (before first user turn).
 // extractExtFooterMeta pulls real model and cwd (branch) from the Hermes extension's
@@ -1461,6 +1474,9 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		return nil
 	}
 	const (
+		pigTop      = "#25C99B" // PiG emerald bright (top rows)
+		pigMid      = "#48A381" // PiG emerald mid    (middle rows)
+		pigBot      = "#32775E" // PiG emerald deep   (bottom rows)
 		goldPrimary = "#FFD700" // hermes DARK_SEEDS.primary (top rows)
 		goldAccent  = "#FFBF00" // hermes DARK_SEEDS.accent  (middle rows)
 		bronzeEdge  = "#CD7F32" // hermes DARK_SEEDS.border  (bottom rows + box edge)
@@ -1474,50 +1490,51 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		out = append(out, "")
 	}
 
-	gradientFor := func(i, total int) string {
+	stopFor := func(i, total int, top, mid, bot string) string {
 		if total <= 3 {
 			switch i {
 			case 0:
-				return goldPrimary
+				return top
 			case 1:
-				return goldAccent
+				return mid
 			default:
-				return bronzeEdge
+				return bot
 			}
 		}
 		switch {
 		case i < 2:
-			return goldPrimary
+			return top
 		case i < 4:
-			return goldAccent
+			return mid
 		default:
-			return bronzeEdge
+			return bot
+		}
+	}
+
+	renderDualBanner := func(left, right []string, sep string) {
+		total := len(right)
+		for i, rline := range right {
+			pg := stopFor(i, total, pigTop, pigMid, pigBot)
+			gg := stopFor(i, total, goldPrimary, goldAccent, bronzeEdge)
+			out = append(out, " "+fgBold(pg, left[i])+sep+fgBold(gg, rline))
 		}
 	}
 
 	switch {
-	case isOMH && width >= 92 && maxRows >= 8:
-		for i, line := range omhBlockBanner {
-			out = append(out, " "+fgBold(gradientFor(i, len(omhBlockBanner)), line))
-		}
-	case !isOMH && width >= 88 && maxRows >= 8:
-		for i, line := range hermesBlockBanner {
-			out = append(out, " "+fgBold(gradientFor(i, len(hermesBlockBanner)), line))
-		}
-	case isOMH && width >= 50 && maxRows >= 6:
-		for i, line := range omhCompactBanner {
-			out = append(out, " "+fgBold(gradientFor(i, len(omhCompactBanner)), line))
-		}
-	case !isOMH && width >= 50 && maxRows >= 6:
-		for i, line := range hermesCompactBanner {
-			out = append(out, " "+fgBold(gradientFor(i, len(hermesCompactBanner)), line))
-		}
+	case isOMH && width >= 112 && maxRows >= 8:
+		renderDualBanner(pigBlockPrefix, omhBlockBanner, "    ")
+	case !isOMH && width >= 66 && maxRows >= 8:
+		renderDualBanner(pigBlockPrefix, hermesBlockBanner, "    ")
+	case isOMH && width >= 60 && maxRows >= 6:
+		renderDualBanner(pigCompactPrefix, omhCompactBanner, "  ")
+	case !isOMH && width >= 38 && maxRows >= 6:
+		renderDualBanner(pigCompactPrefix, hermesCompactBanner, "  ")
 	default:
-		title := "HERMES-AGENT"
+		title := "HERMES"
 		if isOMH {
 			title = "OH-MY-HERMES"
 		}
-		out = append(out, " "+fgBold(goldPrimary, title))
+		out = append(out, " "+fgBold(pigTop, "PIG")+" "+fgBold(goldPrimary, title))
 	}
 
 	if len(out) < maxRows {

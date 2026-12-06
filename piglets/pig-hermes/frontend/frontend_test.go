@@ -1033,7 +1033,7 @@ func TestCompactViewportKeepsComposerVisible(t *testing.T) {
 }
 
 func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
-	// 1. Wide color terminal: full golden block-art HERMES-AGENT banner + subtitle + welcome box,
+	// 1. Wide color terminal: emerald PIG + golden HERMES block-art banner + subtitle + welcome box,
 	//    and NO opaque full-screen purple background RGB.
 	t.Setenv("NO_COLOR", "")
 	var buf bytes.Buffer
@@ -1063,8 +1063,8 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 	}
 	raw := buf.String()
 	plain := stripANSI(raw)
-	if !strings.Contains(plain, "██  ██ ██████ █████▄") {
-		t.Fatalf("expected wide HERMES-AGENT block-art banner on empty startup, got:\n%s", plain)
+	if !strings.Contains(plain, "█████▄ ██  ▄█████") || !strings.Contains(plain, "██  ██ ██████ █████▄") {
+		t.Fatalf("expected wide PIG HERMES block-art banner on empty startup, got:\n%s", plain)
 	}
 	if !strings.Contains(plain, "⚚ PiG-Hermes · Messenger of the Digital Gods") {
 		t.Fatalf("expected Hermes subtitle on empty startup, got:\n%s", plain)
@@ -1077,9 +1077,19 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 			t.Fatalf("expected key hint %q in welcome box, got:\n%s", hint, plain)
 		}
 	}
-	// Must emit Hermes 3-stop gold gradient (#FFD700 -> 255;215;0, #FFBF00 -> 255;191;0, #CD7F32 -> 205;127;50).
-	if !strings.Contains(raw, "\x1b[1;38;2;255;215;0m") || !strings.Contains(raw, "\x1b[1;38;2;255;191;0m") || !strings.Contains(raw, "\x1b[1;38;2;205;127;50m") {
-		t.Fatalf("expected Hermes 3-stop gold gradient banner SGRs (#FFD700/#FFBF00/#CD7F32)")
+	// Must emit PiG emerald 3-stop gradient (#25C99B -> 37;201;155, #48A381 -> 72;163;129, #32775E -> 50;119;94)
+	// AND Hermes 3-stop gold gradient (#FFD700 -> 255;215;0, #FFBF00 -> 255;191;0, #CD7F32 -> 205;127;50).
+	for _, sgr := range []string{
+		"\x1b[1;38;2;37;201;155m",
+		"\x1b[1;38;2;72;163;129m",
+		"\x1b[1;38;2;50;119;94m",
+		"\x1b[1;38;2;255;215;0m",
+		"\x1b[1;38;2;255;191;0m",
+		"\x1b[1;38;2;205;127;50m",
+	} {
+		if !strings.Contains(raw, sgr) {
+			t.Fatalf("expected PIG HERMES gradient SGR %q in startup banner", sgr)
+		}
 	}
 	if strings.Contains(raw, "\x1b[48;2;22;20;26m") || strings.Contains(raw, "\x1b[48;2;20;20;34m") {
 		t.Fatalf("must NOT emit opaque full-screen purple background codes, got %q", raw)
@@ -1095,7 +1105,7 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 		t.Fatalf("Apply user turn: %v", err)
 	}
 	afterPlain := stripANSI(buf.String())
-	if strings.Contains(afterPlain, "Messenger of the Digital Gods") || strings.Contains(afterPlain, "██  ██ ██████ █████▄") {
+	if strings.Contains(afterPlain, "Messenger of the Digital Gods") || strings.Contains(afterPlain, "█████▄ ██  ▄█████") || strings.Contains(afterPlain, "██  ██ ██████ █████▄") {
 		t.Fatalf("expected empty-startup banner to hide after user turn, got:\n%s", afterPlain)
 	}
 	if !strings.Contains(afterPlain, "explain this repo") {
@@ -1165,8 +1175,22 @@ func TestEmptyStartupBannerOMHBrandTouches(t *testing.T) {
 			t.Fatalf("expected OMH banner to include %q, got:\n%s", want, plain)
 		}
 	}
-	// Must emit PiG emerald (#48A381 -> 72;163;129) and OMH sky (#00CED1 -> 0;206;209) + crown gold (#FDE047 -> 253;224;71).
-	if !strings.Contains(raw, "72;163;129") || !strings.Contains(raw, "0;206;209") {
-		t.Fatalf("expected PiG emerald + OMH sky brand colors in crowned winged-pig banner")
+	// Must emit PiG emerald 3-stop gradient (#25C99B/#48A381/#32775E), Hermes gold 3-stop gradient
+	// (#FFD700/#FFBF00/#CD7F32), and OMH sky (#00CED1 -> 0;206;209).
+	for _, sgr := range []string{
+		"37;201;155",
+		"72;163;129",
+		"50;119;94",
+		"255;215;0",
+		"255;191;0",
+		"205;127;50",
+		"0;206;209",
+	} {
+		if !strings.Contains(raw, sgr) {
+			t.Fatalf("expected OMH banner to include color SGR %q", sgr)
+		}
+	}
+	if !strings.Contains(plain, "█████▄ ██  ▄█████") {
+		t.Fatalf("expected OMH banner to include emerald PIG block-art prefix, got:\n%s", plain)
 	}
 }
