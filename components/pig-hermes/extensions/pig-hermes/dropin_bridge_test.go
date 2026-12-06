@@ -513,3 +513,210 @@ def register(ctx):
 		})
 	}
 }
+
+func TestHarnessDiscoverySettingsPrecedenceAndKeyPreservation(t *testing.T) {
+	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "")
+	t.Setenv("HERMES_DISABLE_DROPIN", "")
+
+	agentDir := t.TempDir()
+	projectDir := t.TempDir()
+	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
+
+	// 1. Default (neither project nor global settings exist) -> enabled, source=default.
+	st := paths.DropInDiscoveryStatusFor(projectDir, agentDir)
+	if st.Disabled || st.Source != "default" {
+		t.Fatalf("expected default enabled status, got %+v", st)
+	}
+	if paths.IsDropInDiscoveryDisabledFor(projectDir, agentDir) {
+		t.Fatalf("expected IsDropInDiscoveryDisabledFor == false by default")
+	}
+
+	// 2. Global settings.json harnessDiscovery: false -> disabled, source=global.
+	globalSettings := paths.GlobalSettingsPath(agentDir)
+	writeFixtureFile(t, globalSettings, `{"theme":"dark","nested":{"keep":42}}`)
+	if err := paths.SetHarnessDiscoverySetting(globalSettings, false); err != nil {
+		t.Fatalf("SetHarnessDiscoverySetting(global, false): %v", err)
+	}
+	// Verify 0600 permissions and preservation of unrelated keys.
+	info, err := os.Stat(globalSettings)
+	if err != nil {
+		t.Fatalf("stat global settings: %v", err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("expected mode 0600 on settings.json, got %#o", info.Mode().Perm())
+	}
+	rawGlobal, err := os.ReadFile(globalSettings)
+	if err != nil {
+		t.Fatalf("read global settings: %v", err)
+	}
+	var globalDoc map[string]any
+	if err := json.Unmarshal(rawGlobal, &globalDoc); err != nil {
+		t.Fatalf("unmarshal global settings: %v", err)
+	}
+	if globalDoc["theme"] != "dark" {
+		t.Fatalf("expected existing key 'theme' preserved, got %+v", globalDoc)
+	}
+	nested, ok := globalDoc["nested"].(map[string]any)
+	if !ok || nested["keep"] != float64(42) {
+		t.Fatalf("expected nested key preserved, got %+v", globalDoc)
+	}
+	if globalDoc["harnessDiscovery"] != false {
+		t.Fatalf("expected harnessDiscovery=false, got %+v", globalDoc)
+	}
+
+	st = paths.DropInDiscoveryStatusFor(projectDir, agentDir)
+	if !st.Disabled || st.Source != "global" || st.SourcePath != globalSettings {
+		t.Fatalf("expected global disabled status, got %+v", st)
+	}
+
+	// 3. Project <cwd>/.pig/settings.json harnessDiscovery: true overrides global false.
+	projectSettings := paths.ProjectSettingsPath(projectDir)
+	writeFixtureFile(t, projectSettings, `{"projectKey":"abc"}`)
+	if err := paths.SetHarnessDiscoverySetting(projectSettings, true); err != nil {
+		t.Fatalf("SetHarnessDiscoverySetting(project, true): %v", err)
+	}
+	rawProj, err := os.ReadFile(projectSettings)
+	if err != nil {
+		t.Fatalf("read project settings: %v", err)
+	}
+	var projDoc map[string]any
+	if err := json.Unmarshal(rawProj, &projDoc); err != nil {
+		t.Fatalf("unmarshal project settings: %v", err)
+	}
+	if projDoc["projectKey"] != "abc" || projDoc["harnessDiscovery"] != true {
+		t.Fatalf("expected projectKey preserved and harnessDiscovery=true, got %+v", projDoc)
+	}
+
+	st = paths.DropInDiscoveryStatusFor(projectDir, agentDir)
+	if st.Disabled || st.Source != "project" || st.SourcePath != projectSettings {
+		t.Fatalf("expected project enabled status overriding global, got %+v", st)
+	}
+
+	// 4. Env var truthy overrides project true -> disabled, source=env.
+	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "1")
+	st = paths.DropInDiscoveryStatusFor(projectDir, agentDir)
+	if !st.Disabled || st.Source != "env" || st.SourcePath != "PIG_DISABLE_HARNESS_DISCOVERY" {
+		t.Fatalf("expected env truthy override, got %+v", st)
+	}
+
+	// 5. Env var falsy overrides project/global false -> enabled, source=env.
+	if err := paths.SetHarnessDiscoverySetting(projectSettings, false); err != nil {
+		t.Fatalf("SetHarnessDiscoverySetting(project, false): %v", err)
+	}
+	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "")
+	t.Setenv("HERMES_DISABLE_DROPIN", "false")
+	st = paths.DropInDiscoveryStatusFor(projectDir, agentDir)
+	if st.Disabled || st.Source != "env" || st.SourcePath != "HERMES_DISABLE_DROPIN" {
+		t.Fatalf("expected env falsy override, got %+v", st)
+	}
+}
+
+func TestDropInSlashCommand(t *testing.T) {
+	tmpHome := t.TempDir()
+	workDir := t.TempDir()
+	agentDir := t.TempDir()
+	t.Setenv("HERMES_HOME", tmpHome)
+	t.Setenv("HERMES_PROFILE", "")
+	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
+	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "")
+	t.Setenv("HERMES_DISABLE_DROPIN", "")
+
+	// Seed global settings with an existing key to ensure /dropin preserves it.
+	globalSettings := paths.GlobalSettingsPath(agentDir)
+	writeFixtureFile(t, globalSettings, `{"existingKey":"keep-me"}`)
+
+	h := StartHost(t, pighermes.Extension(), HostOptions{
+		Mode: "tui",
+		Cwd:  workDir,
+	})
+	t.Cleanup(func() {
+		h.FireAll(sdk.EventSessionShutdown, map[string]any{})
+	})
+
+	if !h.cmds["dropin"] {
+		t.Fatalf("expected /dropin command to be registered")
+	}
+
+	lastMessage := func(before int) string {
+		calls := h.CallsTo("sendMessage")
+		if len(calls) <= before {
+			t.Fatalf("expected new sendMessage call (had %d, now %d)", before, len(calls))
+		}
+		m, _ := calls[len(calls)-1].Args["message"].(map[string]any)
+		msg, _ := m["content"].(string)
+		return msg
+	}
+
+	// 1. Bare /dropin shows default enabled status + Hermes profile home.
+	n := len(h.CallsTo("sendMessage"))
+	if cerr := h.Command("dropin", ""); cerr != "" {
+		t.Fatalf("/dropin failed: %s", cerr)
+	}
+	msg := lastMessage(n)
+	if !strings.Contains(msg, "Hermes drop-in discovery: enabled") || !strings.Contains(msg, "Source: default") || !strings.Contains(msg, tmpHome) {
+		t.Fatalf("unexpected /dropin status output: %q", msg)
+	}
+
+	// 2. /dropin off writes global settings.json, preserves existingKey, and prompts /reload or restart.
+	n = len(h.CallsTo("sendMessage"))
+	if cerr := h.Command("dropin", "off"); cerr != "" {
+		t.Fatalf("/dropin off failed: %s", cerr)
+	}
+	msg = lastMessage(n)
+	if !strings.Contains(msg, "harnessDiscovery=false") || !strings.Contains(msg, "/reload") {
+		t.Fatalf("unexpected /dropin off output: %q", msg)
+	}
+	rawGlobal, err := os.ReadFile(globalSettings)
+	if err != nil {
+		t.Fatalf("read global settings after /dropin off: %v", err)
+	}
+	var globalDoc map[string]any
+	if err := json.Unmarshal(rawGlobal, &globalDoc); err != nil {
+		t.Fatalf("unmarshal global settings: %v", err)
+	}
+	if globalDoc["existingKey"] != "keep-me" || globalDoc["harnessDiscovery"] != false {
+		t.Fatalf("expected existingKey preserved and harnessDiscovery=false, got %+v", globalDoc)
+	}
+
+	// 3. /dropin status now reflects disabled from global settings.json.
+	n = len(h.CallsTo("sendMessage"))
+	if cerr := h.Command("dropin", "status"); cerr != "" {
+		t.Fatalf("/dropin status failed: %s", cerr)
+	}
+	msg = lastMessage(n)
+	if !strings.Contains(msg, "Hermes drop-in discovery: disabled") || !strings.Contains(msg, "Source: global") {
+		t.Fatalf("unexpected /dropin status output after off: %q", msg)
+	}
+
+	// 4. /dropin on --project writes <cwd>/.pig/settings.json and overrides global off.
+	n = len(h.CallsTo("sendMessage"))
+	if cerr := h.Command("dropin", "on --project"); cerr != "" {
+		t.Fatalf("/dropin on --project failed: %s", cerr)
+	}
+	msg = lastMessage(n)
+	if !strings.Contains(msg, "harnessDiscovery=true") || !strings.Contains(msg, "project settings") || !strings.Contains(msg, "/reload") {
+		t.Fatalf("unexpected /dropin on --project output: %q", msg)
+	}
+	projSettings := paths.ProjectSettingsPath(workDir)
+	rawProj, err := os.ReadFile(projSettings)
+	if err != nil {
+		t.Fatalf("read project settings after /dropin on --project: %v", err)
+	}
+	var projDoc map[string]any
+	if err := json.Unmarshal(rawProj, &projDoc); err != nil {
+		t.Fatalf("unmarshal project settings: %v", err)
+	}
+	if projDoc["harnessDiscovery"] != true {
+		t.Fatalf("expected project harnessDiscovery=true, got %+v", projDoc)
+	}
+
+	// 5. /dropin status reflects enabled from project settings.json.
+	n = len(h.CallsTo("sendMessage"))
+	if cerr := h.Command("dropin", "status"); cerr != "" {
+		t.Fatalf("/dropin status failed: %s", cerr)
+	}
+	msg = lastMessage(n)
+	if !strings.Contains(msg, "Hermes drop-in discovery: enabled") || !strings.Contains(msg, "Source: project") {
+		t.Fatalf("unexpected /dropin status output after project on: %q", msg)
+	}
+}
