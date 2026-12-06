@@ -1198,7 +1198,11 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		transcriptH = 0
 	}
 	if len(transcript) == 0 && transcriptH > 0 {
-		transcript = renderEmptyStartupBanner(footer, s.mark, width, transcriptH, p)
+		extFooter := ""
+		if len(extFooterLines) > 0 {
+			extFooter = stripANSI(extFooterLines[0])
+		}
+		transcript = renderEmptyStartupBanner(footer, extFooter, s.mark, width, transcriptH, p)
 	}
 	if len(transcript) > transcriptH {
 		s.maxScroll = len(transcript) - transcriptH
@@ -1422,15 +1426,46 @@ func renderPigMascotHalfBlocks(isOMH bool, mark fe.Mark) []string {
 // renderEmptyStartupBanner renders the golden HERMES-AGENT (or OH-MY-HERMES)
 // block-art banner paired with PiG's canonical emerald/crowned-winged pig mark,
 // subtitle, and amber-bordered welcome box on empty startup (before first user turn).
-func renderEmptyStartupBanner(footer *fe.Footer, mark fe.Mark, width, maxRows int, p palette) []string {
+// extractExtFooterMeta pulls real model and cwd (branch) from the Hermes extension's
+// custom footer line (`⚚ default │ gpt-6.1-sol │ [...] 0% │ dir (branch) │ Σ0`)
+// when PiG's stock fe.Footer node has been replaced by an extension footer.
+func extractExtFooterMeta(extFooter string) (model, loc string) {
+	if strings.TrimSpace(extFooter) == "" {
+		return "", ""
+	}
+	parts := strings.Split(extFooter, "│")
+	for i, raw := range parts {
+		seg := strings.TrimSpace(raw)
+		if seg == "" {
+			continue
+		}
+		if i == 0 && (strings.Contains(seg, "⚚") || strings.Contains(seg, "☤")) {
+			continue
+		}
+		if strings.Contains(seg, "░") || strings.Contains(seg, "█") || strings.HasPrefix(seg, "Σ") || strings.HasPrefix(seg, "/") || strings.Contains(seg, "OMH[") {
+			continue
+		}
+		if model == "" && !strings.Contains(seg, "(") && !strings.Contains(seg, "/") && !strings.HasPrefix(seg, "~") {
+			model = seg
+			continue
+		}
+		if loc == "" && (strings.Contains(seg, "(") || strings.Contains(seg, "/") || strings.HasPrefix(seg, "~")) {
+			loc = seg
+		}
+	}
+	return model, loc
+}
+
+func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark, width, maxRows int, p palette) []string {
 	if maxRows <= 0 || width < 16 {
 		return nil
 	}
 	const (
-		goldBright = "#E6B450"
-		goldWarm   = "#D49B35"
-		amberEdge  = "#8C6D32"
-		omhSky     = "#00CED1"
+		goldPrimary = "#FFD700" // hermes DARK_SEEDS.primary (top rows)
+		goldAccent  = "#FFBF00" // hermes DARK_SEEDS.accent  (middle rows)
+		bronzeEdge  = "#CD7F32" // hermes DARK_SEEDS.border  (bottom rows + box edge)
+		creamText   = "#FFF8DC" // hermes DARK_SEEDS.text
+		omhSky      = "#00CED1"
 	)
 	isOMH := isOMHRuntime(footer, mark)
 
@@ -1439,45 +1474,50 @@ func renderEmptyStartupBanner(footer *fe.Footer, mark fe.Mark, width, maxRows in
 		out = append(out, "")
 	}
 
+	gradientFor := func(i, total int) string {
+		if total <= 3 {
+			switch i {
+			case 0:
+				return goldPrimary
+			case 1:
+				return goldAccent
+			default:
+				return bronzeEdge
+			}
+		}
+		switch {
+		case i < 2:
+			return goldPrimary
+		case i < 4:
+			return goldAccent
+		default:
+			return bronzeEdge
+		}
+	}
+
 	switch {
 	case isOMH && width >= 92 && maxRows >= 8:
 		for i, line := range omhBlockBanner {
-			color := goldBright
-			if i >= 3 {
-				color = goldWarm
-			}
-			out = append(out, " "+fgBold(color, line))
+			out = append(out, " "+fgBold(gradientFor(i, len(omhBlockBanner)), line))
 		}
 	case !isOMH && width >= 88 && maxRows >= 8:
 		for i, line := range hermesBlockBanner {
-			color := goldBright
-			if i >= 3 {
-				color = goldWarm
-			}
-			out = append(out, " "+fgBold(color, line))
+			out = append(out, " "+fgBold(gradientFor(i, len(hermesBlockBanner)), line))
 		}
 	case isOMH && width >= 50 && maxRows >= 6:
 		for i, line := range omhCompactBanner {
-			color := goldBright
-			if i >= 2 {
-				color = goldWarm
-			}
-			out = append(out, " "+fgBold(color, line))
+			out = append(out, " "+fgBold(gradientFor(i, len(omhCompactBanner)), line))
 		}
 	case !isOMH && width >= 50 && maxRows >= 6:
 		for i, line := range hermesCompactBanner {
-			color := goldBright
-			if i >= 2 {
-				color = goldWarm
-			}
-			out = append(out, " "+fgBold(color, line))
+			out = append(out, " "+fgBold(gradientFor(i, len(hermesCompactBanner)), line))
 		}
 	default:
 		title := "HERMES-AGENT"
 		if isOMH {
 			title = "OH-MY-HERMES"
 		}
-		out = append(out, " "+fgBold(goldBright, title))
+		out = append(out, " "+fgBold(goldPrimary, title))
 	}
 
 	if len(out) < maxRows {
@@ -1488,10 +1528,11 @@ func renderEmptyStartupBanner(footer *fe.Footer, mark fe.Mark, width, maxRows in
 		out = append(out, " "+fg(p.dim, truncatePlain(subtitle, width-2)))
 	}
 
-	// Amber-bordered welcome/status box with PiG emerald/crowned-winged mascot mark.
+	// Full-width amber-bordered welcome box (matching hermes --tui's proportional frame)
+	// with PiG's canonical emerald / crowned-winged pig mascot mark.
 	if maxRows-len(out) >= 7 && width >= 36 {
 		out = append(out, "")
-		model := "default"
+		model := ""
 		cwd := ""
 		branch := ""
 		if footer != nil {
@@ -1503,9 +1544,20 @@ func renderEmptyStartupBanner(footer *fe.Footer, mark fe.Mark, width, maxRows in
 			cwd = strings.TrimSpace(footer.Cwd)
 			branch = strings.TrimSpace(footer.GitBranch)
 		}
+		if extModel, extLoc := extractExtFooterMeta(extFooter); extModel != "" || extLoc != "" {
+			if model == "" && extModel != "" {
+				model = extModel
+			}
+			if cwd == "" && extLoc != "" {
+				cwd = extLoc
+			}
+		}
+		if model == "" {
+			model = "default"
+		}
 		boxW := width
-		if boxW > 90 {
-			boxW = 90
+		if boxW > 116 {
+			boxW = 116
 		}
 		innerW := boxW - 6
 		if innerW < 16 {
@@ -1513,26 +1565,31 @@ func renderEmptyStartupBanner(footer *fe.Footer, mark fe.Mark, width, maxRows in
 		}
 
 		var info []string
-		info = append(info, fg(goldWarm, "Model  ")+fg(p.text, truncatePlain(model, innerW-7)))
+		info = append(info, fg(goldAccent, "Model  ")+fg(creamText, truncatePlain(model, innerW-7)))
 		if cwd != "" {
 			loc := cwd
-			if branch != "" {
+			if branch != "" && !strings.Contains(loc, "("+branch+")") {
 				loc += " (" + branch + ")"
 			}
-			info = append(info, fg(goldWarm, "CWD    ")+fg(p.muted, truncatePlain(loc, innerW-7)))
+			info = append(info, fg(goldAccent, "CWD    ")+fg(p.muted, truncatePlain(loc, innerW-7)))
 		} else if branch != "" {
-			info = append(info, fg(goldWarm, "Branch ")+fg(p.muted, truncatePlain(branch, innerW-7)))
+			info = append(info, fg(goldAccent, "Branch ")+fg(p.muted, truncatePlain(branch, innerW-7)))
 		}
 		if isOMH {
 			omhHints := fg(omhSky, "/dag") + fg(p.dim, " workflows  ·  ") +
 				fg(omhSky, "/bots") + fg(p.dim, " teams  ·  ") +
 				fg(omhSky, "/omh-model") + fg(p.dim, " routing")
 			info = append(info, truncateANSI(omhHints, innerW))
+		} else {
+			hermesHints := fg(goldPrimary, "/skin") + fg(p.dim, " themes  ·  ") +
+				fg(goldPrimary, "/memory") + fg(p.dim, " recall  ·  ") +
+				fg(goldPrimary, "/skills") + fg(p.dim, " catalog")
+			info = append(info, truncateANSI(hermesHints, innerW))
 		}
-		hints := fg(goldBright, "/model") + fg(p.dim, " switch  ·  ") +
-			fg(goldBright, "/status") + fg(p.dim, " info  ·  ") +
-			fg(goldBright, "/help") + fg(p.dim, " commands  ·  ") +
-			fg(goldBright, "Ctrl+C") + fg(p.dim, " exit")
+		hints := fg(goldPrimary, "/model") + fg(p.dim, " switch  ·  ") +
+			fg(goldPrimary, "/status") + fg(p.dim, " info  ·  ") +
+			fg(goldPrimary, "/help") + fg(p.dim, " commands  ·  ") +
+			fg(goldPrimary, "Ctrl+C") + fg(p.dim, " exit")
 		info = append(info, truncateANSI(hints, innerW))
 
 		var inner []string
@@ -1560,7 +1617,7 @@ func renderEmptyStartupBanner(footer *fe.Footer, mark fe.Mark, width, maxRows in
 		if isOMH {
 			boxTitle = "⚚ Oh-My-Hermes"
 		}
-		box := renderRoundedBox(boxTitle, inner, boxW, amberEdge, goldBright)
+		box := renderRoundedBox(boxTitle, inner, boxW, bronzeEdge, goldPrimary)
 		if len(out)+len(box) <= maxRows {
 			out = append(out, box...)
 		}

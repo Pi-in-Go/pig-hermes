@@ -1077,9 +1077,9 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 			t.Fatalf("expected key hint %q in welcome box, got:\n%s", hint, plain)
 		}
 	}
-	// Must emit golden truecolor (#E6B450 -> 230;180;80) and must NOT emit opaque purple full-screen bg.
-	if !strings.Contains(raw, "\x1b[1;38;2;230;180;80m") {
-		t.Fatalf("expected golden truecolor banner SGR \\x1b[1;38;2;230;180;80m")
+	// Must emit Hermes 3-stop gold gradient (#FFD700 -> 255;215;0, #FFBF00 -> 255;191;0, #CD7F32 -> 205;127;50).
+	if !strings.Contains(raw, "\x1b[1;38;2;255;215;0m") || !strings.Contains(raw, "\x1b[1;38;2;255;191;0m") || !strings.Contains(raw, "\x1b[1;38;2;205;127;50m") {
+		t.Fatalf("expected Hermes 3-stop gold gradient banner SGRs (#FFD700/#FFBF00/#CD7F32)")
 	}
 	if strings.Contains(raw, "\x1b[48;2;22;20;26m") || strings.Contains(raw, "\x1b[48;2;20;20;34m") {
 		t.Fatalf("must NOT emit opaque full-screen purple background codes, got %q", raw)
