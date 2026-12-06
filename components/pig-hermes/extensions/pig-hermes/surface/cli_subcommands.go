@@ -42,6 +42,8 @@ func registerCLI() {
 	cli.RegisterSubcommand("sessions", "List, inspect, export, pin, rename, and delete Hermes/PiG sessions", runSessionsSubcommand)
 	cli.RegisterSubcommand("insights", "Show session usage analytics, model breakdown, top tools, and activity chart", runInsightsSubcommand)
 	cli.RegisterSubcommand("logs", "Inspect Hermes log files (agent, errors, gateway, mcp, update, list)", runLogsSubcommand)
+	cli.RegisterSubcommand("dashboard", "Launch the embedded Hermes Web Dashboard (--port, --host, --no-open)", runDashboardSubcommand)
+	cli.RegisterSubcommand("gui", "Alias for dashboard: launch the embedded Hermes Web Dashboard", runDashboardSubcommand)
 }
 
 func envOut(env clihook.Env) io.Writer {

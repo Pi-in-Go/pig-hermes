@@ -472,6 +472,18 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Handler:     st.cmdTitle,
 	})
 
+	ext.RegisterCommand("setup", sdk.CommandOptions{
+		Description: "Inspect ~/.hermes setup status or set provider, model, and skin in-place",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "--provider ", Description: "Set default provider in config.yaml (e.g. anthropic, openai, openrouter)"},
+				{Value: "--model ", Description: "Set default model in config.yaml and active session"},
+				{Value: "--skin ", Description: "Set Hermes skin in config.yaml and active session"},
+			}), nil
+		},
+		Handler: st.cmdSetup,
+	})
+
 	ext.RegisterCommand("help", sdk.CommandOptions{
 		Description: "Show available Hermes slash commands and shortcuts",
 		Handler:     st.cmdHelp,
@@ -752,6 +764,7 @@ func (s *state) cmdHelp(ctx sdk.Context, _ string) error {
 		"  /profile                 Show active profile and list profiles",
 		"  /retry                   Re-send the last user message",
 		"  /save <md|json> [path]   Export session to Markdown or JSON",
+		"  /setup [--provider|--model|--skin] Inspect ~/.hermes config or configure provider/model/skin",
 		"  /sessions [list]         List recent sessions",
 		"  /skills [list|search]    List, search, or inspect Hermes skills",
 		"  /skin [name|list]        Show or switch among Hermes's 9 built-in skins",
@@ -959,6 +972,195 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 	}
 	s.show(ctx, strings.TrimRight(b.String(), "\n"))
 	return nil
+}
+
+func (s *state) cmdSetup(ctx sdk.Context, args string) error {
+	fields := strings.Fields(strings.TrimSpace(args))
+	var flagProvider, flagModel, flagSkin string
+	for i := 0; i < len(fields); i++ {
+		tok := fields[i]
+		switch {
+		case tok == "--provider" || tok == "-p":
+			if i+1 >= len(fields) {
+				s.show(ctx, "Usage: /setup [--provider <name>] [--model <id>] [--skin <name>]")
+				return nil
+			}
+			i++
+			flagProvider = strings.TrimSpace(fields[i])
+		case strings.HasPrefix(tok, "--provider="):
+			flagProvider = strings.TrimSpace(strings.TrimPrefix(tok, "--provider="))
+		case tok == "--model" || tok == "-m":
+			if i+1 >= len(fields) {
+				s.show(ctx, "Usage: /setup [--provider <name>] [--model <id>] [--skin <name>]")
+				return nil
+			}
+			i++
+			flagModel = strings.TrimSpace(fields[i])
+		case strings.HasPrefix(tok, "--model="):
+			flagModel = strings.TrimSpace(strings.TrimPrefix(tok, "--model="))
+		case tok == "--skin" || tok == "-s":
+			if i+1 >= len(fields) {
+				s.show(ctx, "Usage: /setup [--provider <name>] [--model <id>] [--skin <name>]")
+				return nil
+			}
+			i++
+			flagSkin = strings.TrimSpace(fields[i])
+		case strings.HasPrefix(tok, "--skin="):
+			flagSkin = strings.TrimSpace(strings.TrimPrefix(tok, "--skin="))
+		case tok == "-h" || tok == "--help" || tok == "help":
+			s.show(ctx, strings.Join([]string{
+				"Usage: /setup [--provider <name>] [--model <id>] [--skin <name>]",
+				"  No args: inspect ~/.hermes/config.yaml, .env, SOUL.md, active model/auth, and next steps.",
+				"  Flags:   update provider, model, and/or skin in config.yaml and apply live.",
+			}, "\n"))
+			return nil
+		default:
+			s.show(ctx, fmt.Sprintf("Unknown /setup argument %q.\nUsage: /setup [--provider <name>] [--model <id>] [--skin <name>]", tok))
+			return nil
+		}
+	}
+
+	if flagProvider != "" || flagModel != "" || flagSkin != "" {
+		var changes []string
+		if flagSkin != "" {
+			sk, ok := GetSkin(flagSkin)
+			if !ok {
+				s.show(ctx, fmt.Sprintf("Unknown skin %q. Available: %s", flagSkin, strings.Join(BuiltinSkinNames(), ", ")))
+				return nil
+			}
+			if err := config.SetKey(s.paths.ConfigFile, "display.skin", sk.Name); err != nil {
+				s.show(ctx, fmt.Sprintf("Failed to update display.skin: %v", err))
+				return nil
+			}
+			s.mu.Lock()
+			s.skin = sk.Name
+			s.cfg.Skin = sk.Name
+			s.mu.Unlock()
+			if agentDir := resolveAgentDir(); agentDir != "" {
+				_ = EnsureThemeFiles(agentDir)
+			}
+			_, _ = ctx.SetTheme(HermesThemeName(sk.Name))
+			changes = append(changes, "skin="+sk.Name)
+		}
+		if flagProvider != "" {
+			if err := config.SetKey(s.paths.ConfigFile, "model.provider", flagProvider); err != nil {
+				s.show(ctx, fmt.Sprintf("Failed to update model.provider: %v", err))
+				return nil
+			}
+			s.mu.Lock()
+			s.cfg.Provider = flagProvider
+			s.mu.Unlock()
+			changes = append(changes, "provider="+flagProvider)
+		}
+		if flagModel != "" {
+			if err := config.SetKey(s.paths.ConfigFile, "model.default", flagModel); err != nil {
+				s.show(ctx, fmt.Sprintf("Failed to update model.default: %v", err))
+				return nil
+			}
+			s.mu.Lock()
+			s.cfg.Model = flagModel
+			s.mu.Unlock()
+			spec := flagModel
+			if flagProvider != "" && !strings.Contains(spec, "/") {
+				spec = flagProvider + "/" + spec
+			}
+			_, _ = ctx.SetModelNamed(spec)
+			changes = append(changes, "model="+flagModel)
+		}
+		s.updateStatusBar(ctx)
+		s.installInputRuleWidget(ctx)
+		s.installFooterRenderer(ctx)
+		s.refreshBannerIfPinned(ctx)
+		s.show(ctx, fmt.Sprintf("Hermes setup updated (%s) → %s", strings.Join(changes, ", "), s.paths.ConfigFile))
+		return nil
+	}
+
+	fileStatus := func(path string) string {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return fmt.Sprintf("present (%d B)", info.Size())
+		}
+		return "missing"
+	}
+
+	activeModel := safeContextModel(ctx)
+	activeProvider := ""
+	if info, err := ctx.GetModelInfo(); err == nil && info != nil {
+		if activeModel == "" {
+			activeModel = strings.TrimSpace(info.ID)
+		}
+		activeProvider = strings.TrimSpace(info.Provider)
+	}
+
+	loadedCfg, _ := config.Load(s.paths.ConfigFile, s.paths.EnvFile)
+	if loadedCfg == nil {
+		loadedCfg = s.cfg
+	}
+	cfgProvider := strings.TrimSpace(loadedCfg.Provider)
+	cfgModel := strings.TrimSpace(loadedCfg.Model)
+	if activeProvider == "" {
+		activeProvider = cfgProvider
+	}
+
+	// Detect configured API key env vars (names only — never print secrets).
+	knownKeys := []string{
+		"ANTHROPIC_API_KEY",
+		"OPENAI_API_KEY",
+		"OPENROUTER_API_KEY",
+		"GEMINI_API_KEY",
+		"GOOGLE_API_KEY",
+		"XAI_API_KEY",
+		"DEEPSEEK_API_KEY",
+		"MISTRAL_API_KEY",
+		"GROQ_API_KEY",
+		"GITHUB_TOKEN",
+	}
+	var detectedKeys []string
+	for _, k := range knownKeys {
+		if strings.TrimSpace(loadedCfg.Getenv(k)) != "" {
+			detectedKeys = append(detectedKeys, k)
+		}
+	}
+	skills := discoverSkills(s.paths.SkillsDir)
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "Hermes Setup Status (%s)\n", s.paths.Home)
+	fmt.Fprintf(&b, "  config.yaml: %s (%s)\n", fileStatus(s.paths.ConfigFile), s.paths.ConfigFile)
+	fmt.Fprintf(&b, "  .env:        %s (%s)\n", fileStatus(s.paths.EnvFile), s.paths.EnvFile)
+	fmt.Fprintf(&b, "  SOUL.md:     %s (%s)\n", fileStatus(s.paths.SoulFile), s.paths.SoulFile)
+	fmt.Fprintf(&b, "  Skills:      %d discovered (%s)\n", len(skills), s.paths.SkillsDir)
+	fmt.Fprintf(&b, "  Skin:        %s\n", s.currentSkin().Name)
+	if activeModel != "" {
+		if activeProvider != "" {
+			fmt.Fprintf(&b, "  Active:      %s (%s)\n", activeModel, activeProvider)
+		} else {
+			fmt.Fprintf(&b, "  Active:      %s\n", activeModel)
+		}
+	} else {
+		fmt.Fprintf(&b, "  Active:      none (no model/provider configured)\n")
+	}
+	if cfgProvider != "" || cfgModel != "" {
+		fmt.Fprintf(&b, "  Config:      provider=%s model=%s\n", nonEmptyOr(cfgProvider, "(unset)"), nonEmptyOr(cfgModel, "(unset)"))
+	}
+	if len(detectedKeys) > 0 {
+		fmt.Fprintf(&b, "  Env keys:    %s\n", strings.Join(detectedKeys, ", "))
+	} else {
+		fmt.Fprintf(&b, "  Env keys:    none detected\n")
+	}
+	b.WriteString("\nNext steps:\n")
+	b.WriteString("  /setup --provider <p> --model <m> --skin <s>  Update config.yaml in-place\n")
+	b.WriteString("  /login                                        Authenticate with a provider\n")
+	b.WriteString("  /model                                        Pick an active model\n")
+	b.WriteString("  pig-hermes setup                              Run the full CLI setup wizard\n")
+	b.WriteString("  pig-hermes dashboard                          Configure providers & models in the web UI")
+	s.show(ctx, b.String())
+	return nil
+}
+
+func nonEmptyOr(v, fallback string) string {
+	if strings.TrimSpace(v) == "" {
+		return fallback
+	}
+	return v
 }
 
 func (s *state) cmdPersonality(ctx sdk.Context, args string) error {

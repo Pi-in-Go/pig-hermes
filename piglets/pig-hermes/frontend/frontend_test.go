@@ -2,6 +2,8 @@ package frontend
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -1192,5 +1194,109 @@ func TestEmptyStartupBannerOMHBrandTouches(t *testing.T) {
 	}
 	if !strings.Contains(plain, "█▀█ █ █▀▀") && !strings.Contains(plain, "██████┐ ██┐ ██████┐") {
 		t.Fatalf("expected OMH banner to include emerald PIG block-art prefix, got:\n%s", plain)
+	}
+}
+
+func TestEmptyStartupBannerSetupRequiredVsWelcomeAndHermesHome(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	hermesHome := t.TempDir()
+	if err := os.WriteFile(filepath.Join(hermesHome, "config.yaml"), []byte("model:\n  default: gpt-6.1-sol\n"), 0o600); err != nil {
+		t.Fatalf("write config.yaml: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(hermesHome, "SOUL.md"), []byte("Be concise."), 0o600); err != nil {
+		t.Fatalf("write SOUL.md: %v", err)
+	}
+	for _, sk := range []string{"alpha", "beta"} {
+		if err := os.MkdirAll(filepath.Join(hermesHome, "skills", sk), 0o755); err != nil {
+			t.Fatalf("mkdir skill %s: %v", sk, err)
+		}
+	}
+	t.Setenv("HERMES_HOME", hermesHome)
+
+	// 1. Unconfigured models (empty, "unknown", "default") must render the Setup Required box.
+	for _, unconfigured := range []string{"", "unknown", "default"} {
+		var buf bytes.Buffer
+		sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
+		if err != nil {
+			t.Fatalf("Open(%q): %v", unconfigured, err)
+		}
+		buf.Reset()
+		if err := sess.Apply(fe.Frame{
+			Ops: []fe.Op{
+				{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{
+					Model:     unconfigured,
+					Cwd:       "~/workspace/demo",
+					GitBranch: "main",
+				}},
+				{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+			},
+		}); err != nil {
+			_ = sess.Close()
+			t.Fatalf("Apply(%q): %v", unconfigured, err)
+		}
+		_ = sess.Close()
+		plain := stripANSI(buf.String())
+		for _, want := range []string{
+			"Setup Required",
+			"Hermes needs a model provider before the TUI can start a session.",
+			"Actions",
+			"/setup",
+			"run the first-time setup wizard in-place (adds a provider)",
+			"/model",
+			"pick a model (needs a session — add a provider first)",
+			"Ctrl+C",
+			"exit and run `pig-hermes setup` manually",
+			"Run `pig-hermes dashboard` to configure providers & models in the web UI.",
+		} {
+			if !strings.Contains(plain, want) {
+				t.Fatalf("model=%q: expected Setup Required box to contain %q, got:\n%s", unconfigured, want, plain)
+			}
+		}
+		if strings.Contains(plain, "Session ready on") {
+			t.Fatalf("model=%q: Setup Required box must not show 'Session ready on', got:\n%s", unconfigured, plain)
+		}
+	}
+
+	// 2. Real active model must render the Welcome box with live model, CWD (branch),
+	//    Hermes home drop-in summary, and /setup + /skin + /memory + /model + /status + /help + Ctrl+C.
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
+	if err != nil {
+		t.Fatalf("Open active: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	buf.Reset()
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{
+				Model:     "gpt-6.1-sol",
+				Cwd:       "~/workspace/demo",
+				GitBranch: "main",
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply active: %v", err)
+	}
+	plain := stripANSI(buf.String())
+	for _, want := range []string{
+		"Welcome",
+		"Session ready on gpt-6.1-sol · ~/workspace/demo (main)",
+		"Hermes home",
+		"config.yaml · SOUL.md · 2 skills",
+		"/setup",
+		"/skin",
+		"/memory",
+		"/model",
+		"/status",
+		"/help",
+		"Ctrl+C",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("active model: expected Welcome box to contain %q, got:\n%s", want, plain)
+		}
+	}
+	if strings.Contains(plain, "Setup Required") {
+		t.Fatalf("active model: must not render Setup Required, got:\n%s", plain)
 	}
 }

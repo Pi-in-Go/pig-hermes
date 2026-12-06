@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode/utf16"
@@ -1474,6 +1475,65 @@ func extractExtFooterMeta(extFooter string) (model, loc string) {
 	return model, loc
 }
 
+func isModelUnconfigured(model string) bool {
+	m := strings.ToLower(strings.TrimSpace(model))
+	return m == "" || m == "unknown" || m == "default"
+}
+
+// detectHermesHomeSummary inspects HERMES_HOME or ~/.hermes for drop-in
+// upstream artifacts (config.yaml, SOUL.md, skills/) and returns a compact
+// summary line when present, or "" when no Hermes home artifacts exist.
+func detectHermesHomeSummary() string {
+	root := strings.TrimSpace(os.Getenv("HERMES_HOME"))
+	displayRoot := root
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil || strings.TrimSpace(home) == "" {
+			return ""
+		}
+		root = filepath.Join(home, ".hermes")
+		displayRoot = "~/.hermes"
+	} else {
+		if home, err := os.UserHomeDir(); err == nil && home != "" && strings.HasPrefix(root, home) {
+			rel := strings.TrimPrefix(root, home)
+			if rel == "" || strings.HasPrefix(rel, string(filepath.Separator)) {
+				displayRoot = "~" + filepath.ToSlash(rel)
+			}
+		}
+		if len(displayRoot) > 36 {
+			displayRoot = "…/" + filepath.Base(root)
+		}
+	}
+
+	var parts []string
+	hasPrimary := false
+	if info, err := os.Stat(filepath.Join(root, "config.yaml")); err == nil && !info.IsDir() {
+		parts = append(parts, "config.yaml")
+		hasPrimary = true
+	}
+	if info, err := os.Stat(filepath.Join(root, "SOUL.md")); err == nil && !info.IsDir() {
+		parts = append(parts, "SOUL.md")
+		hasPrimary = true
+	}
+	if !hasPrimary {
+		return ""
+	}
+	if entries, err := os.ReadDir(filepath.Join(root, "skills")); err == nil {
+		skillCount := 0
+		for _, e := range entries {
+			if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+				skillCount++
+			}
+		}
+		if skillCount == 1 {
+			parts = append(parts, "1 skill")
+		} else if skillCount > 1 {
+			parts = append(parts, fmt.Sprintf("%d skills", skillCount))
+		}
+	}
+	return "Hermes home " + displayRoot + " · " + strings.Join(parts, " · ")
+}
+
 func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark, width, maxRows int, p palette) []string {
 	if maxRows <= 0 || width < 16 {
 		return nil
@@ -1547,7 +1607,7 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		out = append(out, " "+fg(p.dim, truncatePlain(subtitle, width-2)))
 	}
 
-	// Full-width bronze-bordered welcome box matching real hermes --tui's clean
+	// Full-width bronze-bordered startup box matching real hermes --tui's clean
 	// typography (no embedded border title, no pixel mascot inside the box; the
 	// emerald-green PIG in the banner is the brand touch).
 	if maxRows-len(out) >= 7 && width >= 36 {
@@ -1558,23 +1618,21 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		if footer != nil {
 			if m := strings.TrimSpace(footer.Routed.Model); m != "" {
 				model = m
-			} else if m := strings.TrimSpace(footer.Model); m != "" && m != "unknown" {
+			} else if m := strings.TrimSpace(footer.Model); m != "" {
 				model = m
 			}
 			cwd = strings.TrimSpace(footer.Cwd)
 			branch = strings.TrimSpace(footer.GitBranch)
 		}
 		if extModel, extLoc := extractExtFooterMeta(extFooter); extModel != "" || extLoc != "" {
-			if model == "" && extModel != "" {
+			if isModelUnconfigured(model) && extModel != "" {
 				model = extModel
 			}
 			if cwd == "" && extLoc != "" {
 				cwd = extLoc
 			}
 		}
-		if model == "" {
-			model = "default"
-		}
+
 		boxW := width
 		if boxW > 116 {
 			boxW = 116
@@ -1584,32 +1642,6 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 			innerW = 16
 		}
 
-		centerTitle := "Welcome"
-		if isOMH {
-			centerTitle = "Oh-My-Hermes"
-		}
-		padLeft := (innerW - visibleWidth(centerTitle)) / 2
-		if padLeft < 0 {
-			padLeft = 0
-		}
-
-		var inner []string
-		inner = append(inner, strings.Repeat(" ", padLeft)+fgBold(goldPrimary, centerTitle))
-		inner = append(inner, "")
-		sessionLine := "Session ready on " + model
-		if cwd != "" {
-			loc := cwd
-			if branch != "" && !strings.Contains(loc, "("+branch+")") {
-				loc += " (" + branch + ")"
-			}
-			sessionLine += " · " + loc
-		} else if branch != "" {
-			sessionLine += " · " + branch
-		}
-		inner = append(inner, fg(p.muted, truncatePlain(sessionLine, innerW)))
-		inner = append(inner, "")
-		inner = append(inner, fgBold(goldAccent, "Actions"))
-
 		actionRow := func(cmd, desc, color string) string {
 			colW := 16
 			if len(cmd) >= colW {
@@ -1617,22 +1649,81 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 			}
 			return truncateANSI(fg(color, cmd)+strings.Repeat(" ", colW-len(cmd))+fg(p.muted, desc), innerW)
 		}
-		if isOMH {
-			inner = append(inner, actionRow("/dag", "manage multi-agent DAG workflows and parallel runs", omhSky))
-			inner = append(inner, actionRow("/bots", "inspect and coordinate OMH agent teams", omhSky))
-			inner = append(inner, actionRow("/omh-model", "configure category model routing and defaults", omhSky))
+
+		var inner []string
+		if isModelUnconfigured(model) {
+			centerTitle := "Setup Required"
+			padLeft := (innerW - visibleWidth(centerTitle)) / 2
+			if padLeft < 0 {
+				padLeft = 0
+			}
+			inner = append(inner, strings.Repeat(" ", padLeft)+fgBold(goldPrimary, centerTitle))
+			inner = append(inner, "")
+			inner = append(inner, fg(p.muted, truncatePlain("Hermes needs a model provider before the TUI can start a session.", innerW)))
+			inner = append(inner, "")
+			inner = append(inner, fgBold(goldAccent, "Actions"))
+			inner = append(inner, actionRow("/setup", "run the first-time setup wizard in-place (adds a provider)", goldAccent))
+			inner = append(inner, actionRow("/model", "pick a model (needs a session — add a provider first)", goldAccent))
+			inner = append(inner, actionRow("Ctrl+C", "exit and run `pig-hermes setup` manually", goldAccent))
+			inner = append(inner, "")
+			inner = append(inner, fg(p.dim, truncatePlain("Run `pig-hermes dashboard` to configure providers & models in the web UI.", innerW)))
 		} else {
-			inner = append(inner, actionRow("/skin", "switch among Hermes skins and palettes", goldAccent))
-			inner = append(inner, actionRow("/memory", "inspect or update bounded MEMORY.md & USER.md", goldAccent))
+			centerTitle := "Welcome"
+			if isOMH {
+				centerTitle = "Oh-My-Hermes"
+			}
+			padLeft := (innerW - visibleWidth(centerTitle)) / 2
+			if padLeft < 0 {
+				padLeft = 0
+			}
+
+			inner = append(inner, strings.Repeat(" ", padLeft)+fgBold(goldPrimary, centerTitle))
+			inner = append(inner, "")
+			sessionLine := "Session ready on " + model
+			if cwd != "" {
+				loc := cwd
+				if branch != "" && !strings.Contains(loc, "("+branch+")") {
+					loc += " (" + branch + ")"
+				}
+				sessionLine += " · " + loc
+			} else if branch != "" {
+				sessionLine += " · " + branch
+			}
+			inner = append(inner, fg(p.muted, truncatePlain(sessionLine, innerW)))
+			if homeSummary := detectHermesHomeSummary(); homeSummary != "" {
+				inner = append(inner, fg(p.dim, truncatePlain(homeSummary, innerW)))
+			}
+			inner = append(inner, "")
+			inner = append(inner, fgBold(goldAccent, "Actions"))
+
+			if isOMH {
+				inner = append(inner, actionRow("/dag", "manage multi-agent DAG workflows and parallel runs", omhSky))
+				inner = append(inner, actionRow("/bots", "inspect and coordinate OMH agent teams", omhSky))
+				inner = append(inner, actionRow("/omh-model", "configure category model routing and defaults", omhSky))
+			} else {
+				inner = append(inner, actionRow("/setup", "configure provider, model, skin, or inspect ~/.hermes", goldAccent))
+				inner = append(inner, actionRow("/skin", "switch among Hermes skins and palettes", goldAccent))
+				inner = append(inner, actionRow("/memory", "inspect or update bounded MEMORY.md & USER.md", goldAccent))
+			}
+			inner = append(inner, actionRow("/model", "pick a model or thinking effort level", goldAccent))
+			inner = append(inner, actionRow("/status", "inspect session metrics, skills, and context", goldAccent))
+			inner = append(inner, actionRow("/help", "browse all commands and shortcuts", goldAccent))
+			inner = append(inner, actionRow("Ctrl+C", "exit the session", goldAccent))
 		}
-		inner = append(inner, actionRow("/model", "pick a model or thinking effort level", goldAccent))
-		inner = append(inner, actionRow("/status", "inspect session metrics, skills, and context", goldAccent))
-		inner = append(inner, actionRow("/help", "browse all commands and shortcuts", goldAccent))
-		inner = append(inner, actionRow("Ctrl+C", "exit the session", goldAccent))
 
 		box := renderRoundedBox("", inner, boxW, bronzeEdge, goldPrimary)
 		if len(out)+len(box) <= maxRows {
 			out = append(out, box...)
+		} else if len(out)+len(box)-1 <= maxRows && len(inner) > 4 {
+			// Compact fallback when terminal height is tight (e.g. 24-row viewport):
+			// drop leading blank separator after title so the box still fits cleanly.
+			compactInner := make([]string, 0, len(inner)-1)
+			compactInner = append(compactInner, inner[0])
+			compactInner = append(compactInner, inner[2:]...)
+			compactBox := renderRoundedBox("", compactInner, boxW, bronzeEdge, goldPrimary)
+			if len(out)+len(compactBox) <= maxRows {
+				out = append(out, compactBox...)
+			}
 		}
 	}
 
