@@ -1545,8 +1545,9 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		out = append(out, " "+fg(p.dim, truncatePlain(subtitle, width-2)))
 	}
 
-	// Full-width amber-bordered welcome box (matching hermes --tui's proportional frame)
-	// with PiG's canonical emerald / crowned-winged pig mascot mark.
+	// Full-width bronze-bordered welcome box matching real hermes --tui's clean
+	// typography (no embedded border title, no pixel mascot inside the box; the
+	// emerald-green PIG in the banner is the brand touch).
 	if maxRows-len(out) >= 7 && width >= 36 {
 		out = append(out, "")
 		model := ""
@@ -1581,60 +1582,53 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 			innerW = 16
 		}
 
-		var info []string
-		info = append(info, fg(goldAccent, "Model  ")+fg(creamText, truncatePlain(model, innerW-7)))
+		centerTitle := "Welcome"
+		if isOMH {
+			centerTitle = "Oh-My-Hermes"
+		}
+		padLeft := (innerW - visibleWidth(centerTitle)) / 2
+		if padLeft < 0 {
+			padLeft = 0
+		}
+
+		var inner []string
+		inner = append(inner, strings.Repeat(" ", padLeft)+fgBold(goldPrimary, centerTitle))
+		inner = append(inner, "")
+		sessionLine := "Session ready on " + model
 		if cwd != "" {
 			loc := cwd
 			if branch != "" && !strings.Contains(loc, "("+branch+")") {
 				loc += " (" + branch + ")"
 			}
-			info = append(info, fg(goldAccent, "CWD    ")+fg(p.muted, truncatePlain(loc, innerW-7)))
+			sessionLine += " · " + loc
 		} else if branch != "" {
-			info = append(info, fg(goldAccent, "Branch ")+fg(p.muted, truncatePlain(branch, innerW-7)))
+			sessionLine += " · " + branch
+		}
+		inner = append(inner, fg(p.muted, truncatePlain(sessionLine, innerW)))
+		inner = append(inner, "")
+		inner = append(inner, fgBold(goldAccent, "Actions"))
+
+		actionRow := func(cmd, desc, color string) string {
+			colW := 16
+			if len(cmd) >= colW {
+				colW = len(cmd) + 2
+			}
+			return truncateANSI(fg(color, cmd)+strings.Repeat(" ", colW-len(cmd))+fg(p.muted, desc), innerW)
 		}
 		if isOMH {
-			omhHints := fg(omhSky, "/dag") + fg(p.dim, " workflows  ·  ") +
-				fg(omhSky, "/bots") + fg(p.dim, " teams  ·  ") +
-				fg(omhSky, "/omh-model") + fg(p.dim, " routing")
-			info = append(info, truncateANSI(omhHints, innerW))
+			inner = append(inner, actionRow("/dag", "manage multi-agent DAG workflows and parallel runs", omhSky))
+			inner = append(inner, actionRow("/bots", "inspect and coordinate OMH agent teams", omhSky))
+			inner = append(inner, actionRow("/omh-model", "configure category model routing and defaults", omhSky))
 		} else {
-			hermesHints := fg(goldPrimary, "/skin") + fg(p.dim, " themes  ·  ") +
-				fg(goldPrimary, "/memory") + fg(p.dim, " recall  ·  ") +
-				fg(goldPrimary, "/skills") + fg(p.dim, " catalog")
-			info = append(info, truncateANSI(hermesHints, innerW))
+			inner = append(inner, actionRow("/skin", "switch among Hermes skins and palettes", goldAccent))
+			inner = append(inner, actionRow("/memory", "inspect or update bounded MEMORY.md & USER.md", goldAccent))
 		}
-		hints := fg(goldPrimary, "/model") + fg(p.dim, " switch  ·  ") +
-			fg(goldPrimary, "/status") + fg(p.dim, " info  ·  ") +
-			fg(goldPrimary, "/help") + fg(p.dim, " commands  ·  ") +
-			fg(goldPrimary, "Ctrl+C") + fg(p.dim, " exit")
-		info = append(info, truncateANSI(hints, innerW))
+		inner = append(inner, actionRow("/model", "pick a model or thinking effort level", goldAccent))
+		inner = append(inner, actionRow("/status", "inspect session metrics, skills, and context", goldAccent))
+		inner = append(inner, actionRow("/help", "browse all commands and shortcuts", goldAccent))
+		inner = append(inner, actionRow("Ctrl+C", "exit the session", goldAccent))
 
-		var inner []string
-		if innerW >= 54 && maxRows-len(out) >= 10 {
-			mascot := renderPigMascotHalfBlocks(isOMH, mark)
-			const gap = "   "
-			textW := innerW - 16 - len(gap)
-			startRow := (len(mascot) - len(info)) / 2
-			if startRow < 0 {
-				startRow = 0
-			}
-			for i, mrow := range mascot {
-				ti := i - startRow
-				if ti >= 0 && ti < len(info) {
-					inner = append(inner, mrow+gap+truncateANSI(info[ti], textW))
-				} else {
-					inner = append(inner, mrow)
-				}
-			}
-		} else {
-			inner = info
-		}
-
-		boxTitle := "⚚ Welcome"
-		if isOMH {
-			boxTitle = "⚚ Oh-My-Hermes"
-		}
-		box := renderRoundedBox(boxTitle, inner, boxW, bronzeEdge, goldPrimary)
+		box := renderRoundedBox("", inner, boxW, bronzeEdge, goldPrimary)
 		if len(out)+len(box) <= maxRows {
 			out = append(out, box...)
 		}

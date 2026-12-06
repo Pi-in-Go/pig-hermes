@@ -1069,8 +1069,8 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 	if !strings.Contains(plain, "⚚ PiG-Hermes · Messenger of the Digital Gods") {
 		t.Fatalf("expected Hermes subtitle on empty startup, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "⚚ Welcome") || !strings.Contains(plain, "claude-sonnet-4") || !strings.Contains(plain, "~/workspace/demo (main)") {
-		t.Fatalf("expected welcome box with model/cwd/branch, got:\n%s", plain)
+	if !strings.Contains(plain, "Welcome") || !strings.Contains(plain, "Actions") || !strings.Contains(plain, "claude-sonnet-4") || !strings.Contains(plain, "~/workspace/demo (main)") {
+		t.Fatalf("expected welcome box with Welcome/Actions/model/cwd/branch, got:\n%s", plain)
 	}
 	for _, hint := range []string{"/model", "/status", "/help", "Ctrl+C"} {
 		if !strings.Contains(plain, hint) {
