@@ -49,7 +49,7 @@ func newState(p paths.ProfilePaths, cfg *config.Config, memStore *memory.Store) 
 	if cfg == nil {
 		cfg = config.Default()
 	}
-	if p.Home == "" {
+	if p.Home == "" && !paths.IsDropInDiscoveryDisabled() {
 		p = paths.ResolveProfilePaths("")
 	}
 	if memStore == nil {

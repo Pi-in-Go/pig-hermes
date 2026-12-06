@@ -21,8 +21,14 @@ import (
 // Extension is the PiG factory entry point for pig-hermes.
 func Extension() *sdk.Extension {
 	ext := sdk.New("pig-hermes")
-	p := paths.ResolveProfilePaths("")
-	cfg, _ := config.Load(p.ConfigFile, p.EnvFile)
+	var p paths.ProfilePaths
+	var cfg *config.Config
+	if paths.IsDropInDiscoveryDisabled() {
+		cfg = config.Default()
+	} else {
+		p = paths.ResolveProfilePaths("")
+		cfg, _ = config.Load(p.ConfigFile, p.EnvFile)
+	}
 	memStore := memory.NewStore(p.MemoriesDir, cfg.MemoryLimit, cfg.UserLimit)
 
 	filetools.Register(ext, cfg)

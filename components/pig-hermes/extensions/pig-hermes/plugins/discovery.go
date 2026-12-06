@@ -134,8 +134,10 @@ func scanDirDepth(root, source, hermesHome string, skipNames map[string]bool, pr
 // CollectDirectoryManifests collects manifests in Hermes discovery order:
 // bundled ($HERMES_BUNDLED_PLUGINS) -> user (<p.Home>/plugins) -> project (<cwd>/.hermes/plugins, opt-in).
 func CollectDirectoryManifests(p paths.ProfilePaths, cwd string) []Manifest {
+	if paths.IsDropInDiscoveryDisabled() {
+		return nil
+	}
 	var all []Manifest
-
 	if bundled := strings.TrimSpace(os.Getenv("HERMES_BUNDLED_PLUGINS")); bundled != "" {
 		all = append(all, ScanDirectory(bundled, SourceBundled, p.Home, bundledSkipDirs)...)
 	}
@@ -237,6 +239,9 @@ func GateManifest(m Manifest, pcfg PluginConfig) GateResult {
 func LoadPluginConfig(p paths.ProfilePaths) PluginConfig {
 	pcfg := PluginConfig{
 		Entries: make(map[string]map[string]any),
+	}
+	if paths.IsDropInDiscoveryDisabled() {
+		return pcfg
 	}
 	if p.ConfigFile != "" {
 		if raw, err := os.ReadFile(p.ConfigFile); err == nil {
@@ -508,6 +513,9 @@ func rewriteConfigYAMLPluginLists(existing string, enabled, disabled []string) s
 
 // Discover discovers all plugins, resolves precedence and impostor guard, and evaluates gating.
 func Discover(p paths.ProfilePaths, cwd string) []PluginInfo {
+	if paths.IsDropInDiscoveryDisabled() {
+		return nil
+	}
 	manifests := CollectDirectoryManifests(p, cwd)
 	winners, _ := ResolveManifestWinners(manifests)
 	pcfg := LoadPluginConfig(p)

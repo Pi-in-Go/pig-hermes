@@ -332,7 +332,7 @@ type Manager struct {
 
 // NewManager creates an empty plugin Manager.
 func NewManager(p paths.ProfilePaths, cfg *config.Config, cwd string) *Manager {
-	if p.Home == "" {
+	if p.Home == "" && !paths.IsDropInDiscoveryDisabled() {
 		p = paths.ResolveProfilePaths("")
 	}
 	if cfg == nil {
@@ -408,8 +408,10 @@ func RegisterWithManager(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.C
 }
 
 func (m *Manager) loadAndRegister(ext *sdk.Extension) {
+	if paths.IsDropInDiscoveryDisabled() {
+		return
+	}
 	discovered := Discover(m.paths, m.cwd)
-
 	// Record all discovered plugins for inspection.
 	m.mu.Lock()
 	for i := range discovered {

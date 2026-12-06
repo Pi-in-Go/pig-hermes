@@ -246,22 +246,28 @@ func resolveSkillRoots(cwd string, p paths.ProfilePaths, cfg *config.Config) []s
 		roots = append(roots, skillRoot{Tier: tier, Source: source, Dir: abs})
 	}
 
+	dropInDisabled := paths.IsDropInDiscoveryDisabled()
+
 	// Tier 0: project (.hermes/skills, .agents/skills) under git root or cwd.
 	if cwd != "" {
 		projectBase := findGitRoot(cwd)
 		if projectBase == "" {
 			projectBase = cwd
 		}
-		addRoot(0, "project", filepath.Join(projectBase, ".hermes", "skills"))
+		if !dropInDisabled {
+			addRoot(0, "project", filepath.Join(projectBase, ".hermes", "skills"))
+		}
 		addRoot(0, "project", filepath.Join(projectBase, ".agents", "skills"))
 		if projectBase != cwd {
-			addRoot(0, "project", filepath.Join(cwd, ".hermes", "skills"))
+			if !dropInDisabled {
+				addRoot(0, "project", filepath.Join(cwd, ".hermes", "skills"))
+			}
 			addRoot(0, "project", filepath.Join(cwd, ".agents", "skills"))
 		}
 	}
 
 	// Tier 1: local profile skills dir.
-	if p.SkillsDir != "" {
+	if !dropInDisabled && p.SkillsDir != "" {
 		addRoot(1, "local", p.SkillsDir)
 	}
 

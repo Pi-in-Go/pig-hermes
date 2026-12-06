@@ -253,8 +253,10 @@ func DiscoverProjectContextFiles(cwd string) []ContextFile {
 		return nil
 	}
 
-	if files := findHermesMD(absCwd); len(files) > 0 {
-		return files
+	if !paths.IsDropInDiscoveryDisabled() {
+		if files := findHermesMD(absCwd); len(files) > 0 {
+			return files
+		}
 	}
 	if files := findAgentsMDChain(absCwd); len(files) > 0 {
 		return files

@@ -31,6 +31,19 @@ func ProfileOverride() string {
 	return profileOverride
 }
 
+// IsDropInDiscoveryDisabled reports whether native Hermes harness discovery
+// (~/.hermes/, <cwd>/.hermes/, config.yaml, skills, plugins) is disabled via
+// PIG_DISABLE_HARNESS_DISCOVERY or HERMES_DISABLE_DROPIN ("1", "true", "yes").
+func IsDropInDiscoveryDisabled() bool {
+	for _, key := range []string{"PIG_DISABLE_HARNESS_DISCOVERY", "HERMES_DISABLE_DROPIN"} {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+		case "1", "true", "yes":
+			return true
+		}
+	}
+	return false
+}
+
 // ProfilePaths holds all standard Hermes directories for the active profile.
 type ProfilePaths struct {
 	RootHome      string // Base ~/.hermes (or HERMES_HOME if explicit)
