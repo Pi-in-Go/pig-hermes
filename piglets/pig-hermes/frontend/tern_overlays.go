@@ -1,0 +1,687 @@
+package frontend
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+
+	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
+	"github.com/stencil-hq/tern-sdk/go/tern"
+	"github.com/stencil-hq/tern-sdk/go/tern/ui"
+)
+
+// hermesDockLinesMapper maps Hermes's non-View RegionDock fe.Lines widgets:
+//   - __HERMES_CHROME_STATE__ / __HERMES_WELCOME_DATA__ carrier widgets: decoded
+//     into uiState and hidden (never shown as raw markers).
+//   - __HERMES_DOCK_TODO__: rendered as a native ui.Checklist.
+//   - __HERMES_DOCK_QUEUE__: rendered as a native read-only list of queued prompts
+//     (matching the ANSI dock, which has no interactive actions).
+//   - hermes_input_rule ("☤ hermes ·"): hidden because Tern's native editor already
+//     frames and separates the composer.
+func hermesDockLinesMapper(ctx ternfe.DockLinesContext, uiState *hermesNativeUIState) ([]tern.Element, bool) {
+	if ctx.ID == "dock.below" {
+		return nil, false
+	}
+
+	var (
+		els        []tern.Element
+		handledAny bool
+		plainRest  []string
+		pendingTag string
+		pendingBuf strings.Builder
+	)
+
+	flush := func() bool {
+		if pendingTag == "" {
+			return false
+		}
+		data := decodeHermesPayload(pendingBuf.String())
+		if len(data) == 0 {
+			return false
+		}
+		switch pendingTag {
+		case hermesChromeStatePrefix:
+			var cs ChromeState
+			if json.Unmarshal(data, &cs) == nil {
+				if uiState != nil {
+					uiState.mu.Lock()
+					cp := cs
+					uiState.chrome = &cp
+					uiState.mu.Unlock()
+				}
+				pendingTag = ""
+				pendingBuf.Reset()
+				return true
+			}
+		case hermesWelcomeDataPrefix:
+			var wd WelcomeData
+			if json.Unmarshal(data, &wd) == nil {
+				if uiState != nil {
+					uiState.mu.Lock()
+					cp := wd
+					uiState.welcome = &cp
+					uiState.mu.Unlock()
+				}
+				pendingTag = ""
+				pendingBuf.Reset()
+				return true
+			}
+		case hermesDockTodoPrefix:
+			var items []TodoItem
+			if json.Unmarshal(data, &items) == nil {
+				if len(items) > 0 {
+					els = append(els, buildHermesDockTodoChecklist(items))
+				}
+				pendingTag = ""
+				pendingBuf.Reset()
+				return true
+			}
+		case hermesDockQueuePrefix:
+			var queued []string
+			if json.Unmarshal(data, &queued) == nil {
+				if len(queued) > 0 {
+					els = append(els, buildHermesDockQueueList(queued))
+				}
+				pendingTag = ""
+				pendingBuf.Reset()
+				return true
+			}
+		}
+		return false
+	}
+
+	for _, raw := range ctx.Lines.Lines {
+		plain := strings.TrimSpace(stripANSI(raw))
+		if strings.Contains(plain, "☤ hermes ·") {
+			handledAny = true
+			continue
+		}
+		matchedTag := ""
+		for _, tag := range []string{
+			hermesChromeStatePrefix,
+			hermesWelcomeDataPrefix,
+			hermesDockTodoPrefix,
+			hermesDockQueuePrefix,
+		} {
+			if strings.HasPrefix(plain, tag) {
+				matchedTag = tag
+				break
+			}
+		}
+		if matchedTag != "" {
+			handledAny = true
+			pendingTag = matchedTag
+			pendingBuf.Reset()
+			pendingBuf.WriteString(strings.TrimPrefix(plain, matchedTag))
+			flush()
+			continue
+		}
+		if pendingTag != "" {
+			pendingBuf.WriteString(plain)
+			flush()
+			continue
+		}
+		if plain != "" {
+			plainRest = append(plainRest, raw)
+		}
+	}
+
+	if !handledAny {
+		return nil, false
+	}
+	if len(plainRest) > 0 {
+		els = append(els, ui.Ansi{
+			Common: ui.Common{Key: "rest"},
+			Text:   strings.Join(plainRest, "\n"),
+		})
+	}
+	return els, true
+}
+
+func buildHermesDockTodoChecklist(items []TodoItem) tern.Element {
+	ordered := todoTree(items)
+	todos := make([]ui.Todo, 0, len(ordered))
+	done := 0
+	for i, n := range ordered {
+		if n.item.Status == "completed" {
+			done++
+		}
+		id := n.item.ID
+		if id == "" {
+			id = strconv.Itoa(i)
+		}
+		text := sanitizePlain(n.item.Content)
+		if n.depth > 0 {
+			text = strings.Repeat("  ", min(n.depth, 4)) + text
+		}
+		todos = append(todos, ui.Todo{
+			ID:     id,
+			Text:   ui.T(text),
+			Status: hermesDockTodoState(n.item.Status),
+		})
+	}
+	return ui.Checklist{
+		Common: ui.Common{Key: "todo", Role: "hermes.dock.todo"},
+		Mode:   ui.ChecklistHUD,
+		Phases: []ui.Phase{{
+			ID:    "tasks",
+			Title: ui.T(fmt.Sprintf("Tasks (%d/%d)", done, len(items))),
+			Items: todos,
+		}},
+	}
+}
+
+func hermesDockTodoState(status string) ui.TodoState {
+	switch status {
+	case "completed", "done":
+		return ui.TodoDone
+	case "in_progress", "active", "running":
+		return ui.TodoActive
+	case "cancelled", "canceled":
+		return ui.TodoDropped
+	default:
+		return ui.TodoPending
+	}
+}
+
+func buildHermesDockQueueList(queued []string) tern.Element {
+	items := make([]tern.Element, 0, len(queued))
+	for i, q := range queued {
+		items = append(items, ui.Item{
+			Common: ui.Common{Key: strconv.Itoa(i)},
+			Label:  ui.T(fmt.Sprintf("%d. %s", i+1, compactPreview(q, 96))),
+		})
+	}
+	return ui.Card{
+		Common:  ui.Common{Key: "queue", Role: "hermes.dock.queue"},
+		Head:    ui.T(fmt.Sprintf("Queued (%d)", len(queued))),
+		Variant: ui.CardBare,
+		Children: []tern.Element{
+			ui.List{
+				CommonWithoutMax: ui.CommonWithoutMax{Key: "list"},
+				Max:              ui.MaxLines(queueWindowSize),
+				Children:         items,
+			},
+		},
+	}
+}
+
+// hermesOverlayMapper decodes __HERMES_OVERLAY_B64__ / __HERMES_OVERLAY__
+// payloads on non-View RegionOverlay nodes and draws them as display-only
+// native Tern mirrors of the real keyboard-driven overlay components.
+// No clickable buttons or item handlers are emitted because Hermes's custom
+// overlay components accept keyboard input only (pass-through keys reach PiG).
+func hermesOverlayMapper(ctx ternfe.OverlayContext) (tern.Element, bool) {
+	raw, ok := extractHermesOverlayJSON(ctx.Overlay.Lines)
+	if !ok {
+		return nil, false
+	}
+	var env hermesOverlayEnvelope
+	if err := json.Unmarshal([]byte(raw), &env); err != nil {
+		return nil, false
+	}
+	switch env.Kind {
+	case "pager":
+		var d hermesPagerOverlayData
+		if json.Unmarshal(env.Data, &d) != nil {
+			return nil, false
+		}
+		return buildHermesPagerOverlay(ctx, d), true
+	case "model_picker":
+		var d hermesModelPickerOverlayData
+		if json.Unmarshal(env.Data, &d) != nil {
+			return nil, false
+		}
+		return buildHermesModelPickerOverlay(ctx, d), true
+	case "sessions":
+		var d hermesSessionsOverlayData
+		if json.Unmarshal(env.Data, &d) != nil {
+			return nil, false
+		}
+		return buildHermesSessionsOverlay(ctx, d), true
+	case "skills_hub":
+		var d hermesSkillsHubOverlayData
+		if json.Unmarshal(env.Data, &d) != nil {
+			return nil, false
+		}
+		return buildHermesSkillsHubOverlay(ctx, d), true
+	default:
+		return buildHermesFallbackDecodedOverlay(ctx, env.Kind, raw), true
+	}
+}
+
+func hermesOverlayHintFoot(hint string) tern.Element {
+	return ui.Text{
+		Common: ui.Common{Key: "hint", Role: "hermes.overlay.hint"},
+		Spans:  []ui.Span{{T: hint, S: "dim"}},
+	}
+}
+
+func isUnifiedDiffLines(title string, lines []string) bool {
+	if strings.EqualFold(strings.TrimSpace(title), "Diff") {
+		for _, l := range lines {
+			if strings.HasPrefix(l, "diff --git ") || strings.HasPrefix(l, "@@ ") || strings.HasPrefix(l, "--- ") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func buildHermesPagerOverlay(ctx ternfe.OverlayContext, d hermesPagerOverlayData) tern.Element {
+	title := strings.TrimSpace(d.Title)
+	if title == "" {
+		title = "Pager"
+	}
+	pageSize := d.PageSize
+	if pageSize <= 0 {
+		pageSize = 26
+	}
+	offset := d.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	if len(d.Lines) > 0 && offset >= len(d.Lines) {
+		offset = len(d.Lines) - 1
+	}
+	end := offset + pageSize
+	if end > len(d.Lines) {
+		end = len(d.Lines)
+	}
+	var visible []string
+	if len(d.Lines) > 0 {
+		visible = d.Lines[offset:end]
+	}
+
+	meta := fmt.Sprintf("%d lines", len(d.Lines))
+	if len(d.Lines) > 0 {
+		meta = fmt.Sprintf("lines %d-%d of %d", offset+1, end, len(d.Lines))
+	}
+	hint := "↑↓/jk line · Enter/Space/PgDn page · b/PgUp back · g/G top/bottom · Esc/q close"
+	if end < len(d.Lines) {
+		hint = fmt.Sprintf("%s (%d/%d)", hint, end, len(d.Lines))
+	}
+
+	pageText := strings.Join(visible, "\n")
+	var content tern.Element
+	if isUnifiedDiffLines(title, d.Lines) {
+		content = ui.Diff{
+			Common: ui.Common{Key: "diff", Role: "hermes.overlay.pager.diff"},
+			Text:   pageText,
+		}
+	} else {
+		content = ui.Code{
+			Common: ui.Common{Key: "text", Role: "hermes.overlay.pager.text"},
+			Text:   pageText,
+			Lang:   "text",
+			Wrap:   true,
+		}
+	}
+
+	return ui.Overlay{
+		Common: ui.Common{Key: ctx.ID, Role: "hermes.overlay.pager"},
+		Modal:  !ctx.Overlay.NonCapturing,
+		Anchor: ui.AnchorCenter,
+		Size:   ui.SizeLG,
+		Head:   ui.T(title),
+		Meta:   ui.T(meta),
+		Children: []tern.Element{
+			ui.Scroll{
+				Common:   ui.Common{Key: "scroll"},
+				Bar:      ui.BarAuto,
+				Children: []tern.Element{content},
+			},
+		},
+		Foot: hermesOverlayHintFoot(hint),
+	}
+}
+
+func buildHermesModelPickerOverlay(ctx ternfe.OverlayContext, d hermesModelPickerOverlayData) tern.Element {
+	var (
+		head  string
+		meta  string
+		items []tern.Element
+		selID string
+		hint  string
+	)
+	appendMeta := func(part string) {
+		if part == "" {
+			return
+		}
+		if meta != "" {
+			meta += " · "
+		}
+		meta += part
+	}
+
+	switch d.Stage {
+	case "reasoning":
+		head = "Reasoning Effort (step 3/3)"
+		appendMeta(d.PendingModel)
+		if d.PersistGlobal {
+			appendMeta("scope: global")
+		}
+		hint = "↑↓/jk select · Enter confirm · Ctrl+G global · Esc back · q close"
+		for i, label := range d.ReasoningRows {
+			key := strconv.Itoa(i)
+			prefix := "  "
+			if i == d.ReasoningIdx {
+				selID = key
+				prefix = "▸ "
+			}
+			items = append(items, ui.Item{
+				Common: ui.Common{Key: key},
+				Label:  ui.T(prefix + label),
+			})
+		}
+	case "model":
+		head = "Select Model (step 2/3)"
+		appendMeta(d.ProviderName)
+		if d.PersistGlobal {
+			appendMeta("scope: global")
+		}
+		if d.Filter != "" {
+			appendMeta("filter: " + d.Filter)
+		}
+		hint = "type filter · ↑↓ select · Enter next · Ctrl+G global · Esc back · q close"
+		for i, m := range d.Models {
+			key := strconv.Itoa(i)
+			prefix := "  "
+			if i == d.ModelIdx {
+				selID = key
+				prefix = "▸ "
+			}
+			detail := ""
+			if m == d.CurrentModel {
+				detail = "current"
+			}
+			items = append(items, ui.Item{
+				Common: ui.Common{Key: key},
+				Label:  ui.T(prefix + m),
+				Detail: ui.T(detail),
+			})
+		}
+	default:
+		head = "Select Provider (step 1/3)"
+		if d.CurrentModel != "" {
+			appendMeta("current: " + d.CurrentModel)
+		}
+		if d.PersistGlobal {
+			appendMeta("scope: global")
+		}
+		if d.Filter != "" {
+			appendMeta("filter: " + d.Filter)
+		}
+		hint = "type filter · ↑↓ select · Enter open · Ctrl+G global · Esc/q close"
+		for i, p := range d.Providers {
+			key := strconv.Itoa(i)
+			prefix := "  "
+			if i == d.ProviderIdx {
+				selID = key
+				prefix = "▸ "
+			}
+			val := fmt.Sprintf("%d models", p.TotalModels)
+			if !p.Authenticated {
+				val = "needs setup"
+			}
+			detail := ""
+			if p.IsCurrent {
+				detail = "current"
+			}
+			items = append(items, ui.Item{
+				Common: ui.Common{Key: key},
+				Label:  ui.T(prefix + p.Name),
+				Detail: ui.T(detail),
+				Value:  ui.T(val),
+			})
+		}
+	}
+
+	var body []tern.Element
+	if d.Warning != "" {
+		body = append(body, ui.Text{
+			Common: ui.Common{Key: "warn", Tone: ui.ToneWarning},
+			Text:   d.Warning,
+		})
+	}
+	if d.Notice != "" {
+		body = append(body, ui.Text{
+			Common: ui.Common{Key: "notice", Tone: ui.ToneWarning},
+			Text:   d.Notice,
+		})
+	}
+	if d.Err != "" {
+		body = append(body, ui.Text{
+			Common: ui.Common{Key: "err", Tone: ui.ToneError},
+			Text:   d.Err,
+		})
+	}
+	body = append(body, ui.List{
+		CommonWithoutMax: ui.CommonWithoutMax{Key: "list", Role: "hermes.overlay.model.list"},
+		Selected:         selID,
+		Filter:           d.Filter,
+		Max:              ui.MaxLines(12),
+		Children:         items,
+	})
+
+	return ui.Overlay{
+		Common:   ui.Common{Key: ctx.ID, Role: "hermes.overlay.model_picker"},
+		Modal:    !ctx.Overlay.NonCapturing,
+		Anchor:   ui.AnchorCenter,
+		Size:     ui.SizeMD,
+		Head:     ui.T(head),
+		Meta:     ui.T(meta),
+		Children: body,
+		Foot:     hermesOverlayHintFoot(hint),
+	}
+}
+
+func buildHermesSessionsOverlay(ctx ternfe.OverlayContext, d hermesSessionsOverlayData) tern.Element {
+	items := make([]tern.Element, 0, len(d.Rows)+1)
+	selID := strconv.Itoa(d.Selected)
+
+	newPrefix := "  "
+	if d.Selected == 0 {
+		newPrefix = "▸ "
+	}
+	newDetail := d.DraftModel
+	if d.Draft != "" {
+		newDetail = d.Draft
+	}
+	items = append(items, ui.Item{
+		Common: ui.Common{Key: "0"},
+		Label:  ui.T(newPrefix + "+ new session"),
+		Detail: ui.T(newDetail),
+	})
+	for i, r := range d.Rows {
+		rowIdx := i + 1
+		key := strconv.Itoa(rowIdx)
+		prefix := "  "
+		if d.Selected == rowIdx {
+			prefix = "▸ "
+		}
+		title := r.Title
+		if title == "" {
+			title = "(untitled)"
+		}
+		detail := r.Kind
+		if r.Current {
+			detail = "current · " + r.Status
+		} else if r.Age != "" {
+			detail = fmt.Sprintf("%s · %d msgs", r.Age, r.MessageCount)
+		}
+		val := r.Model
+		if r.ConfirmDel {
+			val = "press d again to delete"
+		}
+		items = append(items, ui.Item{
+			Common: ui.Common{Key: key},
+			Label:  ui.T(prefix + title),
+			Detail: ui.T(detail),
+			Value:  ui.T(val),
+		})
+	}
+
+	hint := "↑↓/jk select · Enter open · Ctrl+N new · d delete · Esc/q close"
+	if d.Selected == 0 {
+		hint = "type prompt · Enter start new · ↓ list · Esc close"
+	}
+
+	var body []tern.Element
+	if d.Err != "" {
+		body = append(body, ui.Text{
+			Common: ui.Common{Key: "err", Tone: ui.ToneError},
+			Text:   d.Err,
+		})
+	}
+	body = append(body, ui.List{
+		CommonWithoutMax: ui.CommonWithoutMax{Key: "list", Role: "hermes.overlay.sessions.list"},
+		Selected:         selID,
+		Max:              ui.MaxLines(12),
+		Children:         items,
+	})
+
+	return ui.Overlay{
+		Common:   ui.Common{Key: ctx.ID, Role: "hermes.overlay.sessions"},
+		Modal:    !ctx.Overlay.NonCapturing,
+		Anchor:   ui.AnchorCenter,
+		Size:     ui.SizeLG,
+		Head:     ui.T("Sessions"),
+		Meta:     ui.T(fmt.Sprintf("%d live · %d resumable", d.LiveCount, d.ResumableCount)),
+		Children: body,
+		Foot:     hermesOverlayHintFoot(hint),
+	}
+}
+
+func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOverlayData) tern.Element {
+	var (
+		head  string
+		meta  string
+		body  []tern.Element
+		selID string
+		hint  string
+	)
+	if d.Err != "" {
+		body = append(body, ui.Text{
+			Common: ui.Common{Key: "err", Tone: ui.ToneError},
+			Text:   d.Err,
+		})
+	}
+
+	switch d.Stage {
+	case "actions":
+		head = "Skill: " + d.SkillName
+		meta = d.SkillPath
+		hint = "i read SKILL.md · x inspect · Esc/Enter back · q close"
+		if d.SkillDesc != "" {
+			body = append(body, ui.Text{
+				Common: ui.Common{Key: "desc"},
+				Text:   d.SkillDesc,
+			})
+		}
+		if d.Detail != "" {
+			body = append(body, ui.Scroll{
+				Common: ui.Common{Key: "detail.scroll"},
+				Children: []tern.Element{
+					ui.Code{
+						Common: ui.Common{Key: "detail", Role: "hermes.overlay.skills.detail"},
+						Text:   d.Detail,
+						Lang:   "markdown",
+						Wrap:   true,
+					},
+				},
+			})
+		}
+	case "skill":
+		head = "Skills Hub · " + d.SelectedCat
+		meta = fmt.Sprintf("%d skills", len(d.Skills))
+		hint = "↑↓/jk select · Enter open · Esc/Backspace back · q close"
+		items := make([]tern.Element, 0, len(d.Skills))
+		for i, sk := range d.Skills {
+			key := strconv.Itoa(i)
+			prefix := "  "
+			if i == d.Selected {
+				selID = key
+				prefix = "▸ "
+			}
+			items = append(items, ui.Item{
+				Common: ui.Common{Key: key},
+				Label:  ui.T(fmt.Sprintf("%s%d. %s", prefix, i+1, sk)),
+			})
+		}
+		body = append(body, ui.List{
+			CommonWithoutMax: ui.CommonWithoutMax{Key: "list", Role: "hermes.overlay.skills.list"},
+			Selected:         selID,
+			Max:              ui.MaxLines(12),
+			Children:         items,
+		})
+	default:
+		head = "Skills Hub"
+		meta = "select a category"
+		hint = "↑↓/jk select · Enter open · Esc/q close"
+		items := make([]tern.Element, 0, len(d.Categories))
+		for i, cat := range d.Categories {
+			key := strconv.Itoa(i)
+			prefix := "  "
+			if i == d.Selected {
+				selID = key
+				prefix = "▸ "
+			}
+			cnt := 0
+			if i < len(d.CategoryCount) {
+				cnt = d.CategoryCount[i]
+			}
+			items = append(items, ui.Item{
+				Common: ui.Common{Key: key},
+				Label:  ui.T(fmt.Sprintf("%s%d. %s", prefix, i+1, cat)),
+				Value:  ui.T(fmt.Sprintf("%d skills", cnt)),
+			})
+		}
+		body = append(body, ui.List{
+			CommonWithoutMax: ui.CommonWithoutMax{Key: "list", Role: "hermes.overlay.skills.list"},
+			Selected:         selID,
+			Max:              ui.MaxLines(12),
+			Children:         items,
+		})
+	}
+
+	return ui.Overlay{
+		Common:   ui.Common{Key: ctx.ID, Role: "hermes.overlay.skills_hub"},
+		Modal:    !ctx.Overlay.NonCapturing,
+		Anchor:   ui.AnchorCenter,
+		Size:     ui.SizeMD,
+		Head:     ui.T(head),
+		Meta:     ui.T(meta),
+		Children: body,
+		Foot:     hermesOverlayHintFoot(hint),
+	}
+}
+
+func buildHermesFallbackDecodedOverlay(ctx ternfe.OverlayContext, kind, raw string) tern.Element {
+	title := "Overlay"
+	if kind != "" {
+		title = hermesToolDisplayName(kind)
+	}
+	return ui.Overlay{
+		Common: ui.Common{Key: ctx.ID, Role: "hermes.overlay.decoded"},
+		Modal:  !ctx.Overlay.NonCapturing,
+		Anchor: ui.AnchorCenter,
+		Size:   ui.SizeMD,
+		Head:   ui.T(title),
+		Children: []tern.Element{
+			ui.Scroll{
+				Common: ui.Common{Key: "scroll"},
+				Children: []tern.Element{
+					ui.Code{
+						Common: ui.Common{Key: "raw"},
+						Text:   raw,
+						Lang:   "json",
+						Wrap:   true,
+					},
+				},
+			},
+		},
+		Foot: hermesOverlayHintFoot("Esc close"),
+	}
+}

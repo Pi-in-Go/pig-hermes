@@ -25,11 +25,12 @@ import (
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
 )
 
 // Frontend is the member's factory, the symbol the Piglet build registers.
 func Frontend() fe.Frontend {
-	return &hermesFrontend{}
+	return ternfe.Or(newHermesNativeFrontend(), &hermesFrontend{})
 }
 
 type hermesFrontend struct{}

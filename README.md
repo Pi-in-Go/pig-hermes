@@ -48,6 +48,27 @@ PIG_SOURCE_ROOT=/path/to/PiG pig piglet build dist/staged/piglets/oh-my-hermes-p
 ./dist/bin/oh-my-hermes-pig
 ```
 
+## Tern
+
+When run directly inside a [Tern](https://stencil.so/tern) terminal pane (`TERM_PROGRAM=tern` with no multiplexer such as `TMUX`, `STY`, `ZELLIJ`, or `HERDR_ENV` in between and Tern's "Native program surfaces" enabled), `pig-hermes` draws natively through the Tern Surface Protocol (TSP) via `pig-tern/frontend`. Outside Tern—or if Tern does not answer the hello or closes the surface mid-run—it transparently falls back to `pig-hermes`'s fullscreen ANSI frontend.
+
+### What is native
+
+- **Brand & welcome**: `☤ pig-hermes` welcome card (`card[hermes.welcome]`) with shortcut hints and, once `WelcomeData` arrives, a `kv` summary of profile, session ID, workspace, active tools/toolsets, skills, and connected MCP servers.
+- **Tool cards, diffs & grouping**: `terminal`/`bash` map to `shell[hermes.tool.terminal]`; `patch`/`edit`/`write_file`/`write` map to `tool` with `diff` children and `+N −M` counts; `todo_list` maps to `checklist[hermes.tool.todo_list]`; `delegate_task` maps to `agent[hermes.tool.delegate_task]`; `read_file`, `search_files`, `process_manage`, `clarify`, `memory`, `skills_list`, `skill_view`, `skill_manage`, `session_search`, `web_search`, `web_extract`, `browser_exec`, `execute_code`, `cronjob_manage`, `vision_analyze`, `image_generate`, and `text_to_speech` map to `tool` cards with Hermes titles and targets. Consecutive read/search/lookup calls fold into a collapsible `tool[hermes.group.trail]` ("Tool calls") summary.
+- **Session sidebar**: on panes ≥ 100 columns, a right-docked `overlay[hermes.sidebar]` displays live session/model/reasoning/profile/workspace/branch/YOLO/focus/worktree/goal/compactions/bg-tasks/battery (`kv`), context usage (`meter`), and tools/skills/MCP inventory (`kv`) from `Footer`, `ChromeState`, and `WelcomeData`.
+- **Structured transcript, forms & dock**: compaction notices render as `rule[hermes.compaction]` dividers and stock PiG boot "hid N tools" toasts are suppressed; settled `AssistantTurn` nodes append a `text[hermes.turn.footer]` (`model · reasoning · duration`); single-choice approval/clarify `FormCard` prompts render as numbered `card[hermes.form]` choices wired to `Env.SubmitForm`; the working row (`row[hermes.working]`) shows a braille spinner, elapsed timer, and `Stop` button wired to `Env.Interrupt`; idle post-turn receipts (`text[hermes.receipt]`) show model, reasoning, duration, and context left; `FooterFilter` strips internal `__HERMES_*` machine-state entries from Tern's status strip; `DockLinesMapper` renders `hermes_todo_dock` as `checklist[hermes.dock.todo]` and `hermes_queue_dock` as `card[hermes.dock.queue]` + `list`, while hiding `hermes_chrome_state`, `hermes_welcome_data`, and `hermes_input_rule`; standard `fe.Selector`, `fe.Settings`, and `Editor.Autocomplete` render via `pig-tern`'s native pickers, prefs sheet, and caret-anchored autocomplete overlay.
+- **Overlays (`OverlayMapper`, keyboard-driven)**: paged commands (`/diff`, `/whoami`, `/config`, `/tools`, `/status`, …) decode `__HERMES_OVERLAY_B64__` into `overlay[hermes.overlay.pager]` (`diff` for `/diff`, wrapped `code` for other pagers) showing the live `Offset..Offset+PageSize` slice, title, and keybind hint; `/model` (3-step), `/sessions`, and `/skills` decode into native `overlay` + `list` mirrors reflecting the live stage, selection, filter, draft, and delete-confirmation state. These overlays have no clickable controls because Hermes's custom overlay components implement keyboard `HandleInput` only (and PiG's `Env.Act` only targets native `Selector`/`Settings`/`View` lists); while open, Tern releases editor focus so keys pass through directly to PiG and the real overlay, returning focus to the editor on close.
+
+### What is not drawn natively
+
+- **`/agents` overlay**: `agentsOverlayComponent` emits readable plain ANSI text (no `__HERMES_OVERLAY__` marker), so `OverlayMapper` returns `ok=false` and `pig-tern`'s default `overlay` card displays its readable text with full keyboard control.
+
+### Opt-outs
+
+- `PIG_TUI_NATIVE=0` (or `TERN_TSP=0`): disables native Tern drawing and keeps `pig-hermes`'s ANSI frontend inside Tern.
+- `PIG_HERMES_STOCK_TUI=1`: declines both native Tern and `pig-hermes`'s ANSI frontend, falling back to PiG's stock TUI.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE). Upstream license texts and provenance metadata live under `piglets/*/licenses/`, `components/*/licenses/`, and `*/provenance.json`.
