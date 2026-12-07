@@ -1012,6 +1012,7 @@ func detectDestructiveGit(command string) string {
 	}
 	return ""
 }
+
 // checkCredentialUpload checks curl/wget upload flags (-d/-F/-T/--data*/--form*/--upload-file/--json)
 // carrying a secret-named variable or credential file, scoped to commands containing curl/wget.
 var (
