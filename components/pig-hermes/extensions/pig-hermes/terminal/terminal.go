@@ -621,11 +621,9 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 		comp := newApprovalPromptComponentOptions(command, reason, !oneShot, !oneShot, smartDenied, "")
 		timeoutSec := s.cfg.EffectiveApprovalTimeout()
 		customRaw, customErr := ctx.Custom(comp, sdk.RemoteOverlayOptions{
-			Title:          "Approval Required",
-			Overlay:        true,
-			WidthFraction:  0.86,
-			HeightFraction: 0.75,
-			TimeoutMs:      timeoutSec * 1000,
+			Title:     "Approval Required",
+			Overlay:   false,
+			TimeoutMs: timeoutSec * 1000,
 			Blocked: &sdk.RemoteOverlayBlocked{
 				Kind:    "permission",
 				Message: reason,

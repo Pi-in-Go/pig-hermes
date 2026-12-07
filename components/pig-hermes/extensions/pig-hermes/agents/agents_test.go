@@ -1081,3 +1081,35 @@ func TestCronSchedulerHonestStatusReporting(t *testing.T) {
 		t.Fatalf("expected scheduler inactive after Stop")
 	}
 }
+
+func TestTodoListStubPayloadAndInlineClarifyPrompt(t *testing.T) {
+	// 1. Exact stub_provider.py todo_list payload succeeds and stores both items.
+	store := todo.NewStore()
+	res, mutated, items := executeTodo(store, "sess-r6", map[string]any{
+		"todos": []any{
+			map[string]any{"id": "1", "content": "Inspect notes.txt", "status": "completed"},
+			map[string]any{"id": "2", "content": "Patch beta to BETA", "status": "in_progress"},
+		},
+	})
+	if res.IsError || !mutated || len(items) != 2 {
+		t.Fatalf("executeTodo stub payload failed: isErr=%v mutated=%v len=%d content=%s", res.IsError, mutated, len(items), res.Content)
+	}
+
+	// 2. Inline clarifyPromptComponent renders upstream `ask 1 question` without a modal box and answers via quick pick.
+	comp := newClarifyPromptComponent("Which output format do you prefer?", []string{"Markdown table", "JSON summary", "Plain text"}, false, "")
+	rendered := strings.Join(comp.Render(100), "\n")
+	if !strings.Contains(rendered, "ask") || !strings.Contains(rendered, "1 question") || !strings.Contains(rendered, "1. Markdown table") {
+		t.Fatalf("expected inline clarify layout, got:\n%s", rendered)
+	}
+	if strings.Contains(rendered, "╔") {
+		t.Fatalf("inline clarify prompt must not draw a double-bordered modal box:\n%s", rendered)
+	}
+	out, err := comp.HandleInput("2")
+	if err != nil || !out.Done {
+		t.Fatalf("quick pick '2' failed: out=%+v err=%v", out, err)
+	}
+	m, _ := out.Value.(map[string]any)
+	if got, _ := m["answer"].(string); got != "JSON summary" {
+		t.Fatalf("quick pick '2' answer = %q, want %q", got, "JSON summary")
+	}
+}

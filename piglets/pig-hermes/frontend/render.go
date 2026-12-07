@@ -942,6 +942,9 @@ func isSuppressedBootToast(t fe.Toast) bool {
 	if strings.Contains(lower, "built-in tool") && strings.Contains(lower, "hidden") {
 		return true
 	}
+	if strings.Contains(lower, "failed to load theme") && strings.Contains(lower, "hermes-default") {
+		return true
+	}
 	return false
 }
 
@@ -1835,6 +1838,9 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			continue
 		}
 		nodeID := s.mainNodes[i].id
+		if md, ok := s.mainNodes[i].node.(fe.MarkdownText); ok && md.Role == fe.RoleUser && hasTranscript {
+			transcript = append(transcript, " "+fg(p.border, "───"), "")
+		}
 		lines := s.renderMainNodeLocked(s.mainNodes[i].node, width, p)
 		if len(lines) > 0 {
 			hasTranscript = true
@@ -2057,12 +2063,28 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 	// Render any non-empty widgets above the dock (suppressed while a native
 	// Hermes overlay is open so host editor-frame lines don't leak above it).
-	if !hasHermesOverlay {
+	hasDoubleFramedOverlay := false
+	for _, ovEntry := range s.overlays {
+		if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
+			unwrapped := stripOuterHostBoxIfDoubleFramed(ov.Lines)
+			if len(unwrapped) > 0 && strings.HasPrefix(strings.TrimSpace(stripANSI(unwrapped[0])), "╔") {
+				hasDoubleFramedOverlay = true
+				break
+			}
+		}
+	}
+	if !hasHermesOverlay && !hasDoubleFramedOverlay {
 		for _, l := range aboveLines {
 			if strings.TrimSpace(stripANSI(l)) != "" {
 				dock = append(dock, l)
 			}
 		}
+	}
+	// When an inline dialog (Overlay: false) replaces the editor slot, PiG's
+	// host footer lines in dock.below (`trailingBelow`) are redundant with
+	// Hermes's StatusRule — suppress them when the inline dialog is open.
+	if editor == nil && len(trailingBelow) > 0 {
+		trailingBelow = nil
 	}
 
 	// Render non-fullscreen overlays above the composer.

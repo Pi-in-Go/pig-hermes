@@ -150,6 +150,53 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 		}
 		return jsonResult(resp, false)
 	}
+	// Prefer upstream-style inline ClarifyPrompt in the editor slot when ctx supports Custom.
+	if customUI, ok := ui.(interface {
+		Custom(factory any, options any) (any, error)
+	}); ok {
+		comp := newClarifyPromptComponent(question, choices, allowMultiple, defaultVal)
+		raw, err := customUI.Custom(comp, sdk.RemoteOverlayOptions{
+			Overlay: false,
+			Blocked: &sdk.RemoteOverlayBlocked{
+				Kind:    "question",
+				Message: question,
+			},
+		})
+		if err == nil {
+			if m, ok := raw.(map[string]any); ok {
+				if cancelled, _ := m["cancelled"].(bool); cancelled {
+					return clarifyCancelledResult(question, choices, defaultVal)
+				}
+				if ans, ok := m["answer"].(string); ok {
+					resp := map[string]any{
+						"question":      question,
+						"outcome":       "submitted",
+						"answered":      true,
+						"user_response": ans,
+					}
+					if len(choices) > 0 {
+						resp["choices_offered"] = choices
+					}
+					return jsonResult(resp, false)
+				}
+				if rawList, ok := m["answers"].([]any); ok {
+					var chosen []string
+					for _, elem := range rawList {
+						chosen = append(chosen, fmt.Sprint(elem))
+					}
+					return jsonResult(map[string]any{
+						"question":         question,
+						"choices_offered":  choices,
+						"allow_multiple":   true,
+						"outcome":          "submitted",
+						"answered":         true,
+						"selected_choices": chosen,
+						"user_response":    strings.Join(chosen, ", "),
+					}, false)
+				}
+			}
+		}
+	}
 
 	if len(choices) == 0 {
 		val, ok, err := ui.Input(question, defaultVal)

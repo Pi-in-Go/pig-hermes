@@ -222,6 +222,29 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 		st.updateStatusBar(ctx)
 		return nil, nil
 	})
+	ext.OnEvent("input", func(ctx sdk.Context, ev map[string]any) (any, error) {
+		text, _ := ev["text"].(string)
+		text = strings.TrimSpace(text)
+		if text == "" || strings.HasPrefix(text, "/") || strings.HasPrefix(text, "!") {
+			return nil, nil
+		}
+		st.mu.Lock()
+		needTitle := strings.TrimSpace(st.sessionTitle) == ""
+		if needTitle {
+			title := strings.Join(strings.Fields(text), " ")
+			if r := []rune(title); len(r) > 60 {
+				title = string(r[:59]) + "…"
+			}
+			st.sessionTitle = title
+		}
+		title := st.sessionTitle
+		st.mu.Unlock()
+		if needTitle && title != "" {
+			_ = ctx.SetSessionName(title)
+			st.syncChromeStateWidget(ctx)
+		}
+		return nil, nil
+	})
 	ext.OnEvent("agent_start", func(ctx sdk.Context, _ map[string]any) (any, error) {
 		st.mu.Lock()
 		st.turns = 0

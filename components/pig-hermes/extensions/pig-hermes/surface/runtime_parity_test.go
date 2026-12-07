@@ -521,3 +521,40 @@ func TestRunToolsCommand_ListEnableDisableLive(t *testing.T) {
 		t.Fatalf("unexpected /tools list output:\n%s", listMsg)
 	}
 }
+
+func TestApplyRuntimeConfig_KeepsTodoListActiveByDefault(t *testing.T) {
+	home := t.TempDir()
+	p := paths.ProfilePaths{Home: home, ProfileName: "default", MemoriesDir: home}
+	cfg := config.Default()
+	st := newState(p, cfg, memory.NewStore(home, cfg.MemoryLimit, cfg.UserLimit))
+
+	ext := sdk.New("test-todo-active")
+	ext.RegisterCommand("apply", sdk.CommandOptions{
+		Handler: func(ctx sdk.Context, _ string) error {
+			ApplyRuntimeConfig(ctx, st)
+			return nil
+		},
+	})
+	var active []string
+	h := startRPFakeHost(t, ext, "", func(method string, args map[string]any) (any, string) {
+		switch method {
+		case "getAllTools":
+			return map[string]any{"tools": []map[string]any{{"name": "read_file"}, {"name": "todo_list"}, {"name": "cronjob_manage"}}}, ""
+		case "getActiveTools":
+			return map[string]any{"tools": []string{"read_file", "todo_list", "cronjob_manage"}}, ""
+		case "setActiveTools":
+			for _, item := range args["tools"].([]any) {
+				active = append(active, item.(string))
+			}
+			return map[string]any{}, ""
+		default:
+			return map[string]any{}, ""
+		}
+	})
+	if errMsg := h.invokeCommand("apply", ""); errMsg != "" {
+		t.Fatalf("apply failed: %s", errMsg)
+	}
+	if !reflect.DeepEqual(active, []string{"read_file", "todo_list"}) {
+		t.Fatalf("active tools = %v, want [read_file todo_list]", active)
+	}
+}

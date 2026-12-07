@@ -108,7 +108,6 @@ func ApplyRuntimeConfig(ctx sdk.Context, st *state) {
 			"process_manage": true,
 			"session_search": true,
 			"text_to_speech": true,
-			"todo_list":      true,
 		}
 		disabled := make(map[string]bool, len(cfg.DisabledTools)+len(defaultOff))
 		if st.toolset == "" || strings.EqualFold(st.toolset, "hermes-cli") {
