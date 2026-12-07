@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -440,8 +441,8 @@ func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame 
 	}
 
 	// Upstream left-truncates long cwd paths with `…` to max ~30 chars so the status rule stays balanced.
-	if !rightIsTitle && visibleWidth(rightLabel) > 30 {
-		rightLabel = truncateLeftCwd(rightLabel, 30)
+	if !rightIsTitle && visibleWidth(rightLabel) > 28 {
+		rightLabel = truncateLeftCwd(rightLabel, 28)
 	}
 	rightStyled := fg(p.label, rightLabel)
 	if rightIsTitle {
@@ -1744,15 +1745,27 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 				// Reassemble wrapped JSON payloads spanning consecutive lines.
 				var pendingTag string
 				var pendingJSON strings.Builder
+				decodeStructuredPayload := func(raw string) []byte {
+					if strings.HasPrefix(raw, "b64:") {
+						if dec, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(raw, "b64:")); err == nil {
+							return dec
+						}
+						return nil
+					}
+					return []byte(raw)
+				}
 				flushStructured := func() bool {
 					if pendingTag == "" {
 						return false
 					}
-					raw := pendingJSON.String()
+					data := decodeStructuredPayload(pendingJSON.String())
+					if len(data) == 0 {
+						return false
+					}
 					switch pendingTag {
 					case "__HERMES_CHROME_STATE__:":
 						var cs ChromeState
-						if json.Unmarshal([]byte(raw), &cs) == nil {
+						if json.Unmarshal(data, &cs) == nil {
 							s.chromeState = &cs
 							pendingTag = ""
 							pendingJSON.Reset()
@@ -1760,7 +1773,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 						}
 					case "__HERMES_WELCOME_DATA__:":
 						var wd WelcomeData
-						if json.Unmarshal([]byte(raw), &wd) == nil {
+						if json.Unmarshal(data, &wd) == nil {
 							s.welcomeData = &wd
 							pendingTag = ""
 							pendingJSON.Reset()
@@ -1768,7 +1781,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 						}
 					case "__HERMES_DOCK_TODO__:":
 						var items []TodoItem
-						if json.Unmarshal([]byte(raw), &items) == nil {
+						if json.Unmarshal(data, &items) == nil {
 							if len(items) > 0 {
 								aboveLines = append(aboveLines, renderTodoPanel(items, false, working == nil, width, p)...)
 							}
@@ -1778,7 +1791,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 						}
 					case "__HERMES_DOCK_QUEUE__:":
 						var queued []string
-						if json.Unmarshal([]byte(raw), &queued) == nil {
+						if json.Unmarshal(data, &queued) == nil {
 							if len(queued) > 0 {
 								aboveLines = append(aboveLines, renderQueuedMessages(queued, -1, width, p)...)
 							}
@@ -1939,7 +1952,6 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 
 	// Render autocomplete FloatBox ABOVE the composer (exact hermes --tui placement!).
 	if len(completions) > 0 {
-		dock = append(dock, "")
 		dock = append(dock, renderCompletionsFloatBox(completions, width, p, isSlashCompletion)...)
 	}
 	// Hermes `?` Quick HelpHint rounded box above composer (matching ui-tui/src/components/helpHint.tsx).
@@ -2093,7 +2105,13 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			extFooter = stripANSI(extFooterLines[0])
 		}
 		if !hasTranscript {
-			transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, transcriptH, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
+			if width < 90 && len(completions) == 0 && selector == nil && settings == nil && !hasHermesOverlay && len(s.overlays) == 0 && !(editor != nil && editor.Text == "?") {
+				// Narrow terminal (e.g. 80x24) with no overlay open: render full intro
+				// and let StickyScroll show the tail of SessionPanel, matching upstream.
+				transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, max(transcriptH, 40), p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
+			} else {
+				transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, transcriptH, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
+			}
 		} else {
 			intro := renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, 40, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
 			if len(intro) > 0 {
@@ -2573,11 +2591,32 @@ func renderEmptyStartupBannerWithData(footer *fe.Footer, extFooter string, mark 
 		out = append(out, "")
 	}
 
+	// Upstream ui-tui/src/components/branding.tsx:Banner responsive tiers:
+	// - Full 6-row block art when cols >= 104 (upstream LOGO_WIDTH+2 = 104)
+	// - Compact 3-row ruled banner when cols >= 58 (COMPACT_FROM = 58)
+	// - Text fallback below 58.
+	useCompactRuleBanner := !isOMH && width >= 58 && width < 104
 	switch {
 	case isOMH && width >= 122 && maxRows >= 9:
 		renderDualBanner(pigBlockPrefix, omhBlockBanner, "  ")
-	case !isOMH && width >= 75 && maxRows >= 9:
+	case !isOMH && width >= 104 && maxRows >= 9:
 		renderDualBanner(pigBlockPrefix, hermesBlockBanner, "  ")
+	case useCompactRuleBanner && maxRows >= 4:
+		w := max(28, width-4)
+		brand := "PiG-Hermes"
+		tag := "PiG-Hermes · Messenger of the Digital Gods"
+		f := truncatePlain(brand, max(1, w-4))
+		slack := max(0, w-visibleWidth(f)-2)
+		left := slack / 2
+		topRule := strings.Repeat("─", left) + " " + f + " " + strings.Repeat("─", slack-left)
+		tf := truncatePlain(tag, w)
+		tslack := max(0, w-visibleWidth(tf))
+		tleft := tslack / 2
+		midLine := strings.Repeat(" ", tleft) + tf + strings.Repeat(" ", tslack-tleft)
+		botRule := strings.Repeat("─", w)
+		out = append(out, " "+fg(goldPrimary, topRule))
+		out = append(out, " "+fg("#B8860B", midLine))
+		out = append(out, " "+fg(goldPrimary, botRule))
 	case isOMH && width >= 60 && maxRows >= 6:
 		renderDualBanner(pigCompactPrefix, omhCompactBanner, "  ")
 	case !isOMH && width >= 38 && maxRows >= 6:
@@ -2590,7 +2629,7 @@ func renderEmptyStartupBannerWithData(footer *fe.Footer, extFooter string, mark 
 		out = append(out, " "+fgBold(pigTop, "PIG")+" "+fgBold(goldPrimary, title))
 	}
 
-	if len(out) < maxRows {
+	if !useCompactRuleBanner && len(out) < maxRows {
 		subtitle := "☤ PiG-Hermes · Messenger of the Digital Gods"
 		if isOMH {
 			subtitle = "☤ Oh-My-Hermes PiG · Crowned Winged-Pig Orchestration"

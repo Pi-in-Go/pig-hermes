@@ -1,6 +1,7 @@
 package surface
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -261,6 +262,7 @@ func (s *state) buildChromeStatePayload(ctx sdk.Context) ChromeStatePayload {
 		BatteryPct:        battPct,
 		BatteryCharging:   battCharging,
 		BusyMode:          busyMode,
+		VoiceLabel:        "voice off",
 		Profile:           profile,
 		Yolo:              yolo,
 		Worktree:          worktree,
@@ -289,7 +291,7 @@ func (s *state) syncChromeStateWidget(ctx sdk.Context) {
 	if err != nil {
 		return
 	}
-	_ = ctx.SetWidget(chromeStateWidgetKey, []string{chromeStateWidgetPrefix + string(payload)}, sdk.WidgetOptions{})
+	_ = ctx.SetWidget(chromeStateWidgetKey, []string{chromeStateWidgetPrefix + "b64:" + base64.StdEncoding.EncodeToString(payload)}, sdk.WidgetOptions{})
 }
 
 // toolsetCategoryFor returns the display toolset group name for a Hermes tool.
@@ -389,6 +391,10 @@ func (s *state) buildWelcomeDataPayload(ctx sdk.Context) WelcomeDataPayload {
 		})
 	}
 
+	skillsRoot := skillsDir
+	if resolved, err := filepath.EvalSymlinks(skillsDir); err == nil && resolved != "" {
+		skillsRoot = resolved
+	}
 	discovered := discoverSkills(skillsDir)
 	skills := make([]WelcomeSkillEntry, 0, len(discovered))
 	for _, sk := range discovered {
@@ -396,8 +402,8 @@ func (s *state) buildWelcomeDataPayload(ctx sdk.Context) WelcomeDataPayload {
 			continue
 		}
 		cat := "general"
-		if sk.Path != "" && skillsDir != "" {
-			if rel, err := filepath.Rel(skillsDir, filepath.Dir(sk.Path)); err == nil && rel != "." && rel != "" {
+		if sk.Path != "" && skillsRoot != "" {
+			if rel, err := filepath.Rel(skillsRoot, filepath.Dir(sk.Path)); err == nil && rel != "." && rel != "" {
 				parts := strings.Split(filepath.ToSlash(rel), "/")
 				if len(parts) > 1 && parts[0] != "" {
 					cat = parts[0]
@@ -472,7 +478,7 @@ func (s *state) syncWelcomeDataWidget(ctx sdk.Context) {
 	if err != nil {
 		return
 	}
-	_ = ctx.SetWidget(welcomeDataWidgetKey, []string{welcomeDataWidgetPrefix + string(payload)}, sdk.WidgetOptions{})
+	_ = ctx.SetWidget(welcomeDataWidgetKey, []string{welcomeDataWidgetPrefix + "b64:" + base64.StdEncoding.EncodeToString(payload)}, sdk.WidgetOptions{})
 }
 
 // syncFrontendChrome pushes chrome state (and optionally welcome data) to the frontend.

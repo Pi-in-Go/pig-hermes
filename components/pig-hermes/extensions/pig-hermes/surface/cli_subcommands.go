@@ -287,16 +287,20 @@ func discoverSkills(skillsDir string) []discoveredSkill {
 	if skillsDir == "" {
 		return out
 	}
-	info, err := os.Stat(skillsDir)
+	walkRoot := skillsDir
+	if resolved, err := filepath.EvalSymlinks(skillsDir); err == nil && resolved != "" {
+		walkRoot = resolved
+	}
+	info, err := os.Stat(walkRoot)
 	if err != nil || !info.IsDir() {
 		return out
 	}
-	_ = filepath.WalkDir(skillsDir, func(path string, d os.DirEntry, err error) error {
+	_ = filepath.WalkDir(walkRoot, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
 		if strings.EqualFold(d.Name(), "SKILL.md") {
-			name, desc := parseSkillHeader(path, skillsDir)
+			name, desc := parseSkillHeader(path, walkRoot)
 			out = append(out, discoveredSkill{
 				Name:        name,
 				Description: desc,

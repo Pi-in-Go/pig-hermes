@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -236,5 +237,54 @@ func TestFocusReportingLongUserMessageStreamCursorAndTabTitle(t *testing.T) {
 	}
 	if out := stripANSI(statusRuleBusyIndicator(w, 0, "ascii", p)); !strings.HasPrefix(out, "|") || !strings.Contains(out, "…") {
 		t.Fatalf("ascii indicator should show frame + verb, got %q", out)
+	}
+}
+
+func TestBase64ChromeStateVoiceOffAndCompactBanner(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 122, Version: "0.1.0"})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	cs := ChromeState{
+		StatusbarPosition: "top",
+		VoiceLabel:        "voice off",
+		LiveSessionCount:  1,
+	}
+	rawCS, _ := json.Marshal(cs)
+	payload := "__HERMES_CHROME_STATE__:b64:" + base64.StdEncoding.EncodeToString(rawCS)
+	// Split across lines to simulate PiG's host wrapping long widget lines.
+	var wrapped []string
+	for len(payload) > 40 {
+		wrapped = append(wrapped, payload[:40])
+		payload = payload[40:]
+	}
+	if payload != "" {
+		wrapped = append(wrapped, payload)
+	}
+
+	buf.Reset()
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "dock.above", Index: 0, Node: fe.Lines{Lines: wrapped}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 1, Node: fe.Footer{
+				Model:     "gpt-6.1-sol",
+				Cwd:       "/tmp/fleet-parity/pig-hermes/climb/git-repo",
+				GitBranch: "main",
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 2, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	plain := stripANSI(buf.String())
+	if !strings.Contains(plain, "voice off") {
+		t.Fatalf("expected 'voice off' decoded from wrapped b64 chrome state, got:\n%s", plain)
+	}
+	if !strings.Contains(plain, "…ermes/climb/git-repo (main)") {
+		t.Fatalf("expected 28-char left-truncated cwd '…ermes/climb/git-repo (main)', got:\n%s", plain)
 	}
 }

@@ -903,8 +903,8 @@ func renderStatusRuleFull(
 	if rightLabel == "" {
 		return truncateANSI(left, width)
 	}
-	if !rightIsTitle && visibleWidth(rightLabel) > 30 {
-		rightLabel = truncateLeftCwd(rightLabel, 30)
+	if !rightIsTitle && visibleWidth(rightLabel) > 28 {
+		rightLabel = truncateLeftCwd(rightLabel, 28)
 	}
 	rightStyled := fg(p.label, rightLabel)
 	if rightIsTitle {

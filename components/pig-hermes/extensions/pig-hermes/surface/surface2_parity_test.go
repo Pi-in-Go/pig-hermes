@@ -3,6 +3,7 @@ package surface_test
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -46,16 +47,27 @@ func TestChromeStateAndWelcomeWidgetsViaFakeHost(t *testing.T) {
 
 	h.fireEvent("session_start", nil)
 
+	decodeWidget := func(line, prefix string) []byte {
+		raw := strings.TrimPrefix(line, prefix)
+		if strings.HasPrefix(raw, "b64:") {
+			dec, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(raw, "b64:"))
+			if err != nil {
+				t.Fatalf("base64 decode %s: %v", prefix, err)
+			}
+			return dec
+		}
+		return []byte(raw)
+	}
 	chromeLines := widgets["hermes_chrome_state"]
 	if len(chromeLines) != 1 || !strings.HasPrefix(chromeLines[0], "__HERMES_CHROME_STATE__:") {
 		t.Fatalf("expected hermes_chrome_state widget, got %v", chromeLines)
 	}
 	var cs surface.ChromeStatePayload
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(chromeLines[0], "__HERMES_CHROME_STATE__:")), &cs); err != nil {
+	if err := json.Unmarshal(decodeWidget(chromeLines[0], "__HERMES_CHROME_STATE__:"), &cs); err != nil {
 		t.Fatalf("unmarshal chrome state: %v", err)
 	}
-	if cs.StatusbarHidden || cs.StatusbarPosition != "top" {
-		t.Fatalf("expected visible top statusbar, got hidden=%v pos=%q", cs.StatusbarHidden, cs.StatusbarPosition)
+	if cs.StatusbarHidden || cs.StatusbarPosition != "top" || cs.VoiceLabel != "voice off" {
+		t.Fatalf("expected visible top statusbar with voice off, got hidden=%v pos=%q voice=%q", cs.StatusbarHidden, cs.StatusbarPosition, cs.VoiceLabel)
 	}
 
 	welcomeLines := widgets["hermes_welcome_data"]
@@ -63,7 +75,7 @@ func TestChromeStateAndWelcomeWidgetsViaFakeHost(t *testing.T) {
 		t.Fatalf("expected hermes_welcome_data widget, got %v", welcomeLines)
 	}
 	var wd surface.WelcomeDataPayload
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(welcomeLines[0], "__HERMES_WELCOME_DATA__:")), &wd); err != nil {
+	if err := json.Unmarshal(decodeWidget(welcomeLines[0], "__HERMES_WELCOME_DATA__:"), &wd); err != nil {
 		t.Fatalf("unmarshal welcome data: %v", err)
 	}
 	if wd.ToolsCount == 0 || len(wd.Toolsets) == 0 {
@@ -82,7 +94,7 @@ func TestChromeStateAndWelcomeWidgetsViaFakeHost(t *testing.T) {
 
 	h.runCommand("statusbar", "off")
 	chromeLines = widgets["hermes_chrome_state"]
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(chromeLines[0], "__HERMES_CHROME_STATE__:")), &cs); err != nil {
+	if err := json.Unmarshal(decodeWidget(chromeLines[0], "__HERMES_CHROME_STATE__:"), &cs); err != nil {
 		t.Fatalf("unmarshal chrome state after off: %v", err)
 	}
 	if !cs.StatusbarHidden || cs.StatusbarPosition != "off" {
