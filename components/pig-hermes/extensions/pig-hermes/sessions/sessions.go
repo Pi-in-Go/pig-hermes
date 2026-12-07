@@ -12,6 +12,7 @@ import (
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
 )
 
@@ -198,9 +199,15 @@ func handleSessionSearch(ctx sdk.Context, p paths.ProfilePaths, params map[strin
 	if err != nil {
 		return sdk.ToolResult{Content: err.Error(), IsError: true}, nil
 	}
+	// Upstream tests/tools/test_session_search_redaction.py: redact secrets in session_search output.
+	redactedRaw := safety.RedactText(string(raw), safety.RedactOptions{Force: true})
+	var redactedResp any = resp
+	if err := json.Unmarshal([]byte(redactedRaw), &redactedResp); err != nil {
+		redactedResp = safety.RedactStructured(resp)
+	}
 	return sdk.ToolResult{
-		Content:           string(raw),
-		StructuredContent: resp,
+		Content:           redactedRaw,
+		StructuredContent: redactedResp,
 		IsError:           !resp.Success,
 	}, nil
 }

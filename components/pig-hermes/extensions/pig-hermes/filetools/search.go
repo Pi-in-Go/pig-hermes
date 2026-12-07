@@ -15,6 +15,7 @@ import (
 	"time"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 var defaultSkipDirs = map[string]bool{
@@ -222,6 +223,7 @@ func runRipgrep(rgPath, root, pattern, fileGlob, outputMode string, contextLines
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, rgPath, args...)
+	cmd.Env = safety.ScrubChildEnv(os.Environ(), nil)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -389,6 +391,9 @@ func formatSearchResults(items []string, offset, limit int, mode string) sdk.Too
 	}
 	page := items[offset:end]
 	out := strings.Join(page, "\n")
+	if mode != "files" && mode != "files_only" {
+		out = safety.RedactFileRead(out, false, nil)
+	}
 	truncated := end < total
 	if truncated {
 		out += fmt.Sprintf("\n... [truncated: showing %d-%d of %d matches; use offset=%d to continue]", offset+1, end, total, end)

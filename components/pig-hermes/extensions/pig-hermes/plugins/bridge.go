@@ -164,7 +164,7 @@ func StartWorker(ctx context.Context, pythonBin, pluginKey, workdir string, env 
 	if workdir != "" {
 		cmd.Dir = workdir
 	}
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(safety.ScrubChildEnv(os.Environ(), nil), env...)
 	cmd.Stderr = io.Discard
 	setProcGroup(cmd)
 

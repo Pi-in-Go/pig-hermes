@@ -367,7 +367,11 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 		if backend != "local" {
 			return errResult(fmt.Sprintf("terminal: background execution is not supported on %q backend (refusing silent local fallback)", backend)), nil
 		}
-		bgEnv := scrubbedTerminalEnv(os.Environ())
+		var passthrough []string
+		if s.cfg != nil {
+			passthrough = s.cfg.TerminalEnvPassthrough
+		}
+		bgEnv := safety.ScrubChildEnv(os.Environ(), passthrough)
 		for k, v := range plugins.ResolvePluginSessionEnv(context.Background(), safeSessionID(ctx), workdir) {
 			bgEnv = append(bgEnv, k+"="+v)
 		}
@@ -937,7 +941,11 @@ func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfi
 	}
 
 	cmd := buildBackendExecCommand(execCtx, backend, bcfg, runCmd, workdir)
-	fgEnv := scrubbedTerminalEnv(os.Environ())
+	var passthrough []string
+	if s.cfg != nil {
+		passthrough = s.cfg.TerminalEnvPassthrough
+	}
+	fgEnv := safety.ScrubChildEnv(os.Environ(), passthrough)
 	for k, v := range plugins.ResolvePluginSessionEnv(execCtx, safeSessionID(ctx), workdir) {
 		fgEnv = append(fgEnv, k+"="+v)
 	}
@@ -1175,9 +1183,14 @@ func (s *state) executeProcessManage(ctx sdk.Context, params map[string]any) (an
 		return errResult(fmt.Sprintf("process_manage: %v", err)), nil
 	}
 
-	// Truncate output field if present and oversized.
+	// Redact & truncate output field if present (matches foreground terminal redaction).
 	if m, ok := res.(map[string]any); ok {
 		if out, ok := m["output"].(string); ok && out != "" {
+			var redactToggle *bool
+			if s.cfg != nil {
+				redactToggle = s.cfg.RedactSecrets
+			}
+			out = safety.RedactTerminalOutput("", out, redactToggle)
 			trunc, wasTrunc := truncateOutput(out, s.maxOutputBytes(), s.maxOutputLines())
 			m["output"] = trunc
 			if wasTrunc {
@@ -1185,7 +1198,6 @@ func (s *state) executeProcessManage(ctx sdk.Context, params map[string]any) (an
 			}
 		}
 	}
-
 	payload, _ := json.Marshal(res)
 	return okResult(string(payload), res), nil
 }
@@ -1238,75 +1250,9 @@ func (b *syncBuffer) Dropped() int64 {
 	return b.dropped
 }
 
-// scrubbedTerminalEnv removes sensitive secret environment variables from child
-// subprocesses (matching webmcp/execute_code.go) while preserving safe shell vars.
+// scrubbedTerminalEnv delegates to safety.ScrubChildEnv (upstream local_env_policy.py).
 func scrubbedTerminalEnv(environ []string) []string {
-	out := make([]string, 0, len(environ))
-	for _, kv := range environ {
-		k, _, ok := strings.Cut(kv, "=")
-		if !ok {
-			continue
-		}
-		if isSensitiveTerminalEnvKey(k) {
-			continue
-		}
-		out = append(out, kv)
-	}
-	return out
-}
-
-var safeTerminalEnvKeep = map[string]bool{
-	"PATH":           true,
-	"HOME":           true,
-	"TMPDIR":         true,
-	"TEMP":           true,
-	"TMP":            true,
-	"LANG":           true,
-	"LC_ALL":         true,
-	"TERM":           true,
-	"HERMES_HOME":    true,
-	"HERMES_PROFILE": true,
-	"USER":           true,
-	"SHELL":          true,
-	"PWD":            true,
-	"SYSTEMROOT":     true,
-	"COMSPEC":        true,
-	"PATHEXT":        true,
-	"WINDIR":         true,
-}
-
-var sensitiveTerminalEnvSubstrings = []string{
-	"KEY",
-	"TOKEN",
-	"SECRET",
-	"PASSWORD",
-	"PASSWD",
-	"CREDENTIAL",
-	"AUTH",
-	"DSN",
-	"WEBHOOK",
-	"CREDS",
-	"BEARER",
-	"APIKEY",
-	"COOKIE",
-	"PAT",
-	"DATABASE_URL",
-}
-
-func isSensitiveTerminalEnvKey(key string) bool {
-	upper := strings.ToUpper(strings.TrimSpace(key))
-	if upper == "" {
-		return true
-	}
-	if safeTerminalEnvKeep[upper] {
-		return false
-	}
-	for _, sub := range sensitiveTerminalEnvSubstrings {
-		if strings.Contains(upper, sub) {
-			return true
-		}
-	}
-	return false
+	return safety.ScrubChildEnv(environ, nil)
 }
 
 func safeCwd(ctx sdk.Context) string {

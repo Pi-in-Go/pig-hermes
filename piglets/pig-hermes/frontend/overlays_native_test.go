@@ -157,3 +157,40 @@ func mustRawJSON(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
 	return b
 }
+
+func TestToolsetsPagerEqualisedCatalogueMatchesUpstreamLayout(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	p := defaultPalette()
+	lines := []string{
+		"+----------------------------------------------------------+",
+		"|                (^_^)b Available Toolsets                 |",
+		"+----------------------------------------------------------+",
+		"      a2a                [ 5 tools] - Plugin toolset: a2a",
+		"      bot_room           [ 0 tools] - Verified text-only Group Chat turn capabilities",
+		"  (*) browser            [ 4 tools] - Browser automation: drive a real browser with Python over CDP (navigate, click, type, extract, screenshots), raw CDP, dialogs and vault logins",
+		"  (*) clarify            [ 1 tools] - Ask the user clarifying questions (multiple-choice or open-ended)",
+	}
+	got := renderHermesPagerOverlay(hermesPagerOverlayData{
+		Title:    "Toolsets",
+		Lines:    lines,
+		Offset:   0,
+		PageSize: 26,
+	}, 122, 40, p)
+	plain := make([]string, len(got))
+	for i, l := range got {
+		plain[i] = stripANSI(l)
+	}
+	joined := strings.Join(plain, "\n")
+	for _, want := range []string{
+		"Toolsets",
+		"+----------------------------------------------------------+",
+		"|                (^_^)b Available Toolsets                 |",
+		"  (*) browser            [ 4 tools] - Browser automation: drive a real browser with Python over CDP (navigate,",
+		"  click, type, extract, screenshots), raw CDP, dialogs and vault logins",
+		"end · ↑↓/jk · b/PgUp back · g top · Esc/q close (7 lines)",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("equalised toolsets pager missing %q:\n%s", want, joined)
+		}
+	}
+}

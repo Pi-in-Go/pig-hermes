@@ -131,6 +131,7 @@ type Config struct {
 	ApprovalUnattendedMode  string   // "deny" (default) or "approve"
 	RedactSecrets           *bool    // security.redact_secrets (nil = default true)
 	RedactPhoneNumbers      *bool    // security.redact_phone_numbers (nil = default true)
+	TerminalEnvPassthrough  []string // terminal.env_passthrough allowlist (non-blocklisted vars only)
 	Raw                     map[string]string
 	MCPServers              map[string]MCPServerConfig
 }
@@ -488,6 +489,10 @@ func parseSimpleYAML(content string, cfg *Config) {
 				if item != "" {
 					cfg.ApprovalDeny = append(cfg.ApprovalDeny, item)
 				}
+			} else if prefix == "terminal.env_passthrough" {
+				if item != "" {
+					cfg.TerminalEnvPassthrough = append(cfg.TerminalEnvPassthrough, item)
+				}
 			} else if strings.HasPrefix(prefix, "mcp_servers.") && strings.HasSuffix(prefix, ".args") {
 				parts := strings.Split(prefix, ".")
 				if len(parts) == 3 {
@@ -496,6 +501,7 @@ func parseSimpleYAML(content string, cfg *Config) {
 					cfg.MCPServers[parts[1]] = srv
 				}
 			}
+			continue
 		}
 		k, v, ok := strings.Cut(trimmed, ":")
 		if !ok {
@@ -625,6 +631,10 @@ func applyScalar(cfg *Config, key, val string) {
 	case "security.redact_phone_numbers":
 		b := parseBoolish(val)
 		cfg.RedactPhoneNumbers = &b
+	case "terminal.env_passthrough":
+		if parsed := parseFlowList(val); len(parsed) > 0 {
+			cfg.TerminalEnvPassthrough = append(cfg.TerminalEnvPassthrough, parsed...)
+		}
 	}
 	if strings.HasPrefix(key, "mcp_servers.") {
 		parts := strings.Split(key, ".")
@@ -698,9 +708,10 @@ func parseFlowList(v string) []string {
 	return out
 }
 
-// SetKey writes or updates a simple top-level key in config.yaml atomically.
+// SetKey writes or updates a simple top-level key in config.yaml atomically
+// under a 0700 directory with mode 0600 (matching upstream hermes_cli/config.py).
 func SetKey(configFile, key, value string) error {
-	if err := os.MkdirAll(filepath.Dir(configFile), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(configFile), 0o700); err != nil {
 		return err
 	}
 	var lines []string
@@ -725,6 +736,11 @@ func SetKey(configFile, key, value string) error {
 		return err
 	}
 	tmpName := tmp.Name()
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return err
+	}
 	if _, err := tmp.WriteString(out); err != nil {
 		tmp.Close()
 		os.Remove(tmpName)

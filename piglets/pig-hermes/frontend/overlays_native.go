@@ -341,7 +341,15 @@ func renderHermesPagerOverlay(d hermesPagerOverlayData, termWidth, termRows int,
 		rows = append(rows, "") // marginBottom=1 under title
 	}
 	for _, l := range visible {
-		rows = append(rows, " "+fg(p.text, truncatePlain(l, contentW)))
+		if visibleWidth(l) <= contentW {
+			rows = append(rows, " "+fg(p.text, l))
+		} else {
+			// Upstream appOverlays.tsx:426 renders `<Text>{line}</Text>` which wraps long
+			// lines at word boundaries while preserving leading and internal column spacing.
+			for _, wl := range wrapPreservingSpaces(l, contentW) {
+				rows = append(rows, " "+fg(p.text, wl))
+			}
+		}
 	}
 	rows = append(rows, "") // marginTop=1 above hint
 	rows = append(rows, " "+fg(p.muted, truncatePlain(hint, contentW)))
@@ -901,6 +909,47 @@ func renderHermesAgentsOverlay(d hermesAgentsOverlayData, termWidth, termRows in
 		out[termRows-3] = truncateANSI(" "+fg(p.accent, "Enter/t tail · d detail · e steer · x stop · Esc back"), termWidth)
 		listHint := "↑↓/jk move · g/G top/bottom · Enter tail · d/→ detail · e steer · t tail · x stop · X subtree · p pause · s sort:spawn · f filter:all · Esc back"
 		out[termRows-2] = truncateANSI(" "+fg(mutedGold, truncatePlain(listHint, innerW)), termWidth)
+	}
+	return out
+}
+
+// wrapPreservingSpaces wraps s to maxW visible columns at space boundaries without
+// collapsing runs of internal spaces (matching Ink <Text> word-wrap on aligned tables).
+func wrapPreservingSpaces(s string, maxW int) []string {
+	if maxW <= 0 || visibleWidth(s) <= maxW {
+		return []string{s}
+	}
+	var out []string
+	rest := s
+	for visibleWidth(rest) > maxW {
+		// Find last space within maxW columns.
+		runes := []rune(rest)
+		cut := 0
+		lastSpace := -1
+		col := 0
+		for i, r := range runes {
+			rw := runeWidth(r)
+			if col+rw > maxW {
+				break
+			}
+			col += rw
+			cut = i + 1
+			if r == ' ' {
+				lastSpace = i
+			}
+		}
+		if lastSpace > 0 {
+			out = append(out, string(runes[:lastSpace]))
+			rest = strings.TrimLeft(string(runes[lastSpace+1:]), " ")
+		} else if cut > 0 {
+			out = append(out, string(runes[:cut]))
+			rest = string(runes[cut:])
+		} else {
+			break
+		}
+	}
+	if rest != "" {
+		out = append(out, rest)
 	}
 	return out
 }

@@ -144,10 +144,11 @@ func handleBrowserExec(ctx context.Context, params map[string]any, cfg *config.C
 	setProcGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
 
+	scrubbed := safety.ScrubChildEnv(os.Environ(), nil)
 	if session != "" {
-		cmd.Env = append(os.Environ(), "BU_NAME="+session)
+		scrubbed = append(scrubbed, "BU_NAME="+session)
 	}
-
+	cmd.Env = scrubbed
 	stdoutBuf := newBoundedBuffer(maxBytes)
 	stderrBuf := newBoundedBuffer(maxBytes)
 	cmd.Stdout = stdoutBuf

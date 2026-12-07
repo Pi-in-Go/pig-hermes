@@ -568,6 +568,7 @@ func SpawnShellHook(ctx context.Context, spec ShellHookSpec, stdinJSON string) S
 
 	t0 := time.Now()
 	cmd := exec.CommandContext(runCtx, argv[0], argv[1:]...)
+	cmd.Env = ScrubChildEnv(os.Environ(), nil)
 	cmd.Stdin = strings.NewReader(stdinJSON)
 	var stdoutBuf, stderrBuf strings.Builder
 	cmd.Stdout = &stdoutBuf

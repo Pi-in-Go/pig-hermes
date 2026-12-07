@@ -10,6 +10,7 @@ import (
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/delegation"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
 	"os"
 	"os/exec"
@@ -766,18 +767,24 @@ func (m *DelegateManager) runSingleTask(
 		}
 	}
 
+	// Upstream tools/delegation_redaction.py:74-83: scrub child summary & error before returning to parent.
+	redactedSummary := safety.RedactForEgress(outcome.Summary, false, true)
+	redactedErr := safety.RedactForEgress(errStr, false, true)
+	if structured != nil {
+		structured = safety.RedactStructured(structured)
+	}
 	return delegation.SpawnResult{
 		TaskID:         req.TaskID,
 		ChildSessionID: actualChildID,
 		Status:         status,
-		Summary:        outcome.Summary,
+		Summary:        redactedSummary,
 		StructuredData: structured,
 		WorktreePath:   worktreePath,
 		DurationMs:     durMs,
 		InputTokens:    outcome.InputTokens,
 		OutputTokens:   outcome.OutputTokens,
 		Cost:           outcome.Cost,
-		Error:          errStr,
+		Error:          redactedErr,
 	}
 }
 

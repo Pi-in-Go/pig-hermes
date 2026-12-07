@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 const (
@@ -184,7 +186,7 @@ func runShadowGit(storeDir, workTree, indexFile string, args ...string) (string,
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
-	env := append([]string(nil), os.Environ()...)
+	env := safety.ScrubChildEnv(os.Environ(), nil)
 	env = append(env,
 		"GIT_DIR="+storeDir,
 		"GIT_AUTHOR_NAME=Hermes Checkpoint",

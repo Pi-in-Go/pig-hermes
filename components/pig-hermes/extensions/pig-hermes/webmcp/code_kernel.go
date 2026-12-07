@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/binutil"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 const (
@@ -117,6 +119,7 @@ func (p *kernelPool) getOrStart(key string, reset bool) (*persistentPyKernel, er
 		return nil, fmt.Errorf("python3 not found in PATH: %w", err)
 	}
 	cmd := exec.Command(pyBin, "-u", "-c", pythonKernelDriver)
+	cmd.Env = safety.ScrubChildEnv(os.Environ(), nil)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

@@ -200,7 +200,7 @@ func handleExecuteCodeWithRedact(ctx context.Context, params map[string]any, tim
 	start := time.Now()
 	cmd := exec.CommandContext(ctx, interp, scriptPath)
 	cmd.Dir = tmpDir
-	cmd.Env = scrubbedExecEnv(os.Environ())
+	cmd.Env = safety.ScrubChildEnv(os.Environ(), nil)
 	setProcGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
 
@@ -348,75 +348,13 @@ func (b *boundedBuffer) Result() (string, bool) {
 	return b.buf.String(), false
 }
 
-// scrubbedExecEnv removes sensitive secret environment variables from child subprocesses
-// while retaining safe execution vars (PATH, HOME, TMPDIR, LANG, TERM, HERMES_HOME, HERMES_PROFILE, etc.).
+// scrubbedExecEnv delegates to safety.ScrubChildEnv (upstream local_env_policy.py).
 func scrubbedExecEnv(environ []string) []string {
-	out := make([]string, 0, len(environ))
-	for _, kv := range environ {
-		k, _, ok := strings.Cut(kv, "=")
-		if !ok {
-			continue
-		}
-		if isSensitiveExecEnvKey(k) {
-			continue
-		}
-		out = append(out, kv)
-	}
-	return out
-}
-
-var safeExecEnvKeep = map[string]bool{
-	"PATH":           true,
-	"HOME":           true,
-	"TMPDIR":         true,
-	"TEMP":           true,
-	"TMP":            true,
-	"LANG":           true,
-	"LC_ALL":         true,
-	"TERM":           true,
-	"HERMES_HOME":    true,
-	"HERMES_PROFILE": true,
-	"USER":           true,
-	"SHELL":          true,
-	"PWD":            true,
-	"SYSTEMROOT":     true,
-	"COMSPEC":        true,
-	"PATHEXT":        true,
-	"WINDIR":         true,
-}
-
-var sensitiveExecEnvSubstrings = []string{
-	"KEY",
-	"TOKEN",
-	"SECRET",
-	"PASSWORD",
-	"PASSWD",
-	"CREDENTIAL",
-	"AUTH",
-	"DSN",
-	"WEBHOOK",
-	"CREDS",
-	"BEARER",
-	"APIKEY",
-	"COOKIE",
-	"PAT",
-	"DATABASE_URL",
+	return safety.ScrubChildEnv(environ, nil)
 }
 
 func isSensitiveExecEnvKey(key string) bool {
-	upper := strings.ToUpper(strings.TrimSpace(key))
-	if upper == "" {
-		return true
-	}
-	if safeExecEnvKeep[upper] {
-		return false
-	}
-	for _, sub := range sensitiveExecEnvSubstrings {
-		if strings.Contains(upper, sub) {
-			return true
-		}
-	}
-	return false
+	return safety.IsHermesInternalSecret(key) || safety.IsProviderEnvBlocklisted(key) || safety.IsCredentialShapedEnvKey(key)
 }
 
 // spillingBuffer captures stdout in memory up to maxBytes; once stdout exceeds maxBytes,
