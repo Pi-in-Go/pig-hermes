@@ -129,24 +129,14 @@ func TransferSessionYolo(ctx sdk.Context, oldKey, newKey string) {
 	}
 }
 
-func currentSessionID(ctx sdk.Context) (sid string) {
-	defer func() {
-		if recover() != nil {
-			sid = "default"
-		}
-	}()
+func currentSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil && strings.TrimSpace(id) != "" {
 		return strings.TrimSpace(id)
 	}
 	return "default"
 }
 
-func readPersistedYolo(ctx sdk.Context) (val bool, found bool) {
-	defer func() {
-		if recover() != nil {
-			val, found = false, false
-		}
-	}()
+func readPersistedYolo(ctx sdk.Context) (bool, bool) {
 	rawEntries, err := ctx.GetEntries()
 	if err != nil || len(rawEntries) == 0 {
 		return false, false

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"io"
 	"net"
 	"os"
@@ -244,7 +245,7 @@ func TestHardlineUnconditionalBlock(t *testing.T) {
 	st.configFile = cfgPath
 	st.recordSessionApproval("rm -rf /")
 
-	if err := st.guardCommand(sdk.Context{}, "rm -rf /"); err == nil || !strings.Contains(err.Error(), "hardline") {
+	if err := st.guardCommand(testctx.New(t, ""), "rm -rf /"); err == nil || !strings.Contains(err.Error(), "hardline") {
 		t.Fatalf("expected unconditional hardline block, got: %v", err)
 	}
 }
@@ -260,7 +261,7 @@ func TestCompoundCommandAllowlistBypassPrevention(t *testing.T) {
 	st.recordSessionApproval("rm -rf ./build")
 
 	// Direct command matches allowlist (headless allowed without YOLO).
-	if err := st.guardCommand(sdk.Context{}, "rm -rf ./build"); err != nil {
+	if err := st.guardCommand(testctx.New(t, ""), "rm -rf ./build"); err != nil {
 		t.Fatalf("expected direct allowlisted command to pass, got: %v", err)
 	}
 
@@ -279,7 +280,7 @@ func TestCompoundCommandAllowlistBypassPrevention(t *testing.T) {
 		if !hasCompoundShellOperators(cmd) {
 			t.Errorf("expected hasCompoundShellOperators(%q) = true", cmd)
 		}
-		if err := st.guardCommand(sdk.Context{}, cmd); err == nil {
+		if err := st.guardCommand(testctx.New(t, ""), cmd); err == nil {
 			t.Errorf("compound command %q bypassed allowlist!", cmd)
 		}
 	}
@@ -327,7 +328,7 @@ func TestAdditiveCommandAllowlistPersistenceAndLiveRemoval(t *testing.T) {
 	// Live re-read: command passes while present, then fails immediately after manual removal.
 	st := newState(config.Default())
 	st.configFile = cfgPath
-	if err := st.guardCommand(sdk.Context{}, "rm -rf ./tmp_cache"); err != nil {
+	if err := st.guardCommand(testctx.New(t, ""), "rm -rf ./tmp_cache"); err != nil {
 		t.Fatalf("expected allowlisted command to pass: %v", err)
 	}
 
@@ -335,7 +336,7 @@ func TestAdditiveCommandAllowlistPersistenceAndLiveRemoval(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte("model: claude-sonnet-4\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.guardCommand(sdk.Context{}, "rm -rf ./tmp_cache"); err == nil {
+	if err := st.guardCommand(testctx.New(t, ""), "rm -rf ./tmp_cache"); err == nil {
 		t.Fatalf("expected manual removal from config.yaml to take effect immediately")
 	}
 }

@@ -220,13 +220,7 @@ func parseSessionRef(sessionID, profile string) (cleanID, resolvedProfile string
 	return cleanID, resolvedProfile
 }
 
-func safeSessionFile(ctx sdk.Context) (sf *string, err error) {
-	defer func() {
-		if recover() != nil {
-			sf = nil
-			err = nil
-		}
-	}()
+func safeSessionFile(ctx sdk.Context) (*string, error) {
 	return ctx.GetSessionFile()
 }
 
@@ -260,8 +254,7 @@ func resolveSearchDirs(p paths.ProfilePaths, profileOverride, activeSessionFile 
 	return dirs
 }
 
-func safeSessionID(ctx sdk.Context) (sid string) {
-	defer func() { _ = recover() }()
+func safeSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil {
 		return id
 	}

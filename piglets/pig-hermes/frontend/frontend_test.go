@@ -1480,3 +1480,56 @@ func TestRound8MidTurnToolTrailHidesThinkingAndSigmaUntilSettled(t *testing.T) {
 		}
 	}
 }
+
+func TestRound10InterruptDropsCancelledTrailAndInlineDiffSplitsGroup(t *testing.T) {
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	// 1. Cancelled tool followed by "Operation aborted" drops the cancelled trail and renders `·  interrupted`.
+	_ = sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "u1", Index: 0, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "sleep 12"}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "t1", Index: 1, Node: fe.ToolCard{Name: "terminal", Arguments: map[string]any{"command": "sleep 12"}, Status: fe.ToolCancelled}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "a1", Index: 2, Node: fe.AssistantTurn{TerminalError: []string{"Operation aborted"}}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{Model: "stub-hermes-1", Cwd: "/tmp/work"}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Sendable: true}},
+		},
+	})
+	plain := stripANSI(buf.String())
+	if strings.Contains(plain, "Tool calls") || strings.Contains(plain, "⊘ Terminal") {
+		t.Fatalf("interrupted turn should drop cancelled tool trail, got:\n%s", plain)
+	}
+	if !strings.Contains(plain, "·  interrupted") {
+		t.Fatalf("interrupted turn should show `·  interrupted`, got:\n%s", plain)
+	}
+
+	// 2. Patch with inline diff followed by Terminal splits into two separate ToolTrail groups.
+	buf.Reset()
+	var buf2 bytes.Buffer
+	sess2, err := Frontend().Open(fe.Env{Out: &buf2, Columns: 120})
+	if err != nil {
+		t.Fatalf("Open2: %v", err)
+	}
+	defer func() { _ = sess2.Close() }()
+	_ = sess2.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "p1", Index: 0, Node: fe.ToolCard{
+				Name: "patch", Arguments: map[string]any{"path": "notes.txt"},
+				Diff: &fe.Diff{Path: "notes.txt", Text: "@@ -1,1 +1,1 @@\n-beta\n+BETA\n"}, Status: fe.ToolDone,
+			}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "c1", Index: 1, Node: fe.ToolCard{
+				Name: "terminal", Arguments: map[string]any{"command": "echo OK"}, Output: "OK\n", Status: fe.ToolDone,
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{Model: "stub-hermes-1", Cwd: "/tmp/work"}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Sendable: true}},
+		},
+	})
+	plain2 := stripANSI(buf2.String())
+	if strings.Count(plain2, "Tool calls (1)") < 2 {
+		t.Fatalf("expected Patch and Terminal split into 2 separate `Tool calls (1)` trails, got:\n%s", plain2)
+	}
+}

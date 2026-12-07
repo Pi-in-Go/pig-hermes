@@ -3,6 +3,7 @@ package sessions
 import (
 	"context"
 	"encoding/json"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -401,7 +402,7 @@ func TestRegisterAndCompactionHook(t *testing.T) {
 	// Exercise RegisterMemoryProvider concurrency & OnPreCompress invocation.
 	prov := &fakeMemoryProvider{}
 	RegisterMemoryProvider(prov)
-	if _, err := handleBeforeCompact(sdk.Context{}, map[string]any{}); err != nil {
+	if _, err := handleBeforeCompact(testctx.New(t, ""), map[string]any{}); err != nil {
 		t.Fatalf("handleBeforeCompact error: %v", err)
 	}
 	prov.mu.Lock()
@@ -476,7 +477,7 @@ func TestHandleSessionSearch_ProfileQualifiedSessionRef(t *testing.T) {
 
 	// Pass @session:work/sess-work-1 without an explicit 'profile' param;
 	// handleSessionSearch must parse the embedded profile before resolveSearchDirs.
-	rawRes, err := handleSessionSearch(sdk.Context{}, p, map[string]any{
+	rawRes, err := handleSessionSearch(testctx.New(t, ""), p, map[string]any{
 		"session_id": "@session:work/sess-work-1",
 	})
 	if err != nil {
@@ -596,14 +597,14 @@ func TestHandleBeforeCompact_HermesSummaryAndToolPruning(t *testing.T) {
 	RegisterMemoryProvider(prov)
 
 	// Empty / absent messagesToSummarize delegates cleanly to PiG native compactor (returns nil, nil).
-	resNil, err := handleBeforeCompact(sdk.Context{}, map[string]any{})
+	resNil, err := handleBeforeCompact(testctx.New(t, ""), map[string]any{})
 	if err != nil || resNil != nil {
 		t.Fatalf("expected (nil, nil) fallback when messagesToSummarize is absent, got (%v, %v)", resNil, err)
 	}
 
 	// Oversized tool output (>2000 chars) is pruned with `[pruned N chars]` and structured sections are emitted.
 	hugeOutput := strings.Repeat("A", 2500)
-	resAny, err := handleBeforeCompact(sdk.Context{}, map[string]any{
+	resAny, err := handleBeforeCompact(testctx.New(t, ""), map[string]any{
 		"firstKeptEntryId": "entry-42",
 		"tokensBefore":     12345,
 		"messagesToSummarize": []any{

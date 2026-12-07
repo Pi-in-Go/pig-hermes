@@ -1806,6 +1806,34 @@ func renderToolCardNode(tc fe.ToolCard, width int, p palette) []string {
 	return out
 }
 
+func allToolsCancelled(cards []fe.ToolCard) bool {
+	if len(cards) == 0 {
+		return false
+	}
+	for _, tc := range cards {
+		if tc.Status != fe.ToolCancelled {
+			return false
+		}
+	}
+	return true
+}
+
+func nextNodeIsInterrupted(nodes []treeNode, idx int) bool {
+	if idx < 0 || idx >= len(nodes) {
+		return false
+	}
+	turn, ok := nodes[idx].node.(fe.AssistantTurn)
+	if !ok {
+		return false
+	}
+	for _, e := range turn.TerminalError {
+		if strings.EqualFold(strings.TrimSpace(stripANSI(e)), "Operation aborted") {
+			return true
+		}
+	}
+	return false
+}
+
 // composeFrameLocked composes the full alternate-screen viewport (exactly rows lines):
 //   - Top scrollable transcript region (with PgUp/PgDn/mouse scrollOffset and "Jump to latest ↓" indicator)
 //   - Bottom anchored dock region (overlays, autocomplete FloatBox, help hint, StatusRule, composer/selector)
@@ -1824,7 +1852,6 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			return ov.Lines
 		}
 	}
-
 	// 1. Render main transcript lines, grouping adjacent Thinking + ToolCard nodes into
 	// upstream-style ToolTrail trees.
 	var transcript []string
@@ -1859,9 +1886,23 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 						}
 						cards = append(cards, nextTC)
 						i++
+						if _, dt := extractToolUnifiedDiff(nextTC); dt != "" {
+							break
+						}
+					}
+					if allToolsCancelled(cards) && nextNodeIsInterrupted(s.mainNodes, i+1) {
+						continue
+					}
+					groupThink := onlyThink
+					if len(cards) > 0 {
+						if _, dt := extractToolUnifiedDiff(cards[len(cards)-1]); dt != "" && i+1 < len(s.mainNodes) {
+							if _, moreTools := s.mainNodes[i+1].node.(fe.ToolCard); moreTools {
+								groupThink = nil
+							}
+						}
 					}
 					base := len(transcript)
-					glines, gtoggles := renderToolTrailGroupToggleable(groupID, onlyThink, cards, width, p, s.sectionExpanded)
+					glines, gtoggles := renderToolTrailGroupToggleable(groupID, groupThink, cards, width, p, s.sectionExpanded)
 					for off, key := range gtoggles {
 						transcriptToggles[base+off] = key
 					}
@@ -1880,6 +1921,12 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 				}
 				cards = append(cards, nextTC)
 				i++
+				if _, dt := extractToolUnifiedDiff(nextTC); dt != "" {
+					break
+				}
+			}
+			if allToolsCancelled(cards) && nextNodeIsInterrupted(s.mainNodes, i+1) {
+				continue
 			}
 			base := len(transcript)
 			glines, gtoggles := renderToolTrailGroupToggleable(groupID, &th, cards, width, p, s.sectionExpanded)
@@ -1892,13 +1939,21 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		if tc, ok := s.mainNodes[i].node.(fe.ToolCard); ok {
 			hasTranscript = true
 			cards := []fe.ToolCard{tc}
-			for i+1 < len(s.mainNodes) {
-				nextTC, ok := s.mainNodes[i+1].node.(fe.ToolCard)
-				if !ok {
-					break
+			if _, dt := extractToolUnifiedDiff(tc); dt == "" {
+				for i+1 < len(s.mainNodes) {
+					nextTC, ok := s.mainNodes[i+1].node.(fe.ToolCard)
+					if !ok {
+						break
+					}
+					cards = append(cards, nextTC)
+					i++
+					if _, dt2 := extractToolUnifiedDiff(nextTC); dt2 != "" {
+						break
+					}
 				}
-				cards = append(cards, nextTC)
-				i++
+			}
+			if allToolsCancelled(cards) && nextNodeIsInterrupted(s.mainNodes, i+1) {
+				continue
 			}
 			base := len(transcript)
 			glines, gtoggles := renderToolTrailGroupToggleable(groupID, nil, cards, width, p, s.sectionExpanded)

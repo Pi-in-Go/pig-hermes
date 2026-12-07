@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"io"
 	"net"
 	"os"
@@ -594,7 +595,7 @@ func TestToolRenderShellSelfAndExpandedDiff(t *testing.T) {
 	if tr == nil || tr.Shell != sdk.ToolRenderShellSelf {
 		t.Fatalf("expected ToolRenderShellSelf for read_file, got %+v", tr)
 	}
-	callLines, err := tr.Call(sdk.Context{}, map[string]any{"path": "main.go", "offset": 10, "limit": 20}, sdk.ToolRenderContext{}, 100)
+	callLines, err := tr.Call(testctx.New(t, ""), map[string]any{"path": "main.go", "offset": 10, "limit": 20}, sdk.ToolRenderContext{}, 100)
 	if err != nil || len(callLines) != 1 {
 		t.Fatalf("unexpected call lines: %v (err=%v)", callLines, err)
 	}
@@ -632,7 +633,7 @@ func TestToolRenderShellSelfAndExpandedDiff(t *testing.T) {
 		if r == nil || r.Shell != sdk.ToolRenderShellSelf {
 			t.Fatalf("tool %s missing ToolRenderShellSelf", name)
 		}
-		lines, err := r.Call(sdk.Context{}, map[string]any{}, sdk.ToolRenderContext{}, 80)
+		lines, err := r.Call(testctx.New(t, ""), map[string]any{}, sdk.ToolRenderContext{}, 80)
 		if err != nil || len(lines) != 1 || !strings.Contains(stripANSI(lines[0]), want) {
 			t.Errorf("tool %s call render = %v (err=%v), want substring %q", name, lines, err, want)
 		}
@@ -642,7 +643,7 @@ func TestToolRenderShellSelfAndExpandedDiff(t *testing.T) {
 	patchR := st.toolRendererResolver("patch", func() *sdk.ToolRenderers { return nil })
 	diffPayload := "--- a/foo.go\n+++ b/foo.go\n@@ -1,2 +1,2 @@\n-oldLine()\n+newLine()"
 	resLines, err := patchR.Result(
-		sdk.Context{},
+		testctx.New(t, ""),
 		sdk.ToolRenderResult{
 			Content: []map[string]any{{"type": "text", "text": "patched foo.go"}},
 			Details: map[string]any{"diff": diffPayload},
@@ -675,7 +676,7 @@ func TestToolRenderShellSelfAndExpandedDiff(t *testing.T) {
 
 	// Error result renders ✗ glyph.
 	errLines, err := patchR.Result(
-		sdk.Context{},
+		testctx.New(t, ""),
 		sdk.ToolRenderResult{Content: []map[string]any{{"type": "text", "text": "hunk failed"}}},
 		sdk.ToolRenderResultOptions{},
 		sdk.ToolRenderContext{IsError: true},
@@ -784,16 +785,16 @@ func TestHermesEditorComponentChromeAndPromptGlyph(t *testing.T) {
 func TestBusySpinnerStartStopTeardown(t *testing.T) {
 	st, _ := newTestChromeState(t)
 	// Headless start/stop must not leak or block.
-	st.startBusySpinner(sdk.Context{})
+	st.startBusySpinner(testctx.New(t, ""))
 	if !st.isBusy() {
 		t.Fatalf("expected state to be busy after startBusySpinner")
 	}
-	st.stopBusySpinner(sdk.Context{})
+	st.stopBusySpinner(testctx.New(t, ""))
 	if st.isBusy() {
 		t.Fatalf("expected state to be idle after stopBusySpinner")
 	}
 	// Repeated stop is idempotent.
-	st.stopBusySpinner(sdk.Context{})
+	st.stopBusySpinner(testctx.New(t, ""))
 
 	// Live message formatting across styles.
 	if got := formatLiveWorkingMessage(IndicatorKaomoji, 0); got != "pondering · 0s" {

@@ -359,12 +359,7 @@ func CheckExecuteCodeGuard(sctx sdk.Context, cfg *config.Config, code string) (a
 
 var _ = json.Marshal
 
-func safePluginSessionID(ctx sdk.Context) (sid string) {
-	defer func() {
-		if recover() != nil {
-			sid = "default"
-		}
-	}()
+func safePluginSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil && strings.TrimSpace(id) != "" {
 		return strings.TrimSpace(id)
 	}

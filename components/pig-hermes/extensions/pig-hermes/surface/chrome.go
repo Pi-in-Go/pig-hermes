@@ -254,12 +254,7 @@ func (s *state) stopBusySpinner(ctx sdk.Context) {
 	}
 }
 
-func safeHasUI(ctx sdk.Context) (ok bool) {
-	defer func() {
-		if recover() != nil {
-			ok = false
-		}
-	}()
+func safeHasUI(ctx sdk.Context) bool {
 	return ctx.HasUI()
 }
 

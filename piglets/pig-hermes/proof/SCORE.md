@@ -123,18 +123,18 @@ Normalised in recorder diff only (never in product): elapsed times `(<DUR>)`, ro
 
 | Scenario | Diff Lines | Identical | Notes |
 |---|---:|---|---|
-| `full_turn_122x40` | 34 | no | Thinking+ToolCard grouped with `Σ ~N total`; markdown/table/diff match |
+| `full_turn_122x40` | 34 | no | upstream splits `Patch`/`Terminal` because its patch segment forces a transcript flush; piglet groups them in one ToolTrail |
 | `full_turn_100x30` | 18 | no | same as 122x40 at 100x30 |
 | `full_turn_80x24` | 16 | no | same as 122x40 at 80x24 |
-| `mid_turn_122x40_mid` | 28 | no | hides Thinking/`Σ` while tool is running (54→28); matches upstream `└─ ▾ Tool calls (1)` + `Ctrl+C to interrupt…` |
-| `mid_turn_122x40` | 24 | no | removed spurious pre-turn `───` & shortcut warning (52→24) |
-| `approval_turn_122x40` | 80 | no | inline `╔═ ⚠ approval required` trimmed at `__HERMES_INLINE_END__` (gated on `HasCustomFrontend`); upstream capture timed out before modal |
-| `clarify_turn_122x40` | 24 | no | both sides open inline `ask 1 question` with `(Recommended)` & exact hint (50→24) |
-| `failing_cmd_122x40` | 42 | no | added `sh`/`bash`/`zsh -c/-lc` approval rule (`shell command via -c/-lc flag`) matching upstream (48→42) |
-| `long_output_122x40` | 26 | no | removed spurious pre-turn `───` & shortcut warning (54→26) |
-| `multi_patch_122x40` | 46 | no | both `notes.txt` and `sample.py` inline diffs rendered with `Σ ~N total` |
-| `interrupt_turn_122x40` | 78 | no | 3-way Ctrl+C aborts `sleep 12` in 2s → `⊘ Terminal` + `✗ Operation aborted` + `─ ready` |
-| `second_turn_122x40` | 20 | no | `───` only between turns + `Σ ~N total` + matching prompt session title (42→20) |
+| `mid_turn_122x40_mid` | 28 | no | hides Thinking/`Σ` while tool is running; matches upstream `└─ ▾ Tool calls (1)` + `Ctrl+C to interrupt…` |
+| `mid_turn_122x40` | 24 | no | settled mid_turn with `Σ ~N total` |
+| `approval_turn_122x40` | 42 | no | waits for modal on both sides (80→42); both show `⚠ approval required · delete in root path` |
+| `clarify_turn_122x40` | 24 | no | `markRecommended`/`stripRecommended` moved into tool; both show inline `ask 1 question` with `(Recommended)` |
+| `failing_cmd_122x40` | 42 | no | exact upstream `_bash_exec_payload` + payload hardline scanning ported; both show `shell command via -c/-lc flag` modal |
+| `long_output_122x40` | 26 | no | 120-line output settled with `Σ ~N total` |
+| `multi_patch_122x40` | 46 | no | both `notes.txt` and `sample.py` inline diffs rendered; upstream flushes per-patch |
+| `interrupt_turn_122x40` | 78 | no | now renders `·  interrupted` instead of `✗ Operation aborted`; remaining diff is banner scroll height vs upstream clearing tool row |
+| `second_turn_122x40` | 20 | no | `───` only between turns + `Σ ~N total` + matching prompt session title |
 | `draft_busy_ctrlc_122x40` | 32 | no | both sides clear mid-stream draft on Ctrl+C and remain busy |
 
 **Scripted Turns Total: 0 / 13 identical** (combined suite: 56 / 125 identical)

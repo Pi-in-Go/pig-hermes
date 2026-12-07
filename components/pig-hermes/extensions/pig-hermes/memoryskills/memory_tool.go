@@ -154,8 +154,7 @@ func handleMemoryTool(ctx sdk.Context, memStore *memory.Store, params map[string
 	return jsonToolOK(res)
 }
 
-func safeSessionID(ctx sdk.Context) (sid string) {
-	defer func() { _ = recover() }()
+func safeSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil {
 		return id
 	}
@@ -163,7 +162,6 @@ func safeSessionID(ctx sdk.Context) (sid string) {
 }
 
 func safeEmit(ctx sdk.Context, channel string, payload any) {
-	defer func() { _ = recover() }()
 	_ = ctx.Events().Emit(channel, payload)
 }
 

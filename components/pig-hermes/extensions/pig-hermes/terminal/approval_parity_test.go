@@ -1,12 +1,12 @@
 package terminal
 
 import (
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 )
 
@@ -182,7 +182,7 @@ func TestApprovalTier2RulesComprehensive(t *testing.T) {
 
 func TestApprovalFloorsModesDenyAndProvenance(t *testing.T) {
 	// 1. User deny rule blocks even under yolo and approvals.mode=off.
-	var emptyCtx sdk.Context
+	emptyCtx := testctx.New(t, "")
 	cfg := config.Default()
 	cfg.SetYolo(true)
 	cfg.ApprovalMode = "off"

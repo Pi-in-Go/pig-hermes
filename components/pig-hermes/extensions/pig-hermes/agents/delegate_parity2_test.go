@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 	"encoding/json"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"strings"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestDelegateTaskOutputSchemaValidation(t *testing.T) {
 		"type":     "object",
 		"required": []any{"ok", "count"},
 	}
-	res := mgr.Execute(sdk.Context{}, map[string]any{
+	res := mgr.Execute(testctx.New(t, ""), map[string]any{
 		"goal":          "valid",
 		"output_schema": schema,
 	})
@@ -50,7 +51,7 @@ func TestDelegateTaskOutputSchemaValidation(t *testing.T) {
 	}
 
 	// Missing required field fails validation
-	resBad := mgr.Execute(sdk.Context{}, map[string]any{
+	resBad := mgr.Execute(testctx.New(t, ""), map[string]any{
 		"goal":          "invalid",
 		"output_schema": schema,
 	})

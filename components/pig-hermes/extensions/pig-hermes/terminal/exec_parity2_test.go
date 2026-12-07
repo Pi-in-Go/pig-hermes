@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ func TestTerminalEnvSnapshotAndBackgroundPtyNotifyHeartbeat(t *testing.T) {
 	st.setCwd(dir)
 
 	// 1. Env snapshot persists exported variable across foreground terminal calls.
-	res1, err := st.executeTerminal(sdk.Context{}, map[string]any{
+	res1, err := st.executeTerminal(testctx.New(t, ""), map[string]any{
 		"command": "export HERMES_SNAP_TEST_VAR=hello_snap",
 	})
 	if err != nil {
@@ -23,7 +24,7 @@ func TestTerminalEnvSnapshotAndBackgroundPtyNotifyHeartbeat(t *testing.T) {
 	if tr := res1.(sdk.ToolResult); tr.IsError {
 		t.Fatalf("export call failed: %+v", tr)
 	}
-	res2, err := st.executeTerminal(sdk.Context{}, map[string]any{
+	res2, err := st.executeTerminal(testctx.New(t, ""), map[string]any{
 		"command": "printf '%s' \"$HERMES_SNAP_TEST_VAR\"",
 	})
 	if err != nil {
@@ -34,7 +35,7 @@ func TestTerminalEnvSnapshotAndBackgroundPtyNotifyHeartbeat(t *testing.T) {
 	}
 
 	// 2. Background process with pty, notify watch_patterns, heartbeat (clamped >= 60s), persist_on_release.
-	res3, err := st.executeTerminal(sdk.Context{}, map[string]any{
+	res3, err := st.executeTerminal(testctx.New(t, ""), map[string]any{
 		"command":            "echo pty_ready",
 		"background":         true,
 		"pty":                true,

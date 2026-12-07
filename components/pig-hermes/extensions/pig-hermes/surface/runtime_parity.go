@@ -41,12 +41,7 @@ func normalizeThinkingLevel(raw string) (string, bool) {
 }
 
 // safeContextModel returns the active model ID without panicking on a zero or detached Context.
-func safeContextModel(ctx sdk.Context) (model string) {
-	defer func() {
-		if recover() != nil {
-			model = ""
-		}
-	}()
+func safeContextModel(ctx sdk.Context) string {
 	return strings.TrimSpace(ctx.Model())
 }
 

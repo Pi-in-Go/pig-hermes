@@ -135,12 +135,7 @@ func paramStringSlice(params map[string]any, key string) []string {
 	return nil
 }
 
-func resolveSessionID(ctx sdk.Context) (sid string) {
-	defer func() {
-		if recover() != nil || strings.TrimSpace(sid) == "" {
-			sid = "default"
-		}
-	}()
+func resolveSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil && strings.TrimSpace(id) != "" {
 		return id
 	}

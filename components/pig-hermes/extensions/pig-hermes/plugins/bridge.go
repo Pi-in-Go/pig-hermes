@@ -1181,11 +1181,7 @@ func extractPromptSections(data map[string]any) *sdk.SystemPromptSections {
 }
 
 func contextFromSDK(ctx sdk.Context) context.Context {
-	var done <-chan struct{}
-	func() {
-		defer func() { _ = recover() }()
-		done = ctx.Done()
-	}()
+	done := ctx.Done()
 	if done == nil {
 		return context.Background()
 	}
@@ -1200,12 +1196,7 @@ func contextFromSDK(ctx sdk.Context) context.Context {
 	return c
 }
 
-func safeCwd(ctx sdk.Context) (out string) {
-	defer func() {
-		if recover() != nil || strings.TrimSpace(out) == "" {
-			out, _ = os.Getwd()
-		}
-	}()
+func safeCwd(ctx sdk.Context) string {
 	if cwd := strings.TrimSpace(ctx.Cwd()); cwd != "" {
 		return cwd
 	}

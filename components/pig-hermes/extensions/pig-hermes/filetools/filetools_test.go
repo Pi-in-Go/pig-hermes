@@ -3,6 +3,7 @@ package filetools
 import (
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -28,7 +29,7 @@ func TestReadFilePaginationTruncationBinaryAndNotebook(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resAny, err := st.executeReadFile(sdk.Context{}, map[string]any{"path": p})
+	resAny, err := st.executeReadFile(testctx.New(t, ""), map[string]any{"path": p})
 	if err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
@@ -42,14 +43,14 @@ func TestReadFilePaginationTruncationBinaryAndNotebook(t *testing.T) {
 	}
 
 	// Offset + limit
-	resAny, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": p, "offset": 2, "limit": 2})
+	resAny, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": p, "offset": 2, "limit": 2})
 	res = resAny.(sdk.ToolResult)
 	if !strings.Contains(res.Content, "2|beta\n3|gamma") || !strings.Contains(res.Content, "use offset=4") {
 		t.Fatalf("unexpected paged output: %s", res.Content)
 	}
 
 	// Negative offset (tail)
-	resAny, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": p, "offset": -2})
+	resAny, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": p, "offset": -2})
 	res = resAny.(sdk.ToolResult)
 	if !strings.Contains(res.Content, "4|delta\n5|epsilon") {
 		t.Fatalf("unexpected tail output: %s", res.Content)
@@ -62,7 +63,7 @@ func TestReadFilePaginationTruncationBinaryAndNotebook(t *testing.T) {
 	stSmall := newState(cfgSmall)
 	longFile := filepath.Join(dir, "long.txt")
 	_ = os.WriteFile(longFile, []byte("0123456789ABCDEFGH\nsecond line here\nthird line here\n"), 0o644)
-	resAny, _ = stSmall.executeReadFile(sdk.Context{}, map[string]any{"path": longFile})
+	resAny, _ = stSmall.executeReadFile(testctx.New(t, ""), map[string]any{"path": longFile})
 	res = resAny.(sdk.ToolResult)
 	if !strings.Contains(res.Content, "1|0123456789... [truncated]") {
 		t.Fatalf("expected per-line truncation, got: %s", res.Content)
@@ -74,7 +75,7 @@ func TestReadFilePaginationTruncationBinaryAndNotebook(t *testing.T) {
 	// 3. Binary detection (PNG magic bytes and NUL byte).
 	pngPath := filepath.Join(dir, "img.png")
 	_ = os.WriteFile(pngPath, []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), 0o644)
-	resAny, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": pngPath})
+	resAny, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": pngPath})
 	res = resAny.(sdk.ToolResult)
 	if !res.IsError || !strings.Contains(res.Content, "PNG image data") {
 		t.Fatalf("expected PNG binary refusal, got: %+v", res)
@@ -83,7 +84,7 @@ func TestReadFilePaginationTruncationBinaryAndNotebook(t *testing.T) {
 	// Valid UTF-8 text starting with magic-byte prefixes ("BM", "MZ") must NOT be refused as binary.
 	bmPath := filepath.Join(dir, "bm25.txt")
 	_ = os.WriteFile(bmPath, []byte("BM25 ranking algorithm\nMZ header note\n"), 0o644)
-	resAny, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": bmPath})
+	resAny, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": bmPath})
 	res = resAny.(sdk.ToolResult)
 	if res.IsError || !strings.Contains(res.Content, "1|BM25 ranking algorithm") {
 		t.Fatalf("expected valid UTF-8 text with BM prefix to succeed, got: %+v", res)
@@ -98,7 +99,7 @@ func TestReadFilePaginationTruncationBinaryAndNotebook(t *testing.T) {
 		]
 	}`
 	_ = os.WriteFile(nbPath, []byte(nbJSON), 0o644)
-	resAny, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": nbPath})
+	resAny, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": nbPath})
 	res = resAny.(sdk.ToolResult)
 	if res.IsError {
 		t.Fatalf("expected ipynb success, got: %s", res.Content)
@@ -108,7 +109,7 @@ func TestReadFilePaginationTruncationBinaryAndNotebook(t *testing.T) {
 	}
 
 	// 5. Directory listing.
-	resAny, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": dir})
+	resAny, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": dir})
 	res = resAny.(sdk.ToolResult)
 	if res.IsError || !strings.Contains(res.Content, "sample.txt") {
 		t.Fatalf("unexpected directory listing: %+v", res)
@@ -121,7 +122,7 @@ func TestWriteFileAtomicGuardsAndStaleness(t *testing.T) {
 
 	// Nested parent directory creation + atomic write.
 	target := filepath.Join(dir, "nested", "dir", "hello.txt")
-	resAny, err := st.executeWriteFile(sdk.Context{}, map[string]any{
+	resAny, err := st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    target,
 		"content": "line1\nline2\n",
 	})
@@ -142,7 +143,7 @@ func TestWriteFileAtomicGuardsAndStaleness(t *testing.T) {
 
 	// Sensitive path guard (.env refused when !Yolo and no UI).
 	envPath := filepath.Join(dir, ".env")
-	resAny, _ = st.executeWriteFile(sdk.Context{}, map[string]any{
+	resAny, _ = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    envPath,
 		"content": "SECRET=1\n",
 	})
@@ -153,7 +154,7 @@ func TestWriteFileAtomicGuardsAndStaleness(t *testing.T) {
 
 	// Private key guard.
 	keyPath := filepath.Join(dir, "server.key")
-	resAny, _ = st.executeWriteFile(sdk.Context{}, map[string]any{
+	resAny, _ = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    keyPath,
 		"content": "PRIVATE KEY",
 	})
@@ -166,7 +167,7 @@ func TestWriteFileAtomicGuardsAndStaleness(t *testing.T) {
 	yoloCfg := config.Default()
 	stYolo := newState(yoloCfg)
 	yoloCfg.SetYolo(true)
-	resAny, _ = stYolo.executeWriteFile(sdk.Context{}, map[string]any{
+	resAny, _ = stYolo.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    envPath,
 		"content": "SECRET=1\n",
 	})
@@ -176,12 +177,12 @@ func TestWriteFileAtomicGuardsAndStaleness(t *testing.T) {
 	}
 
 	// Staleness check: modify tracked file externally -> write_file refuses.
-	_, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": target})
+	_, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": target})
 	future := time.Now().Add(5 * time.Second)
 	_ = os.WriteFile(target, []byte("external edit\n"), 0o644)
 	_ = os.Chtimes(target, future, future)
 
-	resAny, _ = st.executeWriteFile(sdk.Context{}, map[string]any{
+	resAny, _ = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    target,
 		"content": "overwrite",
 	})
@@ -201,7 +202,7 @@ func TestPatchFuzzyStrategiesAndV4A(t *testing.T) {
 	_ = os.WriteFile(f, []byte(orig), 0o644)
 
 	// Indentation-flexible / line-trimmed match (different leading spaces, no trailing spaces).
-	resAny, _ := st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ := st.executePatch(testctx.New(t, ""), map[string]any{
 		"mode":       "replace",
 		"path":       f,
 		"old_string": "    msg := \"hi\"\n    println(msg)",
@@ -218,7 +219,7 @@ func TestPatchFuzzyStrategiesAndV4A(t *testing.T) {
 	// Whitespace-normalized match.
 	wsFile := filepath.Join(dir, "ws.txt")
 	_ = os.WriteFile(wsFile, []byte("foo    bar\tbaz\n"), 0o644)
-	resAny, _ = st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ = st.executePatch(testctx.New(t, ""), map[string]any{
 		"path":       wsFile,
 		"old_string": "foo bar baz",
 		"new_string": "qux",
@@ -235,7 +236,7 @@ func TestPatchFuzzyStrategiesAndV4A(t *testing.T) {
 	// replace_all=false rejects ambiguous matches; replace_all=true succeeds.
 	ambigFile := filepath.Join(dir, "ambig.txt")
 	_ = os.WriteFile(ambigFile, []byte("dup\nkeep\ndup\n"), 0o644)
-	resAny, _ = st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ = st.executePatch(testctx.New(t, ""), map[string]any{
 		"path":       ambigFile,
 		"old_string": "dup",
 		"new_string": "one",
@@ -244,7 +245,7 @@ func TestPatchFuzzyStrategiesAndV4A(t *testing.T) {
 	if !res.IsError || !strings.Contains(res.Content, "matched 2 locations") {
 		t.Fatalf("expected ambiguity error, got: %+v", res)
 	}
-	resAny, _ = st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ = st.executePatch(testctx.New(t, ""), map[string]any{
 		"path":        ambigFile,
 		"old_string":  "dup",
 		"new_string":  "one",
@@ -281,7 +282,7 @@ func TestPatchFuzzyStrategiesAndV4A(t *testing.T) {
 		"*** End Patch",
 	}, "\n")
 
-	resAny, _ = st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ = st.executePatch(testctx.New(t, ""), map[string]any{
 		"mode":  "patch",
 		"patch": v4a,
 	})
@@ -328,7 +329,7 @@ func TestPatchV4AAtomicPreValidation(t *testing.T) {
 		"*** End Patch",
 	}, "\n")
 
-	resAny, _ := st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ := st.executePatch(testctx.New(t, ""), map[string]any{
 		"mode":  "patch",
 		"patch": v4aAddExisting,
 	})
@@ -358,7 +359,7 @@ func TestPatchV4AAtomicPreValidation(t *testing.T) {
 		"*** Move File: " + delPath + " -> " + existingPath,
 		"*** End Patch",
 	}, "\n")
-	resAny, _ = st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ = st.executePatch(testctx.New(t, ""), map[string]any{
 		"mode":  "patch",
 		"patch": v4aMoveExisting,
 	})
@@ -382,7 +383,7 @@ func TestPatchV4AAtomicPreValidation(t *testing.T) {
 		"*** Delete File: " + filepath.Join(dir, "missing.txt"),
 		"*** End Patch",
 	}, "\n")
-	resAny, _ = st.executePatch(sdk.Context{}, map[string]any{
+	resAny, _ = st.executePatch(testctx.New(t, ""), map[string]any{
 		"mode":  "patch",
 		"patch": v4aDelMissing,
 	})
@@ -410,7 +411,7 @@ func TestSearchFilesContentAndFilesAndFallback(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("needle git\n"), 0o644)
 
 	// Content search with file_glob.
-	resAny, _ := st.executeSearchFiles(sdk.Context{}, map[string]any{
+	resAny, _ := st.executeSearchFiles(testctx.New(t, ""), map[string]any{
 		"pattern":   "needle",
 		"path":      dir,
 		"file_glob": "*.go",
@@ -424,7 +425,7 @@ func TestSearchFilesContentAndFilesAndFallback(t *testing.T) {
 	}
 
 	// Output mode: count.
-	resAny, _ = st.executeSearchFiles(sdk.Context{}, map[string]any{
+	resAny, _ = st.executeSearchFiles(testctx.New(t, ""), map[string]any{
 		"pattern":     "needle",
 		"path":        dir,
 		"file_glob":   "*.go",
@@ -436,7 +437,7 @@ func TestSearchFilesContentAndFilesAndFallback(t *testing.T) {
 	}
 
 	// Output mode: files_only.
-	resAny, _ = st.executeSearchFiles(sdk.Context{}, map[string]any{
+	resAny, _ = st.executeSearchFiles(testctx.New(t, ""), map[string]any{
 		"pattern":     "needle",
 		"path":        dir,
 		"output_mode": "files_only",
@@ -447,7 +448,7 @@ func TestSearchFilesContentAndFilesAndFallback(t *testing.T) {
 	}
 
 	// Target: files.
-	resAny, _ = st.executeSearchFiles(sdk.Context{}, map[string]any{
+	resAny, _ = st.executeSearchFiles(testctx.New(t, ""), map[string]any{
 		"pattern": "*.go",
 		"target":  "files",
 		"path":    dir,
@@ -479,7 +480,7 @@ func TestReadTrackingRaceSafety(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 10 {
-				_, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": p})
+				_, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": p})
 			}
 		}()
 	}
@@ -493,7 +494,7 @@ func TestReadFileDetectsNULByteInASCIIAsBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := newState(config.Default())
-	resAny, err := st.executeReadFile(sdk.Context{}, map[string]any{"path": p})
+	resAny, err := st.executeReadFile(testctx.New(t, ""), map[string]any{"path": p})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,7 +516,7 @@ func TestWriteFileSymlinkWriteThroughConfigDenyAndPartialReadGuard(t *testing.T)
 	yoloCfg.SetYolo(true)
 	stYolo := newState(yoloCfg)
 
-	resAny, _ := stYolo.executeWriteFile(sdk.Context{}, map[string]any{
+	resAny, _ := stYolo.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    cfgPath,
 		"content": "yolo: true\n",
 	})
@@ -531,12 +532,12 @@ func TestWriteFileSymlinkWriteThroughConfigDenyAndPartialReadGuard(t *testing.T)
 		t.Fatal(err)
 	}
 	// Partial read (limit=2 out of 4 lines).
-	_, _ = st.executeReadFile(sdk.Context{}, map[string]any{
+	_, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{
 		"path":   multiLine,
 		"offset": 1,
 		"limit":  2,
 	})
-	resAny, _ = st.executeWriteFile(sdk.Context{}, map[string]any{
+	resAny, _ = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    multiLine,
 		"content": "clobbered\n",
 	})
@@ -545,8 +546,8 @@ func TestWriteFileSymlinkWriteThroughConfigDenyAndPartialReadGuard(t *testing.T)
 		t.Fatalf("expected partial-read refusal on write_file, got: %+v", res)
 	}
 	// Full read clears the guard and allows write_file.
-	_, _ = st.executeReadFile(sdk.Context{}, map[string]any{"path": multiLine})
-	resAny, _ = st.executeWriteFile(sdk.Context{}, map[string]any{
+	_, _ = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": multiLine})
+	resAny, _ = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    multiLine,
 		"content": "updated cleanly\n",
 	})
@@ -565,7 +566,7 @@ func TestWriteFileSymlinkWriteThroughConfigDenyAndPartialReadGuard(t *testing.T)
 		if err := os.Symlink(realTarget, linkPath); err != nil {
 			t.Fatalf("symlink failed: %v", err)
 		}
-		resAny, _ = st.executeWriteFile(sdk.Context{}, map[string]any{
+		resAny, _ = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 			"path":    linkPath,
 			"content": "new-via-symlink\n",
 		})

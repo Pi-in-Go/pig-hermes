@@ -127,12 +127,7 @@ func restoreTodosFromSession(ctx sdk.Context, store *todo.Store) {
 	restoreTodosFromEntries(entries, sessionID, store)
 }
 
-func safeSessionEntries(ctx sdk.Context) (entries []json.RawMessage) {
-	defer func() {
-		if recover() != nil {
-			entries = nil
-		}
-	}()
+func safeSessionEntries(ctx sdk.Context) []json.RawMessage {
 	raw, err := ctx.GetEntries()
 	if err != nil {
 		return nil

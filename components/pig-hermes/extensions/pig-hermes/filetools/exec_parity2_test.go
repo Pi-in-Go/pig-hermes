@@ -3,6 +3,7 @@ package filetools
 import (
 	"archive/zip"
 	"bytes"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,7 +45,7 @@ func TestReadFileDOCXAndXLSXAndSQLiteExtraction(t *testing.T) {
 	if err := os.WriteFile(docxPath, docxBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err := st.executeReadFile(sdk.Context{}, map[string]any{"path": docxPath})
+	res, err := st.executeReadFile(testctx.New(t, ""), map[string]any{"path": docxPath})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestReadFileDOCXAndXLSXAndSQLiteExtraction(t *testing.T) {
 	if err := os.WriteFile(xlsxPath, xlsxBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err = st.executeReadFile(sdk.Context{}, map[string]any{"path": xlsxPath})
+	res, err = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": xlsxPath})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestReadFileDOCXAndXLSXAndSQLiteExtraction(t *testing.T) {
 		if out, err := exec.Command(sqliteBin, dbPath, "CREATE TABLE items (id INT, name TEXT); INSERT INTO items VALUES (1, 'hermes');").CombinedOutput(); err != nil {
 			t.Fatalf("sqlite3 setup failed: %v %s", err, out)
 		}
-		res, err = st.executeReadFile(sdk.Context{}, map[string]any{"path": dbPath})
+		res, err = st.executeReadFile(testctx.New(t, ""), map[string]any{"path": dbPath})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,7 +98,7 @@ func TestPatchEscapeDriftAutocorrectAndPostWriteLint(t *testing.T) {
 	if err := os.WriteFile(p, []byte("msg = \"hello\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err := st.executePatch(sdk.Context{}, map[string]any{
+	res, err := st.executePatch(testctx.New(t, ""), map[string]any{
 		"mode":       "replace",
 		"path":       p,
 		"old_string": `msg = \"hello\"`,
@@ -117,7 +118,7 @@ func TestPatchEscapeDriftAutocorrectAndPostWriteLint(t *testing.T) {
 
 	// Post-write lint catches broken Python syntax on write_file.
 	badPy := filepath.Join(dir, "broken.py")
-	res, err = st.executeWriteFile(sdk.Context{}, map[string]any{
+	res, err = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    badPy,
 		"content": "def broken(:\n    pass\n",
 	})

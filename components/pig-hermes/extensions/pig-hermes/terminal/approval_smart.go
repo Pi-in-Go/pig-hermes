@@ -193,7 +193,6 @@ func buildSmartApprovalPrompts(command, description, operatorPolicy string) (sys
 // defaultSmartApprove calls the host's auxiliary LLM completion API via ctx.Complete.
 // Returns "approve", "deny", or "escalate" (fail-safe on error or empty answer).
 func defaultSmartApprove(ctx sdk.Context, command, description, operatorPolicy string) string {
-	defer func() { _ = recover() }()
 	systemPrompt, userPrompt := buildSmartApprovalPrompts(command, description, operatorPolicy)
 
 	modelID := strings.TrimSpace(ctx.Model())

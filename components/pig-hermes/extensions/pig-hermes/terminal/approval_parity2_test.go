@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,7 @@ func TestParserBudgetAndScanIncompleteFallback(t *testing.T) {
 	cfg := config.Default()
 	cfg.Yolo = true
 	st := newState(cfg)
-	if _, err := st.guardCommandWithProvenance(sdk.Context{}, incCmd); err == nil {
+	if _, err := st.guardCommandWithProvenance(testctx.New(t, ""), incCmd); err == nil {
 		t.Fatalf("expected scan-incomplete command not bypassed by yolo")
 	}
 }
@@ -67,7 +68,7 @@ func TestSmartApprovalVerdictsAndDenialCircuitBreaker(t *testing.T) {
 	}
 
 	// Safe command approved by smart guardian
-	out, err := st.guardCommandWithProvenance(sdk.Context{}, "rm -rf /tmp/scratch/build")
+	out, err := st.guardCommandWithProvenance(testctx.New(t, ""), "rm -rf /tmp/scratch/build")
 	if err != nil || !strings.Contains(out.preapprovalNote, "smart approval") {
 		t.Fatalf("expected smart approval, got out=%+v err=%v", out, err)
 	}
@@ -78,14 +79,14 @@ func TestSmartApprovalVerdictsAndDenialCircuitBreaker(t *testing.T) {
 	// Two consecutive denials trip circuit breaker (3rd call does not invoke LLM).
 	calls = 0
 	for range 2 {
-		if _, err := st.guardCommandWithProvenance(sdk.Context{}, "rm -rf /var/important"); err == nil {
+		if _, err := st.guardCommandWithProvenance(testctx.New(t, ""), "rm -rf /var/important"); err == nil {
 			t.Fatalf("expected smart deny")
 		}
 	}
 	if calls != 2 {
 		t.Fatalf("expected 2 smart calls before breaker, got %d", calls)
 	}
-	if _, err := st.guardCommandWithProvenance(sdk.Context{}, "rm -rf /var/important"); err == nil {
+	if _, err := st.guardCommandWithProvenance(testctx.New(t, ""), "rm -rf /var/important"); err == nil {
 		t.Fatalf("expected blocked after circuit breaker")
 	}
 	if calls != 2 {
@@ -102,16 +103,16 @@ func TestContainerGuardSkipAndUnattendedModes(t *testing.T) {
 	}
 	cfg.ApprovalDeny = []string{"*forbidden*"}
 	st := newState(cfg)
-	if _, err := st.guardCommandWithProvenance(sdk.Context{}, "rm -rf /tmp/work"); err != nil {
+	if _, err := st.guardCommandWithProvenance(testctx.New(t, ""), "rm -rf /tmp/work"); err != nil {
 		t.Fatalf("expected isolated docker to skip tier-2 prompt, got %v", err)
 	}
-	if _, err := st.guardCommandWithProvenance(sdk.Context{}, "echo forbidden"); err == nil {
+	if _, err := st.guardCommandWithProvenance(testctx.New(t, ""), "echo forbidden"); err == nil {
 		t.Fatalf("expected approvals.deny enforced even in isolated docker")
 	}
 
 	// Docker WITH host mount must NOT skip tier-2 prompts.
 	cfg.Raw["terminal.docker_mount"] = "/host:/workspace"
-	if _, err := st.guardCommandWithProvenance(sdk.Context{}, "rm -rf /tmp/work"); err == nil {
+	if _, err := st.guardCommandWithProvenance(testctx.New(t, ""), "rm -rf /tmp/work"); err == nil {
 		t.Fatalf("expected docker with host mount to enforce tier-2 guard")
 	}
 
@@ -120,7 +121,7 @@ func TestContainerGuardSkipAndUnattendedModes(t *testing.T) {
 	cfg2.ApprovalUnattendedMode = "approve"
 	st2 := newState(cfg2)
 	t.Setenv("HERMES_SESSION_PLATFORM", "webhook")
-	if _, err := st2.guardCommandWithProvenance(sdk.Context{}, "rm -rf /tmp/work"); err != nil {
+	if _, err := st2.guardCommandWithProvenance(testctx.New(t, ""), "rm -rf /tmp/work"); err != nil {
 		t.Fatalf("expected webhook unattended approve mode to allow, got %v", err)
 	}
 }

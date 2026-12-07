@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"os"
 	"path/filepath"
 	"strings"
@@ -280,7 +281,7 @@ func TestCronStoreCRUDAndConcurrency(t *testing.T) {
 
 func TestExecuteCronManageActions(t *testing.T) {
 	store := NewCronStore(filepath.Join(t.TempDir(), "jobs.json"))
-	var zeroCtx sdk.Context
+	zeroCtx := testctx.New(t, "")
 
 	res := executeCronManage(zeroCtx, store, map[string]any{
 		"action":   "create",
@@ -603,7 +604,7 @@ func TestDelegateRouteDepthBlockedToolsAndParallel(t *testing.T) {
 		}
 	}
 
-	var zeroCtx sdk.Context
+	zeroCtx := testctx.New(t, "")
 
 	// 1. Parallel batch of 2 tasks (one routed by category, one requesting blocked tools).
 	res := mgr.Execute(zeroCtx, map[string]any{
@@ -687,12 +688,13 @@ func TestDelegateRouteDepthBlockedToolsAndParallel(t *testing.T) {
 	}
 
 	// 3. Depth limit enforcement.
-	mgr.SetSessionDepth("default", 1)
+	sid := resolveSessionID(zeroCtx)
+	mgr.SetSessionDepth(sid, 1)
 	depthRes := mgr.Execute(zeroCtx, map[string]any{"goal": "grandchild"})
 	if !depthRes.IsError || !strings.Contains(depthRes.Content, "depth limit reached") {
 		t.Fatalf("expected depth limit error, got: %s", depthRes.Content)
 	}
-	mgr.SetSessionDepth("default", 0)
+	mgr.SetSessionDepth(sid, 0)
 
 	// 4. Child runner error propagates cleanly.
 	mgr.runner = func(_ context.Context, _ sdk.Context, _ delegation.SpawnRequest, _ sdk.CreateAgentSessionOptions, _ string, _ func(string)) childRunOutcome {
@@ -738,7 +740,7 @@ func TestDelegateToolsetExpansionAndOutcomeClassification(t *testing.T) {
 			Cancelled:      true,
 		}
 	}
-	res := mgr.Execute(sdk.Context{}, map[string]any{"goal": "aborted task"})
+	res := mgr.Execute(testctx.New(t, ""), map[string]any{"goal": "aborted task"})
 	if !res.IsError || !strings.Contains(res.Content, `"status": "cancelled"`) {
 		t.Fatalf("expected cancelled status, got: %s", res.Content)
 	}
@@ -842,7 +844,7 @@ func TestCronStorePreservesUnknownJSONFieldsAndLocalTime(t *testing.T) {
 func TestRestoreTodosFromEntriesAndZeroContext(t *testing.T) {
 	store := todo.NewStore()
 	// Safe on zero-value sdk.Context (must not panic).
-	restoreTodosFromSession(sdk.Context{}, store)
+	restoreTodosFromSession(testctx.New(t, ""), store)
 
 	entries := []json.RawMessage{
 		json.RawMessage(`{"type":"message","id":"m1"}`),
@@ -932,7 +934,7 @@ func TestDelegateCallerTaskAndLaneIDsAndLiveControl(t *testing.T) {
 		return childRunOutcome{ChildSessionID: "child-" + req.TaskID, Summary: "ok"}
 	}
 
-	var zeroCtx sdk.Context
+	zeroCtx := testctx.New(t, "")
 
 	// 1. Caller-supplied task_id, lane_id, and dag_node_id forwarded as SubagentStartPayload.TaskID.
 	res := mgr.Execute(zeroCtx, map[string]any{
@@ -1041,7 +1043,7 @@ func TestCronSchedulerHonestStatusReporting(t *testing.T) {
 	sched := NewCronScheduler(store, 15*time.Second)
 
 	// Before Start, cronjob_manage honestly reports scheduler_active=false.
-	res := executeCronManageWithScheduler(sdk.Context{}, store, sched, map[string]any{
+	res := executeCronManageWithScheduler(testctx.New(t, ""), store, sched, map[string]any{
 		"action":   "create",
 		"name":     "daily-check",
 		"schedule": "every 1h",
@@ -1063,12 +1065,12 @@ func TestCronSchedulerHonestStatusReporting(t *testing.T) {
 	}
 
 	// After Start, scheduler_active=true; after Stop, false again.
-	sched.Start(sdk.Context{})
+	sched.Start(testctx.New(t, ""))
 	defer sched.Stop()
 	if !sched.IsActive() {
 		t.Fatalf("expected scheduler active after Start")
 	}
-	listRes := executeCronManageWithScheduler(sdk.Context{}, store, sched, map[string]any{"action": "list"})
+	listRes := executeCronManageWithScheduler(testctx.New(t, ""), store, sched, map[string]any{"action": "list"})
 	var listPayload map[string]any
 	if err := json.Unmarshal([]byte(listRes.Content), &listPayload); err != nil {
 		t.Fatalf("unmarshal list result: %v", err)

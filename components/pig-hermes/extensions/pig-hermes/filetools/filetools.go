@@ -171,12 +171,10 @@ func resolvePath(cwd, raw string) (string, error) {
 }
 
 func safeCwd(ctx sdk.Context) string {
-	defer func() { _ = recover() }()
 	return ctx.Cwd()
 }
 
 func safeHasUI(ctx sdk.Context) bool {
-	defer func() { _ = recover() }()
 	return ctx.HasUI()
 }
 

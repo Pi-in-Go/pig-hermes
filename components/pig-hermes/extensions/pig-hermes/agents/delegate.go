@@ -813,7 +813,6 @@ func buildChildSessionOptions(ctx sdk.Context, req delegation.SpawnRequest) sdk.
 // when present) tools and prompt hooks.
 func fusedChildExtensionPaths(ctx sdk.Context) []string {
 	paths := []string{"builtin:pig-hermes"}
-	defer func() { _ = recover() }()
 	if all, err := ctx.GetAllTools(); err == nil {
 		for _, t := range all {
 			if strings.HasPrefix(t.Name, "omh_") {
@@ -825,12 +824,7 @@ func fusedChildExtensionPaths(ctx sdk.Context) []string {
 	return paths
 }
 
-func resolveParentModelObject(ctx sdk.Context) (model any) {
-	defer func() {
-		if recover() != nil {
-			model = nil
-		}
-	}()
+func resolveParentModelObject(ctx sdk.Context) any {
 	provider := strings.TrimSpace(ctx.ModelProvider())
 	modelID := strings.TrimSpace(ctx.Model())
 	if provider == "" || modelID == "" {
@@ -843,21 +837,11 @@ func resolveParentModelObject(ctx sdk.Context) (model any) {
 	return nil
 }
 
-func safeContextCwd(ctx sdk.Context) (cwd string) {
-	defer func() {
-		if recover() != nil {
-			cwd = ""
-		}
-	}()
+func safeContextCwd(ctx sdk.Context) string {
 	return ctx.Cwd()
 }
 
-func resolveModelObject(ctx sdk.Context, modelSpec string) (model any) {
-	defer func() {
-		if recover() != nil {
-			model = nil
-		}
-	}()
+func resolveModelObject(ctx sdk.Context, modelSpec string) any {
 	spec := strings.TrimSpace(modelSpec)
 	if spec == "" {
 		return nil

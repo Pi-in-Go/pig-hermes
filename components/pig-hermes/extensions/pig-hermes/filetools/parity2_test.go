@@ -1,6 +1,7 @@
 package filetools
 
 import (
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ func TestWriteFileYAMLAndTOMLSyntaxCheck(t *testing.T) {
 	st := newState(config.Default())
 
 	// Invalid YAML (tab indent) refused
-	res, err := st.executeWriteFile(sdk.Context{}, map[string]any{
+	res, err := st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    filepath.Join(dir, "bad.yaml"),
 		"content": "root:\n\tchild: 1\n",
 	})
@@ -26,7 +27,7 @@ func TestWriteFileYAMLAndTOMLSyntaxCheck(t *testing.T) {
 	}
 
 	// Valid YAML succeeds
-	res, err = st.executeWriteFile(sdk.Context{}, map[string]any{
+	res, err = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    filepath.Join(dir, "good.yaml"),
 		"content": "root:\n  child: 1\n  items: [a, b]\n",
 	})
@@ -38,7 +39,7 @@ func TestWriteFileYAMLAndTOMLSyntaxCheck(t *testing.T) {
 	}
 
 	// Invalid TOML (missing =) refused
-	res, err = st.executeWriteFile(sdk.Context{}, map[string]any{
+	res, err = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    filepath.Join(dir, "bad.toml"),
 		"content": "[section]\nnot_a_key_value_line\n",
 	})
@@ -50,7 +51,7 @@ func TestWriteFileYAMLAndTOMLSyntaxCheck(t *testing.T) {
 	}
 
 	// Valid TOML succeeds
-	res, err = st.executeWriteFile(sdk.Context{}, map[string]any{
+	res, err = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    filepath.Join(dir, "good.toml"),
 		"content": "[section]\nname = \"hermes\"\ncount = 3\n",
 	})
@@ -68,7 +69,7 @@ func TestWriteFileSandboxMirrorSoftGuardAndBypass(t *testing.T) {
 	st := newState(config.Default())
 
 	// Without cross_profile=true -> soft guard error
-	res, err := st.executeWriteFile(sdk.Context{}, map[string]any{
+	res, err := st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":    mirrorFile,
 		"content": "hello",
 	})
@@ -81,7 +82,7 @@ func TestWriteFileSandboxMirrorSoftGuardAndBypass(t *testing.T) {
 	}
 
 	// With cross_profile=true -> succeeds
-	res, err = st.executeWriteFile(sdk.Context{}, map[string]any{
+	res, err = st.executeWriteFile(testctx.New(t, ""), map[string]any{
 		"path":          mirrorFile,
 		"content":       "hello",
 		"cross_profile": true,

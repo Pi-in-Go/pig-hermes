@@ -3,6 +3,7 @@ package memoryskills
 import (
 	"context"
 	"encoding/json"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,7 +87,7 @@ func TestMemoryToolAtomicBatchAndCompat(t *testing.T) {
 	prov := &stubMemoryProvider{name: "omh"}
 	store.RegisterProvider(prov)
 
-	var ctx sdk.Context
+	ctx := testctx.New(t, "")
 
 	// 1. Atomic batch add + patch on default target ("memory").
 	res := handleMemoryTool(ctx, store, map[string]any{
@@ -223,7 +224,7 @@ func TestSkillsPrecedenceListViewManage(t *testing.T) {
 	}
 
 	// Test skill_manage lifecycle in local profile skills dir.
-	var ctx sdk.Context
+	ctx := testctx.New(t, "")
 	// Create skill.
 	createRes := handleSkillManage(ctx, p, cfg, map[string]any{
 		"action":   "create",
@@ -437,7 +438,7 @@ func TestPromptSectionsInPlacePreservesExistingAndCallsPrefetch(t *testing.T) {
 	}
 
 	state := &promptSessionState{frozenSnap: &snap}
-	var ctx sdk.Context
+	ctx := testctx.New(t, "")
 	applyPromptSections(ctx, data, p, cfg, store, state)
 
 	byName := make(map[string]string)
@@ -484,7 +485,7 @@ func TestPromptSectionsInPlacePreservesExistingAndCallsPrefetch(t *testing.T) {
 
 func TestMemoryAndSkillsConcurrentRaceSafety(t *testing.T) {
 	p, cfg, store := makeTestProfile(t)
-	var ctx sdk.Context
+	ctx := testctx.New(t, "")
 	var wg sync.WaitGroup
 
 	for i := range 8 {
@@ -514,7 +515,7 @@ func TestSkillManageDeleteGuardsRootAndSymlink(t *testing.T) {
 	if err := os.WriteFile(rootSkillMD, []byte("---\nname: root-skill\ndescription: Skill at root\n---\nBody\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var ctx sdk.Context
+	ctx := testctx.New(t, "")
 	delRoot := handleSkillManage(ctx, p, cfg, map[string]any{
 		"action": "delete",
 		"name":   "root-skill",

@@ -1293,14 +1293,7 @@ func expandHomePath(p string) string {
 	return os.ExpandEnv(p)
 }
 
-func safeCwd(ctx sdk.Context) (out string) {
-	defer func() {
-		if recover() != nil || strings.TrimSpace(out) == "" {
-			if cwd, err := os.Getwd(); err == nil {
-				out = cwd
-			}
-		}
-	}()
+func safeCwd(ctx sdk.Context) string {
 	if cwd := strings.TrimSpace(ctx.Cwd()); cwd != "" {
 		return cwd
 	}

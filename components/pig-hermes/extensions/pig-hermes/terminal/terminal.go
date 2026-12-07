@@ -1308,17 +1308,14 @@ func isSensitiveTerminalEnvKey(key string) bool {
 }
 
 func safeCwd(ctx sdk.Context) string {
-	defer func() { _ = recover() }()
 	return ctx.Cwd()
 }
 
 func safeHasUI(ctx sdk.Context) bool {
-	defer func() { _ = recover() }()
 	return ctx.HasUI()
 }
 
 func safeDone(ctx sdk.Context) <-chan struct{} {
-	defer func() { _ = recover() }()
 	return ctx.Done()
 }
 
@@ -1374,12 +1371,7 @@ func okResult(content string, details any) sdk.ToolResult {
 	}
 }
 
-func safeSessionID(ctx sdk.Context) (sid string) {
-	defer func() {
-		if recover() != nil {
-			sid = ""
-		}
-	}()
+func safeSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil {
 		return strings.TrimSpace(id)
 	}
