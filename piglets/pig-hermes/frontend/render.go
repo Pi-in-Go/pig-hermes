@@ -995,6 +995,10 @@ func renderAssistantTurnNode(turn fe.AssistantTurn, width int, p palette) []stri
 		if clean == "" {
 			continue
 		}
+		if strings.EqualFold(clean, "Operation aborted") {
+			out = append(out, " "+fg(p.muted, "·")+"  "+fg(p.muted, "interrupted"))
+			continue
+		}
 		out = append(out, " "+fg(p.err, "✗ "+truncatePlain(clean, contentW-2)))
 	}
 	if !turn.Streaming && len(out) > 0 {

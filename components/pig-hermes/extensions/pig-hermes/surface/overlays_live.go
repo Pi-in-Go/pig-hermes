@@ -473,7 +473,7 @@ func (c *skillsHubComponent) HandleInput(data string) (sdk.RemoteComponentResult
 }
 
 func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string]any, bool) {
-	if !safeHasCustomFrontend(ctx) {
+	if !ctx.HasCustomFrontend() {
 		return nil, false
 	}
 	byCat := make(map[string][]discoveredSkill)
@@ -617,7 +617,7 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 }
 
 func openSessionsOverlay(ctx sdk.Context, live, stored []sessionListItem) (map[string]any, bool) {
-	if !safeHasCustomFrontend(ctx) {
+	if !ctx.HasCustomFrontend() {
 		return nil, false
 	}
 	initSel := 0

@@ -619,7 +619,7 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 	// 4. Interactive approval prompt (or unattended/non-UI fail-closed).
 	if safeHasUI(ctx) {
 		comp := newApprovalPromptComponentOptions(command, reason, !oneShot, !oneShot, smartDenied, "")
-		comp.emitInlineEnd = safeHasCustomFrontend(ctx)
+		comp.emitInlineEnd = ctx.HasCustomFrontend()
 		timeoutSec := s.cfg.EffectiveApprovalTimeout()
 		customRaw, customErr := ctx.Custom(comp, sdk.RemoteOverlayOptions{
 			Title:     "Approval Required",
@@ -1315,11 +1315,6 @@ func safeCwd(ctx sdk.Context) string {
 func safeHasUI(ctx sdk.Context) bool {
 	defer func() { _ = recover() }()
 	return ctx.HasUI()
-}
-
-func safeHasCustomFrontend(ctx sdk.Context) bool {
-	defer func() { _ = recover() }()
-	return ctx.HasCustomFrontend()
 }
 
 func safeDone(ctx sdk.Context) <-chan struct{} {

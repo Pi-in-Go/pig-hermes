@@ -1113,3 +1113,51 @@ func TestTodoListStubPayloadAndInlineClarifyPrompt(t *testing.T) {
 		t.Fatalf("quick pick '2' answer = %q, want %q", got, "JSON summary")
 	}
 }
+
+type fakeClarifyCustomUI struct {
+	sawChoices []string
+	pickIdx    int
+}
+
+func (f *fakeClarifyCustomUI) HasUI() bool                                { return true }
+func (f *fakeClarifyCustomUI) Select(string, []string) (any, bool, error) { return nil, false, nil }
+func (f *fakeClarifyCustomUI) Input(string, string) (any, bool, error)    { return nil, false, nil }
+func (f *fakeClarifyCustomUI) Custom(factory any, _ any) (any, error) {
+	comp := factory.(*clarifyPromptComponent)
+	f.sawChoices = append([]string(nil), comp.choices...)
+	res, err := comp.HandleInput(string(rune('1' + f.pickIdx)))
+	return res.Value, err
+}
+
+func TestClarifyRecommendedDecorationAndStripping(t *testing.T) {
+	// 1. Single choice is NOT decorated; 2+ choices decorates first unless already ending with (Recommended) (case-insensitive).
+	if got := markRecommended([]string{"Only one"}); got[0] != "Only one" {
+		t.Fatalf("single choice should not be decorated: %v", got)
+	}
+	if got := markRecommended([]string{"Alpha (recommended)", "Beta"}); got[0] != "Alpha (recommended)" {
+		t.Fatalf("already-marked choice should stay unchanged: %v", got)
+	}
+	if got := markRecommended([]string{"(Recommended) lead", "Beta"}); got[0] != "(Recommended) lead (Recommended)" {
+		t.Fatalf("non-suffix (Recommended) should still get suffix: %v", got)
+	}
+
+	// 2. End-to-end through executeClarifySingle: UI sees "(Recommended)", model receives bare "Markdown table".
+	fui := &fakeClarifyCustomUI{pickIdx: 0}
+	res := executeClarifySingle(fui, map[string]any{
+		"question": "Which format?",
+		"choices":  []any{"Markdown table", "JSON summary"},
+	})
+	if res.IsError {
+		t.Fatalf("executeClarifySingle failed: %s", res.Content)
+	}
+	if len(fui.sawChoices) != 2 || fui.sawChoices[0] != "Markdown table (Recommended)" {
+		t.Fatalf("UI choices = %v, want first decorated with (Recommended)", fui.sawChoices)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(res.Content), &payload); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got, _ := payload["user_response"].(string); got != "Markdown table" {
+		t.Fatalf("user_response = %q, want %q (stripped)", got, "Markdown table")
+	}
+}

@@ -256,3 +256,163 @@ func TestApprovalFloorsModesDenyAndProvenance(t *testing.T) {
 		t.Errorf("expected whitespace padding collapse, got %q", san)
 	}
 }
+
+// TestUpstreamExecutionFlagDetectionSuite ports every case from upstream
+// tests/tools/test_execution_flag_detection.py plus _bash_exec_payload edge cases
+// (-O/+O/-o/+o/--rcfile/--init-file, -Wc non-hit, bundled -Oc, nested hardline payloads).
+func TestUpstreamExecutionFlagDetectionSuite(t *testing.T) {
+	safeOperands := []string{
+		"rg -- --pre sh",
+		"sort -- --compress-program sh",
+		"rg --pre-glob --pre needle",
+		"sort --output --compress-program names.txt",
+		"man --config-file --pager printf",
+		"ag --ignore --pager needle",
+		"rg -g --pre needle",
+		"sort -o --compress-program names.txt",
+		"man -C --pager printf",
+		"ag -G --pager needle",
+	}
+	for _, cmd := range safeOperands {
+		if p, _, hl := detectAllFindings(cmd); p != "" || hl {
+			t.Errorf("safe operand %q flagged: primary=%q hardline=%v", cmd, p, hl)
+		}
+	}
+
+	interpCases := []string{
+		"python3 -W ignore -c 'print(1)'",
+		"python3.11 -c 'print(1)'",
+		`node --no-warnings --eval="require('fs')"`,
+		"node -p '1+1'",
+		"perl -wne 'print' file.txt",
+		"ruby3.2 -e 'puts 1'",
+		"php -r 'echo 1;'",
+		"powershell -ExecutionPolicy Bypass -File helper.ps1",
+		"pwsh -Command 'Get-Process'",
+		"python3.11 << 'PY'\nprint(1)\nPY",
+	}
+	for _, cmd := range interpCases {
+		if p, _, _ := detectAllFindings(cmd); p == "" {
+			t.Errorf("interpreter command %q not flagged", cmd)
+		}
+	}
+
+	readToolCases := []string{
+		"sort --compress-program=sh names.txt",
+		"rg --pre sh -e . names.txt",
+		"rg --hostname-bin=sh pattern",
+		"ag --pager sh foo",
+		"man -Psh ls",
+		"man --pager=sh ls",
+		"man -H sh ls",
+		"man --html=sh ls",
+		"ag --pager=less needle src/",
+	}
+	for _, cmd := range readToolCases {
+		if p, _, _ := detectAllFindings(cmd); !strings.Contains(p, "execution") {
+			t.Errorf("read-tool exec %q -> primary=%q, want 'execution'", cmd, p)
+		}
+	}
+
+	leadingDash := []struct{ cmd, want string }{
+		{"rg --pre -payload-marker needle", "arbitrary program execution via rg --pre"},
+		{"rg --hostname-bin=-payload-marker needle", "arbitrary program execution via rg --hostname-bin"},
+		{"sort --compress-program -payload-marker names", "arbitrary program execution via sort --compress-program"},
+		{"ag --pager=-payload-marker needle", "arbitrary program execution via ag --pager"},
+		{"man --pager -payload-marker ls", "arbitrary program execution via man --pager"},
+		{"man -P -payload-marker ls", "arbitrary program execution via man -P"},
+		{"man -H-payload-marker ls", "arbitrary program execution via man -H"},
+	}
+	for _, tc := range leadingDash {
+		if p, _, _ := detectAllFindings(tc.cmd); p != tc.want {
+			t.Errorf("leading-dash %q -> %q, want %q", tc.cmd, p, tc.want)
+		}
+	}
+
+	hardlinePayloads := []string{
+		"rg --pre '-payload; rm -rf --no-preserve-root /' needle",
+		"sort --compress-program='-payload; rm -rf --no-preserve-root /' names",
+		"ag --pager='-payload; rm -rf --no-preserve-root /' needle",
+		"man --pager '-payload; rm -rf --no-preserve-root /' ls",
+		"man -P '-payload; rm -rf --no-preserve-root /' ls",
+		"man -H'-payload; rm -rf --no-preserve-root /' ls",
+		"sort --compress-program='rm -rf --no-preserve-root /' names.txt",
+		"rg --pre 'rm -rf --no-preserve-root /' -e . x",
+		"ag --pager 'rm -rf --no-preserve-root /' foo",
+		"man -P 'rm -rf --no-preserve-root /' ls",
+		"bash -O extglob -c 'rm -rf --no-preserve-root /'",
+		"bash +O extglob -o pipefail -c 'rm -rf --no-preserve-root /'",
+		"bash --rcfile /tmp/rc -c 'rm -rf --no-preserve-root /'",
+		"bash --init-file /tmp/init -Oc extglob 'rm -rf --no-preserve-root /'",
+	}
+	for _, cmd := range hardlinePayloads {
+		if desc, hl := detectHardline(cmd); !hl {
+			t.Errorf("hardline payload %q was NOT blocked (desc=%q)", cmd, desc)
+		}
+	}
+
+	nonExec := []string{
+		"node -c script.js",
+		"node --check script.js",
+		"ruby -c script.rb",
+		"python3 -m http.server",
+		"python3 --version",
+		"sort names.txt",
+		"rg --pretty pattern src/",
+		"pip install --pre somepackage",
+		"man -k pager",
+		"man -p e ls",
+		"bash -Wc 'printf safe'",
+		"bash -O extglob script.sh",
+	}
+	for _, cmd := range nonExec {
+		if p, _, hl := detectAllFindings(cmd); p != "" || hl {
+			t.Errorf("non-executing %q flagged: primary=%q hardline=%v", cmd, p, hl)
+		}
+	}
+
+	nonHardline := []string{
+		"pip install --pre 'rm -rf --no-preserve-root /'",
+		"grep -P 'rm -rf --no-preserve-root /' file.txt",
+		"printf '%s' 'man -P rm -rf --no-preserve-root /'",
+		"grep -P '(?:safe|rm -rf --no-preserve-root /)' audit.log",
+	}
+	for _, cmd := range nonHardline {
+		if desc, hl := detectHardline(cmd); hl {
+			t.Errorf("unrelated option %q falsely triggered hardline: %q", cmd, desc)
+		}
+	}
+
+	for _, flag := range []string{"-c", "-lc", "-ic", "-lic", "-cl", "-cil", "-lci", "-ilc", "-cli", "-abc"} {
+		cmd := "bash " + flag + " 'printf safe'"
+		if p, _, _ := detectAllFindings(cmd); p != "shell command via -c/-lc flag" {
+			t.Errorf("shell flag %q -> %q, want 'shell command via -c/-lc flag'", cmd, p)
+		}
+	}
+	for _, cmd := range []string{
+		"bash -O extglob -c 'printf safe'",
+		"bash +O extglob -c 'printf safe'",
+		"bash -o pipefail -c 'printf safe'",
+		"bash +o posix -c 'printf safe'",
+		"bash --rcfile /tmp/rc -c 'printf safe'",
+		"bash --init-file /tmp/rc -c 'printf safe'",
+		"bash -Oc extglob 'printf safe'",
+	} {
+		if p, _, _ := detectAllFindings(cmd); p != "shell command via -c/-lc flag" {
+			t.Errorf("bash option-with-arg %q -> %q, want 'shell command via -c/-lc flag'", cmd, p)
+		}
+	}
+	if p, _, _ := detectAllFindings("bash -O extglob -c 'rm -rf /tmp/x'"); p != "delete in root path" {
+		t.Errorf("bash -O extglob -c 'rm -rf /tmp/x' -> %q, want 'delete in root path'", p)
+	}
+
+	for _, cmd := range []string{
+		`sort --compress-program="sh -c 'unterminated names`,
+		`rg --pre="bash -lc 'unterminated pattern files`,
+		`man --pager="sh -c 'unterminated ls`,
+	} {
+		if p, _, _ := detectAllFindings(cmd); p != "command parser limit or malformed executable payload" {
+			t.Errorf("malformed %q -> %q, want parser-limit/malformed description", cmd, p)
+		}
+	}
+}

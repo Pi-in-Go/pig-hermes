@@ -8,10 +8,40 @@ import (
 )
 
 const (
-	clarifyOtherOption = "Other (type your answer)"
-	clarifyDoneOption  = "Done (submit selection)"
-	clarifyMaxLoops    = 64
+	clarifyOtherOption      = "Other (type your answer)"
+	clarifyDoneOption       = "Done (submit selection)"
+	clarifyRecommendedLabel = "(Recommended)"
+	clarifyMaxLoops         = 64
 )
+
+// markRecommended ports upstream tools/clarify_tool.py:mark_recommended:
+// appends "(Recommended)" to the first choice only when 2+ choices are offered
+// and the first choice does not already end with the label (case-insensitive).
+func markRecommended(choices []string) []string {
+	if len(choices) < 2 {
+		return choices
+	}
+	first := strings.TrimSpace(choices[0])
+	if first == "" || first != stripRecommended(first) {
+		return choices
+	}
+	out := make([]string, len(choices))
+	copy(out, choices)
+	out[0] = first + " " + clarifyRecommendedLabel
+	return out
+}
+
+// stripRecommended ports upstream tools/clarify_tool.py:strip_recommended:
+// removes a trailing "(Recommended)" suffix (case-insensitive) so presentation
+// never leaks into user_response returned to the model.
+func stripRecommended(text string) string {
+	trimmed := strings.TrimSpace(text)
+	if len(trimmed) >= len(clarifyRecommendedLabel) &&
+		strings.EqualFold(trimmed[len(trimmed)-len(clarifyRecommendedLabel):], clarifyRecommendedLabel) {
+		return strings.TrimSpace(trimmed[:len(trimmed)-len(clarifyRecommendedLabel)])
+	}
+	return trimmed
+}
 
 // clarifyUI abstracts the interactive UI methods of sdk.Context for unit testing.
 type clarifyUI interface {
@@ -150,11 +180,15 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 		}
 		return jsonResult(resp, false)
 	}
+	// Decorate choices in the tool (matching upstream clarify_tool.py) so every
+	// UI surface renders identically while stripping the label from user_response.
+	shownChoices := markRecommended(choices)
+
 	// Prefer upstream-style inline ClarifyPrompt in the editor slot when ctx supports Custom.
 	if customUI, ok := ui.(interface {
 		Custom(factory any, options any) (any, error)
 	}); ok {
-		comp := newClarifyPromptComponent(question, choices, allowMultiple, defaultVal)
+		comp := newClarifyPromptComponent(question, shownChoices, allowMultiple, defaultVal)
 		if feUI, ok := ui.(interface{ HasCustomFrontend() bool }); ok {
 			comp.emitInlineEnd = feUI.HasCustomFrontend()
 		}
@@ -171,11 +205,12 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 					return clarifyCancelledResult(question, choices, defaultVal)
 				}
 				if ans, ok := m["answer"].(string); ok {
+					cleanAns := stripRecommended(ans)
 					resp := map[string]any{
 						"question":      question,
 						"outcome":       "submitted",
 						"answered":      true,
-						"user_response": ans,
+						"user_response": cleanAns,
 					}
 					if len(choices) > 0 {
 						resp["choices_offered"] = choices
@@ -185,7 +220,9 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 				if rawList, ok := m["answers"].([]any); ok {
 					var chosen []string
 					for _, elem := range rawList {
-						chosen = append(chosen, fmt.Sprint(elem))
+						if s := stripRecommended(fmt.Sprint(elem)); s != "" {
+							chosen = append(chosen, s)
+						}
 					}
 					return jsonResult(map[string]any{
 						"question":         question,
@@ -222,10 +259,9 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 	}
 
 	if !allowMultiple {
-		options := make([]string, 0, len(choices)+1)
-		options = append(options, choices...)
+		options := make([]string, 0, len(shownChoices)+1)
+		options = append(options, shownChoices...)
 		options = append(options, clarifyOtherOption)
-
 		val, ok, err := ui.Select(question, options)
 		if err != nil {
 			return errorResult(fmt.Sprintf("failed to get user selection: %v", err))
@@ -233,8 +269,8 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 		if !ok {
 			return clarifyCancelledResult(question, choices, defaultVal)
 		}
-		selected := strings.TrimSpace(fmt.Sprintf("%v", val))
-		if selected == clarifyOtherOption {
+		selected := stripRecommended(fmt.Sprintf("%v", val))
+		if strings.TrimSpace(fmt.Sprintf("%v", val)) == clarifyOtherOption {
 			customVal, customOK, err := ui.Input(question, defaultVal)
 			if err != nil {
 				return errorResult(fmt.Sprintf("failed to get custom user input: %v", err))

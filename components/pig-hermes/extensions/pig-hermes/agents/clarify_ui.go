@@ -80,13 +80,7 @@ func (c *clarifyPromptComponent) Render(width int) []string {
 	}
 
 	allOpts := make([]string, 0, len(c.choices)+1)
-	for i, ch := range c.choices {
-		if i == 0 && len(c.choices) >= 2 && !strings.Contains(ch, "(Recommended)") {
-			allOpts = append(allOpts, ch+" (Recommended)")
-		} else {
-			allOpts = append(allOpts, ch)
-		}
-	}
+	allOpts = append(allOpts, c.choices...)
 	allOpts = append(allOpts, "Other (type your answer)")
 	for i, opt := range allOpts {
 		prefix := "  "

@@ -994,21 +994,12 @@ func extractCarriedPayloads(command string) []string {
 		args := words[i+1:]
 		switch cmd {
 		case "sh", "bash", "zsh", "ksh", "dash":
-			for j := 0; j < len(args); j++ {
-				tok := args[j]
-				if tok == "--" || !strings.HasPrefix(tok, "-") {
-					break
-				}
-				if tok == "-o" || tok == "-O" || tok == "--rcfile" || tok == "--init-file" {
-					j++
-					continue
-				}
-				if !strings.HasPrefix(tok, "--") && strings.ContainsRune(tok[1:], 'c') {
-					if j+1 < len(args) {
-						payloads = append(payloads, unquoteShellWord(args[j+1]))
-					}
-					break
-				}
+			if found, payload := bashExecPayload(args); found && payload != "" {
+				payloads = append(payloads, payload)
+			}
+		case "sort", "rg", "ag", "man":
+			if _, payload, ok := readToolExecFlag(cmd, args); ok && payload != "" {
+				payloads = append(payloads, payload)
 			}
 		case "eval":
 			if len(args) > 0 {

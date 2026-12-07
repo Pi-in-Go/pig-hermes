@@ -621,10 +621,300 @@ func classifyOsascript(command string) string {
 // detectExecutionFlagFindings detects interpreter exec flags (python -c, node -e, perl -e,
 // ruby -e, php -r, bun -e, deno eval/-e, powershell -c/-f) and read-tool exec flags
 // (sort --compress-program, rg --pre/--hostname-bin, ag --pager, man --pager/--html/-P/-H).
-func detectExecutionFlagFindings(command string) string {
+// Upstream tools/approval_detection.py tables for structural execution-flag parsing.
+var (
+	bashOptionsWithArg = map[string]bool{
+		"-O": true, "+O": true, "-o": true, "+o": true, "--init-file": true, "--rcfile": true,
+	}
+	bashShortOptionLetters = "ilrsDcabefhkmnptuvxBCEHPTOo"
+
+	interpreterExecFlags = map[string]map[string]bool{
+		"python":     {"-c": true},
+		"node":       {"-e": true, "--eval": true, "-p": true, "--print": true},
+		"perl":       {"-e": true, "--eval": true},
+		"ruby":       {"-e": true},
+		"php":        {"-r": true},
+		"powershell": {"-command": true, "-c": true, "-file": true, "-f": true},
+		"bun":        {"-e": true, "--eval": true},
+		"deno":       {"eval": true, "-e": true, "--eval": true},
+	}
+	interpreterWithArg = map[string]map[string]bool{
+		"python": {"-W": true, "-X": true, "--check-hash-based-pycs": true},
+		"node": {
+			"-C": true, "--conditions": true, "--cpu-prof-dir": true, "--diagnostic-dir": true,
+			"--icu-data-dir": true, "--import": true, "--loader": true, "--openssl-config": true,
+			"--require": true, "--title": true,
+		},
+		"perl": {"-0": true, "-F": true, "-I": true, "-M": true, "-m": true, "-x": true},
+		"ruby": {"-C": true, "-E": true, "-F": true, "-I": true, "-K": true, "-r": true},
+		"php":  {"-c": true, "-d": true, "-z": true},
+		"powershell": {
+			"-configurationname": true, "-custompipename": true, "-executionpolicy": true,
+			"-inputformat": true, "-outputformat": true, "-settingsfile": true,
+			"-version": true, "-windowstyle": true, "-workingdirectory": true,
+		},
+		"bun":  {"--config": true, "--cwd": true, "--env-file": true, "--preload": true, "--require": true},
+		"deno": {"-L": true, "--log-level": true},
+	}
+	readToolExecFlags = map[string]map[string]bool{
+		"sort": {"--compress-program": true},
+		"rg":   {"--pre": true, "--hostname-bin": true},
+		"ag":   {"--pager": true},
+		"man":  {"--pager": true, "--html": true, "-P": true, "-H": true},
+	}
+	readToolLongOptionsWithArg = map[string]map[string]bool{
+		"rg": {
+			"--after-context": true, "--before-context": true, "--color": true, "--colors": true,
+			"--context": true, "--context-separator": true, "--dfa-size-limit": true, "--encoding": true,
+			"--engine": true, "--field-context-separator": true, "--field-match-separator": true,
+			"--file": true, "--generate": true, "--glob": true, "--hostname-bin": true,
+			"--hyperlink-format": true, "--iglob": true, "--ignore-file": true, "--max-columns": true,
+			"--max-count": true, "--max-depth": true, "--max-filesize": true, "--path-separator": true,
+			"--pre": true, "--pre-glob": true, "--regex-size-limit": true, "--regexp": true,
+			"--replace": true, "--sort": true, "--sortr": true, "--threads": true, "--type": true,
+			"--type-add": true, "--type-clear": true, "--type-not": true,
+		},
+		"sort": {
+			"--batch-size": true, "--buffer-size": true, "--compress-program": true, "--field-separator": true,
+			"--files0-from": true, "--key": true, "--output": true, "--parallel": true, "--random-source": true,
+			"--sort": true, "--temporary-directory": true,
+		},
+		"man": {
+			"--config-file": true, "--encoding": true, "--extension": true, "--locale": true,
+			"--manpath": true, "--pager": true, "--preprocessor": true, "--prompt": true,
+			"--recode": true, "--sections": true, "--systems": true,
+		},
+		"ag": {
+			"--ackmate-dir-filter": true, "--color-line-number": true, "--color-match": true,
+			"--color-path": true, "--depth": true, "--filename-pattern": true, "--file-search-regex": true,
+			"--ignore": true, "--ignore-dir": true, "--max-count": true, "--pager": true,
+			"--path-to-ignore": true, "--width": true, "--workers": true,
+		},
+	}
+	readToolShortOptionsWithArg = map[string]string{
+		"rg":   "efEmjgdtTABCMr",
+		"sort": "koStT",
+		"man":  "CRLmMSserEPp",
+		"ag":   "gGmpW",
+	}
+	shellNamesSet = map[string]bool{
+		"bash": true, "sh": true, "zsh": true, "ksh": true, "dash": true,
+	}
+)
+
+// interpreterFamily maps an executable basename to upstream's interpreter family.
+func interpreterFamily(prog string) string {
+	switch {
+	case prog == "py" || prog == "python" || prog == "python2" || prog == "python3" || strings.HasPrefix(prog, "python2.") || strings.HasPrefix(prog, "python3."):
+		return "python"
+	case prog == "node" || prog == "nodejs":
+		return "node"
+	case prog == "perl" || (strings.HasPrefix(prog, "perl") && len(prog) > 4 && prog[4] >= '0' && prog[4] <= '9'):
+		return "perl"
+	case prog == "ruby" || (strings.HasPrefix(prog, "ruby") && len(prog) > 4 && prog[4] >= '0' && prog[4] <= '9'):
+		return "ruby"
+	case prog == "php":
+		return "php"
+	case prog == "powershell" || prog == "pwsh":
+		return "powershell"
+	case prog == "bun":
+		return "bun"
+	case prog == "deno":
+		return "deno"
+	default:
+		return ""
+	}
+}
+
+// bashExecPayload ports upstream tools/approval_detection.py:_bash_exec_payload exactly.
+func bashExecPayload(args []string) (bool, string) {
+	index := 0
+	for index < len(args) {
+		token := args[index]
+		if token == "--" || (!strings.HasPrefix(token, "-") && !strings.HasPrefix(token, "+")) {
+			break
+		}
+		if bashOptionsWithArg[token] {
+			index += 2
+			continue
+		}
+		chars := token[1:]
+		if strings.HasPrefix(token, "--") || chars == "" || !allCharsIn(chars, bashShortOptionLetters) {
+			index++
+			continue
+		}
+		consumedOptionArg := 0
+		if strings.ContainsAny(chars, "Oo") {
+			consumedOptionArg = 1
+		}
+		if strings.ContainsRune(chars, 'c') {
+			payloadIndex := index + 1 + consumedOptionArg
+			if payloadIndex < len(args) {
+				return true, unquoteShellWord(args[payloadIndex])
+			}
+			return true, ""
+		}
+		index += 1 + consumedOptionArg
+	}
+	return false, ""
+}
+
+func allCharsIn(s, allowed string) bool {
+	for _, r := range s {
+		if !strings.ContainsRune(allowed, r) {
+			return false
+		}
+	}
+	return true
+}
+
+// interpreterExecFlag ports upstream tools/approval_detection.py:_interpreter_exec_flag.
+func interpreterExecFlag(family string, args []string) string {
+	flags := interpreterExecFlags[family]
+	withArg := interpreterWithArg[family]
+	powershell := family == "powershell"
+	skipValue := false
+	for _, token := range args {
+		if skipValue {
+			skipValue = false
+			continue
+		}
+		if token == "--" || (!powershell && !strings.HasPrefix(token, "-")) {
+			if family == "deno" && strings.EqualFold(token, "eval") {
+				return "eval"
+			}
+			break
+		}
+		option, _, hasEq := strings.Cut(token, "=")
+		comparable := option
+		if powershell {
+			comparable = strings.ToLower(option)
+		}
+		if flags[comparable] {
+			return comparable
+		}
+		hasAttached := false
+		for short := range withArg {
+			if strings.HasPrefix(short, "-") && !strings.HasPrefix(short, "--") && strings.HasPrefix(option, short) && len(option) > len(short) {
+				hasAttached = true
+				break
+			}
+		}
+		if !powershell && !strings.HasPrefix(option, "--") && len(option) > 2 && !hasAttached {
+			for _, ch := range option[1:] {
+				cand := "-" + string(ch)
+				if flags[cand] {
+					return cand
+				}
+			}
+		}
+		skipValue = withArg[comparable] && !hasEq
+	}
+	return ""
+}
+
+// readToolExecFlag ports upstream tools/approval_detection.py:_read_tool_exec_flag.
+func readToolExecFlag(tool string, args []string) (string, string, bool) {
+	flags := readToolExecFlags[tool]
+	longWithArg := readToolLongOptionsWithArg[tool]
+	shortWithArg := readToolShortOptionsWithArg[tool]
+	index := 0
+	for index < len(args) {
+		token := args[index]
+		if token == "--" {
+			break
+		}
+		option, afterEq, hasEq := strings.Cut(token, "=")
+		hasPayload := hasEq
+		payload := ""
+		if hasEq {
+			payload = unquoteShellWord(afterEq)
+		}
+		matched := ""
+		if flags[option] {
+			matched = option
+		}
+		if tool == "man" && (strings.HasPrefix(token, "-P") || strings.HasPrefix(token, "-H")) && len(token) > 2 {
+			matched = token[:2]
+			payload = unquoteShellWord(token[2:])
+			hasPayload = true
+		}
+		if matched != "" {
+			if !hasPayload && index+1 < len(args) {
+				payload = unquoteShellWord(args[index+1])
+				hasPayload = true
+			}
+			if payload != "" {
+				return matched, payload, true
+			}
+			if hasPayload && !hasEq {
+				index += 2
+			} else {
+				index++
+			}
+			continue
+		}
+		if longWithArg[option] && !hasEq {
+			index += 2
+			continue
+		}
+		if strings.HasPrefix(token, "-") && !strings.HasPrefix(token, "--") && len(token) > 1 {
+			owner := -1
+			for k := 1; k < len(token); k++ {
+				if strings.ContainsRune(shortWithArg, rune(token[k])) {
+					owner = k
+					break
+				}
+			}
+			if owner == len(token)-1 {
+				index += 2
+			} else {
+				index++
+			}
+			continue
+		}
+		index++
+	}
+	return "", "", false
+}
+
+type execFlagFinding struct {
+	description string
+	payload     string
+}
+
+// hasUnclosedQuote reports whether a shell segment contains an unbalanced single or double quote.
+func hasUnclosedQuote(seg string) bool {
+	inSingle, inDouble, escaped := false, false, false
+	for i := 0; i < len(seg); i++ {
+		ch := seg[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if ch == '\\' && !inSingle {
+			escaped = true
+			continue
+		}
+		if ch == '\'' && !inDouble {
+			inSingle = !inSingle
+		} else if ch == '"' && !inSingle {
+			inDouble = !inDouble
+		}
+	}
+	return inSingle || inDouble
+}
+
+// collectExecutionFlagFindings ports upstream tools/approval_detection.py:_execution_flag_findings.
+func collectExecutionFlagFindings(command string) []execFlagFinding {
+	var findings []execFlagFinding
 	marked := markCommandStarts(maskQuotedNewlines(command))
 	for _, seg := range strings.Split(marked, "\n") {
-		words := splitShellWordsSimple(strings.TrimSpace(seg))
+		segTrim := strings.TrimSpace(seg)
+		if segTrim == "" {
+			continue
+		}
+		words := splitShellWordsSimple(segTrim)
 		if len(words) < 2 {
 			continue
 		}
@@ -643,113 +933,54 @@ func detectExecutionFlagFindings(command string) string {
 		prog := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
 		prog = strings.TrimSuffix(prog, ".exe")
 		args := words[i+1:]
-
-		// Read-tool exec flags
-		switch prog {
-		case "sort":
+		fam := interpreterFamily(prog)
+		if hasUnclosedQuote(segTrim) && (fam != "" || readToolExecFlags[prog] != nil) {
+			findings = append(findings, execFlagFinding{description: "command parser limit or malformed executable payload"})
+			continue
+		}
+		if fam != "" {
+			if interpreterExecFlag(fam, args) != "" {
+				findings = append(findings, execFlagFinding{description: "script execution via -e/-c flag"})
+				continue
+			}
+			hasHeredoc := false
 			for _, a := range args {
-				if a == "--" {
+				if strings.HasPrefix(a, "<<") {
+					hasHeredoc = true
 					break
-				}
-				if a == "--compress-program" || strings.HasPrefix(a, "--compress-program=") {
-					return "arbitrary program execution via sort --compress-program"
 				}
 			}
-		case "rg":
-			for _, a := range args {
-				if a == "--" {
-					break
-				}
-				if a == "--pre" || strings.HasPrefix(a, "--pre=") || a == "--hostname-bin" || strings.HasPrefix(a, "--hostname-bin=") {
-					return "arbitrary program execution via rg " + strings.SplitN(a, "=", 2)[0]
-				}
-			}
-		case "ag":
-			for _, a := range args {
-				if a == "--" {
-					break
-				}
-				if a == "--pager" || strings.HasPrefix(a, "--pager=") {
-					return "arbitrary program execution via ag --pager"
-				}
-			}
-		case "man":
-			for _, a := range args {
-				if a == "--" {
-					break
-				}
-				if a == "--pager" || strings.HasPrefix(a, "--pager=") || a == "--html" || strings.HasPrefix(a, "--html=") ||
-					strings.HasPrefix(a, "-P") || strings.HasPrefix(a, "-H") {
-					return "arbitrary program execution via man " + strings.SplitN(a, "=", 2)[0]
-				}
+			if hasHeredoc {
+				findings = append(findings, execFlagFinding{description: "script execution via heredoc"})
+				continue
 			}
 		}
-
-		// Interpreter exec flags
-		switch {
-		case prog == "python" || prog == "python3" || prog == "python2" || strings.HasPrefix(prog, "python3."):
-			for _, a := range args {
-				if a == "--" || !strings.HasPrefix(a, "-") {
-					break
-				}
-				if a == "-c" {
-					return "script execution via -e/-c flag"
-				}
+		if shellNamesSet[prog] {
+			if found, payload := bashExecPayload(args); found {
+				findings = append(findings, execFlagFinding{
+					description: "shell command via -c/-lc flag",
+					payload:     payload,
+				})
 			}
-		case prog == "node" || prog == "bun":
-			for _, a := range args {
-				if a == "--" || !strings.HasPrefix(a, "-") {
-					break
-				}
-				if a == "-e" || a == "--eval" || a == "-p" || a == "--print" {
-					return "script execution via -e/-c flag"
-				}
-			}
-		case prog == "deno":
-			for _, a := range args {
-				if a == "--" {
-					break
-				}
-				if !strings.HasPrefix(a, "-") {
-					if strings.EqualFold(a, "eval") {
-						return "script execution via -e/-c flag"
-					}
-					break
-				}
-				if a == "-e" || a == "--eval" {
-					return "script execution via -e/-c flag"
-				}
-			}
-		case prog == "perl" || prog == "ruby":
-			for _, a := range args {
-				if a == "--" || !strings.HasPrefix(a, "-") {
-					break
-				}
-				if a == "-e" || a == "-E" {
-					return "script execution via -e/-c flag"
-				}
-			}
-		case prog == "php":
-			for _, a := range args {
-				if a == "--" || !strings.HasPrefix(a, "-") {
-					break
-				}
-				if a == "-r" {
-					return "script execution via -e/-c flag"
-				}
-			}
-		case prog == "sh" || prog == "bash" || prog == "zsh" || prog == "dash" || prog == "ksh":
-			for _, a := range args {
-				if a == "--" || !strings.HasPrefix(a, "-") {
-					break
-				}
-				if a == "-c" || a == "-lc" || a == "-cl" || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.ContainsRune(a[1:], 'c')) {
-					return "shell command via -c/-lc flag"
-				}
+		}
+		if readToolExecFlags[prog] != nil {
+			if flag, payload, ok := readToolExecFlag(prog, args); ok {
+				findings = append(findings, execFlagFinding{
+					description: fmt.Sprintf("arbitrary program execution via %s %s", prog, flag),
+					payload:     payload,
+				})
 			}
 		}
 	}
-	return ""
+	return findings
+}
+
+func detectExecutionFlagFindings(command string) string {
+	findings := collectExecutionFlagFindings(command)
+	if len(findings) == 0 {
+		return ""
+	}
+	return findings[0].description
 }
 
 // --- Pre-gate unconditional floors (matching tools/approval.py:_floor_block) ---
