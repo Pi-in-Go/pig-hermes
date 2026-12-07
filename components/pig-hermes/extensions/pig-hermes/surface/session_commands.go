@@ -216,6 +216,11 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 		}
 		if picked, ok := openSessionsOverlay(ctx, live, items); ok {
 			action, _ := picked["action"].(string)
+			if action == "cancel" {
+				no := false
+				_ = ctx.SendMessage(statusMessageType, "HERMES:SLASH_ECHO_ONLY", true, sdk.SendMessageOptions{TriggerTurn: &no})
+				return nil
+			}
 			id, _ := picked["id"].(string)
 			if action == "new" {
 				_, _ = ctx.NewSession(nil)

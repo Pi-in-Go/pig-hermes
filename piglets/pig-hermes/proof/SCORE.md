@@ -1,6 +1,6 @@
 # pig-hermes Parity Scoreboard
 
-**Total: 44 / 112 identical**
+**Total: 55 / 112 identical**
 
 | Scenario | Keys / Trigger | Size | Diff lines | Identical |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@
 | `picker_sessions` | `/sessions` + Enter | 122x40 | 74 | no |
 | `picker_tools` | `/tools` + Enter | 122x40 | 78 | no |
 | `picker_approvals` | `/approvals` + Enter | 122x40 | 0 | yes |
-| `cmd_help` | `/help` + Enter | 122x40 | 80 | no |
+| `cmd_help` | `/help` + Enter | 122x40 | 6 | no |
 | `cmd_help_scroll` | `/help` + Enter + 10×Down | 122x40 | 80 | no |
 | `cmd_help_filter` | `/help model` + Enter | 122x40 | 80 | no |
 | `cmd_help_skills` | `/help skills` + Enter | 122x40 | 80 | no |
@@ -47,7 +47,7 @@
 | `cmd_plugins` | `/plugins` | 122x40 | 14 | no |
 | `cmd_platforms` | `/platforms` | 122x40 | 42 | no |
 | `cmd_diff` | `/diff` | 122x40 | 0 | yes |
-| `cmd_diff_stat` | `/diff --stat` | 122x40 | 24 | no |
+| `cmd_diff_stat` | `/diff --stat` | 122x40 | 0 | yes |
 | `cmd_reasoning` | `/reasoning` | 122x40 | 0 | yes |
 | `cmd_fast` | `/fast` | 122x40 | 0 | yes |
 | `cmd_personality` | `/personality` | 122x40 | 54 | no |
@@ -104,15 +104,15 @@
 | `cmd_resume` | `/resume` | 122x40 | 40 | no |
 | `cmd_reload` | `/reload` | 122x40 | 18 | no |
 | `cmd_reload_skills` | `/reload-skills` | 122x40 | 0 | yes |
-| `startup_git_100x30` | (none, git-repo) | 100x30 | 48 | no |
-| `cmd_diff_closed` | `/diff` + Enter + Esc | 122x40 | 4 | no |
-| `cmd_cron_closed` | `/cron` + Enter + q | 122x40 | 4 | no |
-| `cmd_whoami_closed` | `/whoami` + Enter + Esc | 122x40 | 4 | no |
-| `cmd_focus_status` | `/focus status` | 122x40 | 6 | no |
-| `cmd_busy_status` | `/busy status` | 122x40 | 6 | no |
-| `cmd_timestamps_status` | `/timestamps status` | 122x40 | 10 | no |
-| `cmd_fast_status` | `/fast status` | 122x40 | 6 | no |
-| `cmd_approvals_status` | `/approvals status` | 122x40 | 2 | no |
-| `cmd_indicator_status` | `/indicator status` | 122x40 | 6 | no |
+| `startup_git_100x30` | (none, git-repo) | 100x30 | 0 | yes |
+| `cmd_diff_closed` | `/diff` + Enter + Esc | 122x40 | 0 | yes |
+| `cmd_cron_closed` | `/cron` + Enter + q | 122x40 | 0 | yes |
+| `cmd_whoami_closed` | `/whoami` + Enter + Esc | 122x40 | 0 | yes |
+| `cmd_focus_status` | `/focus status` | 122x40 | 0 | yes |
+| `cmd_busy_status` | `/busy status` | 122x40 | 0 | yes |
+| `cmd_timestamps_status` | `/timestamps status` | 122x40 | 2 | no |
+| `cmd_fast_status` | `/fast status` | 122x40 | 0 | yes |
+| `cmd_approvals_status` | `/approvals status` | 122x40 | 0 | yes |
+| `cmd_indicator_status` | `/indicator status` | 122x40 | 0 | yes |
 | `picker_model_closed` | `/model` + Enter + Esc | 122x40 | 4 | no |
-| `picker_sessions_closed` | `/sessions` + Enter + Esc | 122x40 | 2 | no |
+| `picker_sessions_closed` | `/sessions` + Enter + Esc | 122x40 | 0 | yes |

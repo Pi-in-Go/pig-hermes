@@ -1377,7 +1377,7 @@ func (s *state) cmdApprovals(ctx sdk.Context, args string) error {
 			cur = v
 		}
 	}
-	if arg == "" || arg == "status" {
+	if arg == "" {
 		s.show(ctx, fmt.Sprintf("Approval mode: %s (persistent profile setting).", cur))
 		return nil
 	}

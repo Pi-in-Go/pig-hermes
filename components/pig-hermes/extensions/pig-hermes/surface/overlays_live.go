@@ -555,7 +555,7 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 	if c.sel == 0 {
 		switch data {
 		case "\x1b", "\x03":
-			return sdk.RemoteComponentResult{Done: true, Value: nil}, nil
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "cancel"}}, nil
 		case "\x1b[B":
 			if c.totalRows() > 1 {
 				c.sel = 1
@@ -577,7 +577,7 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 
 	switch data {
 	case "\x1b", "q", "Q", "\x03":
-		return sdk.RemoteComponentResult{Done: true, Value: nil}, nil
+		return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "cancel"}}, nil
 	case "\x1b[A", "k":
 		if c.sel > 0 {
 			c.sel--

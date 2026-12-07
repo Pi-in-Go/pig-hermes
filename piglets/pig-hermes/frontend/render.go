@@ -1742,7 +1742,13 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 				}
 				if echo != "" {
 					echoLine := " " + fg(p.muted, "·") + "  " + fg(p.muted, echo)
-					lines = append([]string{echoLine, ""}, lines...)
+					if len(lines) == 1 && lines[0] == "HERMES:SLASH_ECHO_ONLY" {
+						lines = []string{echoLine}
+					} else {
+						lines = append([]string{echoLine, ""}, lines...)
+					}
+				} else if len(lines) == 1 && lines[0] == "HERMES:SLASH_ECHO_ONLY" {
+					lines = nil
 				}
 			}
 		}
@@ -2135,7 +2141,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			extFooter = stripANSI(extFooterLines[0])
 		}
 		if !hasTranscript {
-			if width < 90 && len(completions) == 0 && selector == nil && settings == nil && !hasHermesOverlay && len(s.overlays) == 0 && len(helpHintOverlay) == 0 {
+			if width < 104 && len(completions) == 0 && selector == nil && settings == nil && !hasHermesOverlay && len(s.overlays) == 0 && len(helpHintOverlay) == 0 {
 				// Narrow terminal (e.g. 80x24) with no overlay open: render full intro
 				// and let StickyScroll show the tail of SessionPanel, matching upstream.
 				transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, max(transcriptH, 40), p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
@@ -2214,9 +2220,8 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 		// Upstream TranscriptScrollbar (ui-tui/src/components/appChrome.tsx:919-985):
 		// paint 1-col track (`│`) and thumb (`┃`) on the right edge when transcript overflows.
-		if len(transcript) > transcriptH && width >= 20 {
-			if width < 90 && !hasTranscript && len(visibleTranscript) >= 20 {
-				// Upstream 80x24 ScrollBox is 20 rows tall above 2 blank rows, showing the
+		if (len(transcript) > transcriptH || (width < 104 && !hasTranscript && len(transcript) > transcriptH-2)) && width >= 20 {
+			if width < 104 && !hasTranscript && len(visibleTranscript) >= 20 {
 				// tail of the SessionPanel (from cwd line through bottom border + 1 blank).
 				scrollVP := len(visibleTranscript) - 2
 				sliceStart := len(transcript) - scrollVP
@@ -3068,6 +3073,20 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 	if bodyW < 16 {
 		bodyW = 16
 	}
+	var bodyLines []string
+	for _, raw := range lines[firstIdx+1:] {
+		plain := strings.TrimRight(stripANSI(raw), " \t")
+		bodyLines = append(bodyLines, strings.TrimLeft(plain, " "))
+	}
+	for len(bodyLines) > 0 && strings.TrimSpace(bodyLines[0]) == "" {
+		bodyLines = bodyLines[1:]
+	}
+	if len(bodyLines) > 0 && strings.TrimSpace(bodyLines[0]) == "HERMES:SLASH_ECHO_ONLY" {
+		return []string{"HERMES:SLASH_ECHO_ONLY"}, true
+	}
+	if len(bodyLines) > 0 && strings.TrimSpace(bodyLines[0]) == "HERMES:HELP_PANEL" {
+		return renderHermesHelpPanel(bodyLines[1:], width, p), true
+	}
 	var out []string
 	firstContent := true
 	for _, raw := range lines[firstIdx+1:] {
@@ -3094,6 +3113,65 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 		return nil, true
 	}
 	return out, true
+}
+
+func renderHermesHelpPanel(lines []string, width int, p palette) []string {
+	boxW := width - 4
+	if boxW < 40 {
+		boxW = max(24, width-2)
+	}
+	innerW := boxW - 6
+	if innerW < 20 {
+		innerW = 20
+	}
+	const keyColW = 20
+	var inner []string
+	inner = append(inner, "")
+	firstSection := true
+	for _, raw := range lines {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(trimmed, "TITLE:"):
+			if !firstSection {
+				inner = append(inner, "")
+			}
+			firstSection = false
+			inner = append(inner, fgBold(p.accent, strings.TrimPrefix(trimmed, "TITLE:")))
+		case strings.HasPrefix(trimmed, "TEXT:"):
+			if !firstSection {
+				inner = append(inner, "")
+			}
+			firstSection = false
+			inner = append(inner, fg(p.muted, truncatePlain(strings.TrimPrefix(trimmed, "TEXT:"), innerW)))
+		case strings.HasPrefix(trimmed, "ROW:"):
+			rest := strings.TrimPrefix(trimmed, "ROW:")
+			k, v, _ := strings.Cut(rest, "§§")
+			if k == "+Enter" {
+				k = `\+Enter`
+			}
+			kw := visibleWidth(k)
+			var line string
+			if kw < keyColW {
+				line = fg(p.label, k) + strings.Repeat(" ", keyColW-kw) + fg(p.muted, v)
+			} else {
+				line = fg(p.label, k) + fg(p.muted, v)
+			}
+			inner = append(inner, truncateANSI(line, innerW))
+		}
+	}
+	inner = append(inner, "")
+	borderTop := " " + fg(p.border, "╭"+strings.Repeat("─", boxW-2)+"╮")
+	borderBot := " " + fg(p.border, "╰"+strings.Repeat("─", boxW-2)+"╯")
+	out := make([]string, 0, len(inner)+4)
+	out = append(out, borderTop)
+	for _, row := range inner {
+		out = append(out, " "+fg(p.border, "│")+"  "+padOrClipVisible(row, innerW)+"  "+fg(p.border, "│"))
+	}
+	out = append(out, borderBot, "", "")
+	return out
 }
 
 func isHermesSystemNode(n fe.Node) bool {

@@ -834,9 +834,13 @@ func (s *state) refreshBannerIfPinned(ctx sdk.Context) {
 
 func (s *state) cmdIndicator(ctx sdk.Context, args string) error {
 	arg := strings.ToLower(strings.TrimSpace(args))
-	if arg == "" || arg == "status" {
+	if arg == "" {
 		cur := s.currentIndicatorStyle()
 		s.show(ctx, fmt.Sprintf("indicator: %s", cur))
+		return nil
+	}
+	if arg == "status" {
+		s.show(ctx, "usage: /indicator [ascii|emoji|kaomoji|unicode]")
 		return nil
 	}
 	if arg == "list" {

@@ -1030,7 +1030,11 @@ func filterCompletions(prefix string, items []sdk.AutocompleteItem) []sdk.Autoco
 	}
 	var out []sdk.AutocompleteItem
 	for _, it := range items {
-		if strings.HasPrefix(strings.ToLower(it.Value), p) {
+		val := strings.ToLower(strings.TrimSpace(it.Value))
+		if val == p {
+			continue
+		}
+		if strings.HasPrefix(val, p) {
 			out = append(out, it)
 		}
 	}
@@ -1291,50 +1295,176 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 	return nil
 }
 
-func (s *state) cmdHelp(ctx sdk.Context, _ string) error {
-	lines := []string{
-		"Hermes Slash Commands:",
-		"  /new [name]              Start a new session (fresh session ID + history)",
-		"  /reset                   Start a new session (alias for /new)",
-		"  /clear                   Clear screen and start a new session",
-		"  /save <json|md|html>     Export the current conversation",
-		"  /retry                   Retry the last message (resend to agent)",
-		"  /undo [N]                Back up N user turns and re-prompt (default 1)",
-		"  /title [name]            Set a title for the current session",
-		"  /compress [instructions] Compress conversation context",
-		"  /context (/ctx)          Show detailed context window view & usage gauge",
-		"  /model [name]            Switch model or reasoning effort level",
-		"  /memory [show|add|clear] Inspect or update bounded MEMORY.md & USER.md",
-		"  /skills [list|search]    Search, install, inspect, or manage skills",
-		"  /skin [name|list]        Show or change the display skin/theme (9 built-ins)",
-		"  /indicator [style]       Pick the TUI busy-indicator style",
-		"  /banner [pin|off]        Display or pin the Hermes summary banner",
-		"  /personality [show|set]  Set a predefined personality (SOUL.md)",
-		"  /profile                 Show active profile name and home directory",
-		"  /sessions [list]         Browse and resume previous sessions",
-		"  /cron [list|pause|...]   Manage scheduled tasks",
-		"  /todos                   Display current session todo checklist",
-		"  /tools                   List registered Hermes tools",
-		"  /toolsets [name]         List or switch active Hermes toolset",
-		"  /status                  Show session, model, token, and context info",
-		"  /usage                   Show token usage and rate limits",
-		"  /setup [--provider|...]  Configure provider, model, and skin in-place",
-		"  /yolo                    Toggle YOLO mode (skip dangerous command approvals)",
-		"  /dropin [status|on|off]  Show or toggle native Hermes discovery",
-		"  /help                    Show this command list",
+func (s *state) cmdHelp(ctx sdk.Context, args string) error {
+	q := strings.ToLower(strings.TrimSpace(args))
+	var b strings.Builder
+	b.WriteString("HERMES:HELP_PANEL\n")
+	type helpSection struct {
+		title string
+		rows  [][2]string
+		text  string
 	}
-	if ctx.HasUI() {
-		if resp, err := ctx.ShowDialog(sdk.ModalDialogRequest{
-			Title:      "☤ Hermes Help",
-			Lines:      lines,
-			FooterHint: "↑↓/PgUp/PgDn scroll · Esc/Enter/q close",
-			Backdrop:   "dim",
-			Width:      86,
-		}); err == nil && resp.Dismissed {
-			return nil
+	skillsCount := 0
+	for _, sk := range discoverSkills(s.paths.SkillsDir) {
+		if sk.Path != "" && skillRequiresUnavailableToolset(sk.Path) {
+			continue
+		}
+		skillsCount++
+	}
+	sections := []helpSection{
+		{
+			title: "Session",
+			rows: [][2]string{
+				{"/new [name]", "Start a new session (fresh session ID + history)"},
+				{"/clear", "Clear screen and start a new session"},
+				{"/redraw", "Force a full UI repaint (recovers from terminal drift)"},
+				{"/history", "Show conversation history"},
+				{"/save <json|md|html> [filename] [redact]", "Export the current conversation (bare /save shows usage)"},
+				{"/retry", "Retry the last message (resend to agent)"},
+				{"/undo [N]", "Back up N user turns and re-prompt (default 1)"},
+				{"/rewind [N | fork N]", "Rewind to an earlier prompt to edit & resend it, or fork from there (Esc Esc)"},
+				{"/title [name]", "Set a title for the current session"},
+				{"/branch [--here] [name]", "Branch the current session"},
+				{"/worktree [new|list|prune]", "Show, list, create, or prune isolated git worktrees"},
+				{"/compress [here [N] | --preview]", "Compress conversation context"},
+				{"/rollback [number] [--all]", "List or restore filesystem checkpoints"},
+				{"/snapshot [create|restore|prune]", "Create or restore state snapshots of Hermes config/state"},
+				{"/stop", "Kill all running background processes"},
+				{"/bg <prompt>", "Run a prompt in a separate background session"},
+				{"/btw <question>", "Ask a side question about the current conversation without interrupting it"},
+				{"/agents", "Show active agents and running tasks"},
+				{"/journey [list|delete|edit]", "Open the learning journey timeline"},
+				{"/queue [<prompt>|list|clear]", "Queue a prompt for the next turn"},
+				{"/steer <prompt>", "Inject a message after the next tool call without interrupting"},
+				{"/goal [text|show|pause|clear]", "Set a standing goal Hermes works on across turns until achieved"},
+				{"/heartbeat [every|status|clear]", "Set a recurring prompt that re-enters this session when idle"},
+				{"/loop [interval] <prompt>", "Re-run a prompt on a recurring interval in this session"},
+				{"/status", "Show session, model, token, and context info"},
+				{"/context [all]", "Show detailed context window view"},
+				{"/sessions", "Browse and resume previous sessions"},
+			},
+		},
+		{
+			title: "Configuration",
+			rows: [][2]string{
+				{"/config", "Show current configuration"},
+				{"/model [model|reset]", "Switch model (session-scoped; --global to persist)"},
+				{"/codex-runtime [auto|codex_app_server]", "Toggle codex app-server runtime for OpenAI/Codex models"},
+				{"/personality [name]", "Set a predefined personality"},
+				{"/statusbar", "Toggle the context/model status bar"},
+				{"/battery [on|off|status]", "Toggle a color-coded battery indicator in the status bar"},
+				{"/timestamps [on|off|status]", "Toggle [HH:MM] timestamps on messages and /history"},
+				{"/verbose", "Cycle tool progress display: off -> new -> all -> verbose"},
+				{"/focus [on|off|status]", "Toggle focus view — show only your prompt and the final response"},
+				{"/footer [on|off|status]", "Toggle gateway runtime-metadata footer on final replies"},
+				{"/yolo", "Toggle YOLO mode (skip all dangerous command approvals)"},
+				{"/approvals [manual|smart|off]", "Show or set the persistent dangerous-command approval mode"},
+				{"/reasoning [level|show|hide]", "Manage reasoning effort and display"},
+				{"/fast [normal|fast|ultrafast|status]", "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode"},
+				{"/skin [name]", "Show or change the display skin/theme"},
+				{"/indicator [kaomoji|emoji|unicode|ascii]", "Pick the TUI busy-indicator style"},
+				{"/voice [on|off|tts|status]", "Toggle voice mode"},
+				{"/busy [queue|steer|interrupt|status]", "Control how messages behave while Hermes is working"},
+				{"/autoprune [on|off|later|status]", "Turn automatic pruning of old sessions on or off"},
+			},
+		},
+		{
+			title: "Tools & Skills",
+			rows: [][2]string{
+				{"/tools [list|disable|enable]", "Manage tools: /tools [list|disable|enable] [name...]"},
+				{"/toolsets", "List available toolsets"},
+				{"/skills", "Search, install, inspect, or manage skills"},
+				{"/memory [show|add|clear]", "Review pending memory writes / toggle the approval gate"},
+				{"/bundles", "List skill bundles (aliases /<name> for multiple skills)"},
+				{"/cron [subcommand]", "Manage scheduled tasks"},
+				{"/reload", "Reload .env variables into the running session"},
+				{"/reload-skills", "Re-scan ~/.hermes/skills/ for newly installed or removed skills"},
+				{"/browser [connect|disconnect|status]", "Connect browser tools to your live Chromium-family browser via CDP"},
+				{"/plugins", "List installed plugins and their status"},
+			},
+		},
+		{
+			title: "Info",
+			rows: [][2]string{
+				{"/help [skills|<filter>]", "Show available commands (/help skills lists skill commands, /help <text> filters)"},
+				{"/usage", "Show token usage and rate limits"},
+				{"/insights [days]", "Show usage insights and analytics"},
+				{"/platforms", "Show gateway/messaging platform status"},
+				{"/diff [staged|all|session] [--stat]", "Show git changes in the working directory"},
+				{"/copy [number]", "Copy the last assistant response to clipboard"},
+				{"/version", "Show Hermes Agent version"},
+				{"/whoami", "Show your slash command access (admin / user)"},
+				{"/profile", "Show active profile name and home directory"},
+				{"/quit [--delete]", "Exit the CLI (use --delete to also remove session history)"},
+			},
+		},
+		{
+			text: fmt.Sprintf("%d skill commands available — /skills to browse", skillsCount),
+		},
+		{
+			title: "TUI",
+			rows: [][2]string{
+				{"/connectors", "manage connector accounts (rename, add another, reconnect, remove)"},
+				{"/details [hidden|collapsed|expanded|cycle]", "set global agent detail visibility mode"},
+				{"/details <section> [hidden|collapsed|expanded|reset]", "override one section (thinking/tools/subagents/activity)"},
+				{"/fortune [random|daily]", "show a random or daily local fortune"},
+				{"/grid-test [cols]x[rows]", "open the interactive widget-grid demo"},
+				{"/dialog-test [zone]", "open a sample dialog overlay with a faked backdrop"},
+			},
+		},
+		{
+			title: "Hotkeys",
+			rows: [][2]string{
+				{"Cmd+C", "copy selection"},
+				{"Ctrl+C", "clear draft / interrupt / exit"},
+				{"Cmd+D", "exit"},
+				{"Cmd+G / Alt+G", "open $EDITOR (Alt+G fallback for VSCode/Cursor)"},
+				{"Cmd+L", "redraw / repaint"},
+				{"Cmd+V / /paste", "paste text; /paste attaches clipboard image"},
+				{"Esc Esc", "discard draft (recall with ↑)"},
+				{"Esc Esc", "empty composer, idle: Esc then Esc browses earlier prompts to edit (/rewind)"},
+				{"Tab", "apply completion"},
+				{"↑/↓", "completions / queue edit / history"},
+				{"Ctrl+X", "open live session switcher (deletes queued message while editing)"},
+				{"Ctrl+T", "expand live agents (keeps your draft)"},
+				{"Ctrl+P", "expand / collapse a pasted-text chip (sent pastes when the composer has none)"},
+				{"Ctrl+R / F7", "collapse / restore live agent preview"},
+				{"Ctrl+O", "open model picker (keeps your draft; applies to next turn mid-stream)"},
+				{"Cmd+A/E", "home / end of line"},
+				{"Cmd+Z / Cmd+Y", "undo / redo input edits"},
+				{"Cmd+W", "delete word"},
+				{"Cmd+U/K", "kill to line start / end (repeat across lines)"},
+				{"Cmd+←/→", "jump word"},
+				{"Home/End", "start / end of line"},
+				{"Shift+Enter / Alt+Enter", "insert newline"},
+				{`\+Enter`, "multi-line continuation (fallback)"},
+				{"!<cmd>", "run a shell command (e.g. !ls, !git status)"},
+				{"{!<cmd>}", `interpolate shell output inline (e.g. "branch is {!git branch --show-current}")`},
+			},
+		},
+	}
+	for _, sec := range sections {
+		if sec.text != "" {
+			if q == "" || strings.Contains(strings.ToLower(sec.text), q) {
+				b.WriteString("TEXT:" + sec.text + "\n")
+			}
+			continue
+		}
+		var matched [][2]string
+		for _, row := range sec.rows {
+			if q == "" || strings.Contains(strings.ToLower(row[0]), q) || strings.Contains(strings.ToLower(row[1]), q) {
+				matched = append(matched, row)
+			}
+		}
+		if len(matched) == 0 {
+			continue
+		}
+		b.WriteString("TITLE:" + sec.title + "\n")
+		for _, row := range matched {
+			b.WriteString("ROW:" + row[0] + "§§" + row[1] + "\n")
 		}
 	}
-	s.show(ctx, strings.Join(lines, "\n"))
+	s.show(ctx, strings.TrimRight(b.String(), "\n"))
 	return nil
 }
 

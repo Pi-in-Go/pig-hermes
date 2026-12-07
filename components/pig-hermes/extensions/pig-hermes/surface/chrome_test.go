@@ -482,9 +482,8 @@ func TestChromeLifecycleAndIndicatorCommand(t *testing.T) {
 		t.Fatalf("expected display.indicator_style: unicode in config.yaml, got:\n%s", string(rawCfg))
 	}
 
-	// Status subcommand works
-	host.runCommand("indicator", "status")
-
+	// Bare /indicator reports current style
+	host.runCommand("indicator", "")
 	// /banner displays 2-column summary on demand, /banner pin installs widget, /banner off clears it
 	host.runCommand("banner", "")
 	host.runCommand("banner", "pin")
@@ -881,7 +880,7 @@ func TestBannerPinRefreshesOnSkinChangeAndHelpRegistered(t *testing.T) {
 	for _, c := range calls {
 		if c.method == "sendMessage" {
 			if m, ok := c.args["message"].(map[string]any); ok {
-				if content, _ := m["content"].(string); strings.Contains(content, "/skin") && strings.Contains(content, "/banner") {
+				if content, _ := m["content"].(string); strings.Contains(content, "/skin") && strings.Contains(content, "Hotkeys") {
 					sawHelp = true
 				}
 			}

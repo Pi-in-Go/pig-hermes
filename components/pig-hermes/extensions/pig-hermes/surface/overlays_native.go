@@ -134,6 +134,10 @@ func openHermesPagerOverlay(ctx sdk.Context, title string, lines []string, pageS
 		return false
 	}
 	dismissed, _ := m["dismissed"].(bool)
+	if dismissed {
+		no := false
+		_ = ctx.SendMessage(statusMessageType, "HERMES:SLASH_ECHO_ONLY", true, sdk.SendMessageOptions{TriggerTurn: &no})
+	}
 	return dismissed
 }
 
