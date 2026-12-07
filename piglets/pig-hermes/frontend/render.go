@@ -1203,19 +1203,110 @@ func renderThinkingNode(th fe.Thinking, width int, p palette) []string {
 	if toks > 0 {
 		suffix = "  " + fg(p.muted, fmt.Sprintf("~%s tokens", fmtCompactCount(toks)))
 	}
-	if th.Hidden || strings.TrimSpace(th.Text) == "" {
-		return []string{truncateANSI(" \x1b[2m"+fgSeq(mutedGold)+"├─ "+fgSeq(p.accent)+"▸ "+fgSeq(mutedGold)+"Thinking"+suffix+resetAll, width)}
+	// Upstream thinking.tsx:741 collapses Thinking by default unless explicitly expanded.
+	return []string{truncateANSI(" \x1b[2m"+fgSeq(mutedGold)+"├─ "+fgSeq(p.accent)+"▸ "+fgSeq(mutedGold)+"Thinking"+suffix+resetAll, width)}
+}
+
+// summarizeHermesShellCommand ports upstream agent/display.py:summarize_shell_command:
+// splits unquoted compound commands on `&&`, `||`, `;`, or newline and formats
+// `<first> + N command(s)` when multiple segments exist.
+func summarizeHermesShellCommand(cmd string) string {
+	orig := strings.TrimSpace(strings.ReplaceAll(cmd, "\r", ""))
+	if orig == "" {
+		return ""
 	}
-	out := []string{truncateANSI(" \x1b[2m"+fgSeq(mutedGold)+"├─ "+fgSeq(p.accent)+"▾ "+fgSeq(mutedGold)+"Thinking"+suffix+resetAll, width)}
-	contentW := width - 5
-	if contentW < 12 {
-		contentW = 12
-	}
-	rawLines := strings.Split(strings.TrimSpace(th.Text), "\n")
-	for _, l := range rawLines {
-		for _, w := range wrapPlainWords(l, contentW) {
-			out = append(out, " \x1b[2m"+fgSeq(mutedGold)+"│  "+w+resetAll)
+	var segs []string
+	var cur strings.Builder
+	inSingle, inDouble, escaped := false, false, false
+	for i := 0; i < len(orig); i++ {
+		ch := orig[i]
+		if escaped {
+			cur.WriteByte(ch)
+			escaped = false
+			continue
 		}
+		if ch == '\\' && !inSingle {
+			escaped = true
+			cur.WriteByte(ch)
+			continue
+		}
+		if ch == '\'' && !inDouble {
+			inSingle = !inSingle
+			cur.WriteByte(ch)
+			continue
+		}
+		if ch == '"' && !inSingle {
+			inDouble = !inDouble
+			cur.WriteByte(ch)
+			continue
+		}
+		if !inSingle && !inDouble {
+			if i+1 < len(orig) && ((ch == '&' && orig[i+1] == '&') || (ch == '|' && orig[i+1] == '|')) {
+				if s := strings.TrimSpace(cur.String()); s != "" {
+					segs = append(segs, s)
+				}
+				cur.Reset()
+				i++
+				continue
+			}
+			if ch == ';' || ch == '\n' {
+				if s := strings.TrimSpace(cur.String()); s != "" {
+					segs = append(segs, s)
+				}
+				cur.Reset()
+				continue
+			}
+		}
+		cur.WriteByte(ch)
+	}
+	if s := strings.TrimSpace(cur.String()); s != "" {
+		segs = append(segs, s)
+	}
+	if len(segs) <= 1 {
+		return orig
+	}
+	rem := len(segs) - 1
+	if rem == 1 {
+		return segs[0] + " + 1 command"
+	}
+	return fmt.Sprintf("%s + %d commands", segs[0], rem)
+}
+
+// stripOuterHostBoxIfDoubleFramed unwraps PiG's outer `┌ ... ┐` / `│ ... │` / `└ ... ┘`
+// remote-overlay border when the inner component already drew Hermes's `╔ ... ╗` box.
+func stripOuterHostBoxIfDoubleFramed(lines []string) []string {
+	if len(lines) < 3 {
+		return lines
+	}
+	top := strings.TrimSpace(stripANSI(lines[0]))
+	bot := strings.TrimSpace(stripANSI(lines[len(lines)-1]))
+	if !strings.HasPrefix(top, "┌") || !strings.HasPrefix(bot, "└") {
+		return lines
+	}
+	second := strings.TrimSpace(stripANSI(lines[1]))
+	if !strings.HasPrefix(second, "│╔") {
+		return lines
+	}
+	var out []string
+	for _, raw := range lines[1 : len(lines)-1] {
+		plain := strings.TrimSpace(stripANSI(raw))
+		if plain == "││" || plain == "│" || strings.Trim(plain, "│ ") == "" {
+			continue
+		}
+		s := raw
+		if idx := strings.Index(s, "│"); idx >= 0 {
+			s = s[:idx] + s[idx+len("│"):]
+		}
+		if idx := strings.LastIndex(s, "│"); idx >= 0 {
+			s = s[:idx] + s[idx+len("│"):]
+		}
+		if strings.TrimSpace(stripANSI(s)) == "" {
+			continue
+		}
+		out = append(out, " "+s)
+	}
+	if len(out) == 0 {
+		return lines
 	}
 	return out
 }
@@ -1251,7 +1342,7 @@ func hermesToolArgPreview(tc fe.ToolCard) string {
 	switch tc.Name {
 	case "terminal", "bash":
 		if cmd := strArg("command"); cmd != "" {
-			return truncatePlain(cmd, 64)
+			return truncatePlain(summarizeHermesShellCommand(cmd), 64)
 		}
 	case "read_file", "read":
 		path := strArg("path")
@@ -1279,6 +1370,17 @@ func hermesToolArgPreview(tc fe.ToolCard) string {
 		if pat := strArg("pattern"); pat != "" {
 			return truncatePlain(pat, 64)
 		}
+	case "todo_list", "todo":
+		if tc.Arguments != nil {
+			if rawTodos, ok := tc.Arguments["todos"]; ok {
+				if arr, ok := rawTodos.([]any); ok && len(arr) > 0 {
+					return fmt.Sprintf("planning %d task(s)", len(arr))
+				}
+			}
+		}
+		return ""
+	case "clarify":
+		return ""
 	}
 	for _, k := range []string{"command", "path", "query", "pattern", "url", "name"} {
 		if v := strArg(k); v != "" {
@@ -1402,7 +1504,8 @@ func renderToolTrailGroupToggleable(groupID string, thinking *fe.Thinking, cards
 				suffix = "  " + fgSeq(p.muted) + fmt.Sprintf("~%s tokens", fmtCompactCount(thinkTokens))
 			}
 			thinkKey := "thinking:" + groupID
-			thinkExpanded := !thinking.Hidden && strings.TrimSpace(thinking.Text) != ""
+			// Upstream thinking.tsx:741 keeps Thinking collapsed by default until toggled.
+			thinkExpanded := false
 			if overrides != nil {
 				if v, ok := overrides[thinkKey]; ok {
 					thinkExpanded = v && strings.TrimSpace(thinking.Text) != ""
@@ -1549,7 +1652,12 @@ func renderUpstreamInlineDiff(diffPath, diffText string, width int, p palette) [
 	}
 	if fromPath != "" || toPath != "" {
 		hdr := fromPath + " → " + toPath
-		out = append(out, " "+fg(p.border, "┊")+"    "+fg(p.text, truncatePlain(hdr, avail)))
+		if visibleWidth(hdr) > avail && fromPath != "" && toPath != "" {
+			out = append(out, " "+fg(p.border, "┊")+"    "+fg(p.text, truncatePlain(fromPath+" →", avail)))
+			out = append(out, "      "+fg(p.text, truncatePlain(toPath, avail)))
+		} else {
+			out = append(out, " "+fg(p.border, "┊")+"    "+fg(p.text, truncatePlain(hdr, avail)))
+		}
 	}
 	maxLines := len(body)
 	if maxLines > 16 {
@@ -1964,18 +2072,19 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	if !hasHermesOverlay {
 		for _, ovEntry := range s.overlays {
 			if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
-				firstPlain := strings.TrimSpace(stripANSI(ov.Lines[0]))
+				ovLines := stripOuterHostBoxIfDoubleFramed(ov.Lines)
+				firstPlain := strings.TrimSpace(stripANSI(ovLines[0]))
 				alreadyFramed := strings.HasPrefix(firstPlain, "┌") || strings.HasPrefix(firstPlain, "╭") || strings.HasPrefix(firstPlain, "╔")
 				maxLineW := 0
-				for _, l := range ov.Lines {
+				for _, l := range ovLines {
 					if lw := visibleWidth(l); lw > maxLineW {
 						maxLineW = lw
 					}
 				}
 				if !alreadyFramed && width >= 12 && maxLineW <= width-6 {
-					dock = append(dock, renderFloatBox(ov.Lines, width, p.border)...)
+					dock = append(dock, renderFloatBox(ovLines, width, p.border)...)
 				} else {
-					dock = append(dock, ov.Lines...)
+					dock = append(dock, ovLines...)
 				}
 			}
 		}
@@ -2063,7 +2172,9 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		// Upstream appLayout.tsx:composerHint only shows the rotating placeholder
 		// on a fresh transcript (before any turn); once a turn exists, show bare `❯ `.
 		ph := s.placeholder
-		if hasTranscript {
+		if working != nil {
+			ph = "Ctrl+C to interrupt…"
+		} else if hasTranscript {
 			ph = ""
 		}
 		selLo, selHi, hasSel := s.inputSel.selRange(len([]rune(editor.Text)))

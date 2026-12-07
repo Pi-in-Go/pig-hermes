@@ -1,6 +1,6 @@
 # pig-hermes Parity Scoreboard
 
-**Total: 55 / 112 identical**
+**Total: 56 / 112 identical**
 
 | Scenario | Keys / Trigger | Size | Diff lines | Identical |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@
 | `picker_model` | `/model` + Enter | 122x40 | 10 | no |
 | `picker_model_down` | `/model` + Enter + Down | 122x40 | 42 | no |
 | `picker_skin` | `/skin` + Enter | 122x40 | 0 | yes |
-| `picker_sessions` | `/sessions` + Enter | 122x40 | 74 | no |
+| `picker_sessions` | `/sessions` + Enter | 122x40 | 68 | no |
 | `picker_tools` | `/tools` + Enter | 122x40 | 78 | no |
 | `picker_approvals` | `/approvals` + Enter | 122x40 | 0 | yes |
 | `cmd_help` | `/help` + Enter | 122x40 | 6 | no |
@@ -42,10 +42,10 @@
 | `cmd_insights` | `/insights` | 122x40 | 14 | no |
 | `cmd_toolsets` | `/toolsets` | 122x40 | 78 | no |
 | `cmd_skills` | `/skills` | 122x40 | 78 | no |
-| `cmd_bundles` | `/bundles` | 122x40 | 24 | no |
+| `cmd_bundles` | `/bundles` | 122x40 | 0 | yes |
 | `cmd_memory` | `/memory` | 122x40 | 20 | no |
 | `cmd_plugins` | `/plugins` | 122x40 | 14 | no |
-| `cmd_platforms` | `/platforms` | 122x40 | 42 | no |
+| `cmd_platforms` | `/platforms` | 122x40 | 2 | no |
 | `cmd_diff` | `/diff` | 122x40 | 0 | yes |
 | `cmd_diff_stat` | `/diff --stat` | 122x40 | 0 | yes |
 | `cmd_reasoning` | `/reasoning` | 122x40 | 0 | yes |

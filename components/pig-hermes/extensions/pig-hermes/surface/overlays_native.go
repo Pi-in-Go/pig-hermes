@@ -184,7 +184,6 @@ func formatUpstreamToolsLines(tools []sdk.ToolInfo, activeSet map[string]bool) [
 		rule,
 		"|" + strings.Repeat(" ", leftPad) + title + strings.Repeat(" ", rightPad) + "|",
 		rule,
-		"",
 	}
 	for _, sec := range sections {
 		entries := bySection[sec]
@@ -193,9 +192,8 @@ func formatUpstreamToolsLines(tools []sdk.ToolInfo, activeSet map[string]bool) [
 		for _, e := range entries {
 			lines = append(lines, fmt.Sprintf("    * %-20s - %s", e.name, e.desc))
 		}
-		lines = append(lines, "")
 	}
-	lines = append(lines, fmt.Sprintf("  Total: %d tools  ヽ(^o^)ノ", total))
+	lines = append(lines, "", fmt.Sprintf("  Total: %d tools  ヽ(^o^)ノ", total))
 	return lines
 }
 

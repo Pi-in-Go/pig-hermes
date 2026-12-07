@@ -1286,3 +1286,45 @@ func TestEmptyStartupBannerSetupRequiredVsWelcomeAndHermesHome(t *testing.T) {
 		t.Fatalf("active model must not show Setup Required, got:\n%s", plain)
 	}
 }
+
+func TestRound5TurnParityRendering(t *testing.T) {
+	p := paletteFromTheme(&fe.Theme{})
+	// 1. Thinking collapses by default matching upstream thinking.tsx:741.
+	th := fe.Thinking{Text: "Checking notes.txt before patching."}
+	thLines := renderThinkingNode(th, 100, p)
+	if len(thLines) != 1 || !strings.Contains(stripANSI(thLines[0]), "▸ Thinking") {
+		t.Fatalf("expected single collapsed Thinking line, got %#v", thLines)
+	}
+
+	// 2. Shell compound summary, todo_list planning count, and bare Clarify preview.
+	if got := hermesToolArgPreview(fe.ToolCard{Name: "terminal", Arguments: map[string]any{"command": "sleep 4 && echo MID_OK"}}); got != "sleep 4 + 1 command" {
+		t.Fatalf("shell preview = %q, want %q", got, "sleep 4 + 1 command")
+	}
+	if got := hermesToolArgPreview(fe.ToolCard{Name: "todo_list", Arguments: map[string]any{"todos": []any{map[string]any{"id": "1"}, map[string]any{"id": "2"}}}}); got != "planning 2 task(s)" {
+		t.Fatalf("todo_list preview = %q, want %q", got, "planning 2 task(s)")
+	}
+	if got := hermesToolArgPreview(fe.ToolCard{Name: "clarify", Arguments: map[string]any{"question": "Pick one"}}); got != "" {
+		t.Fatalf("clarify preview = %q, want empty", got)
+	}
+
+	// 3. Long inline diff header wraps onto two lines instead of truncating b/<path>.
+	longPath := "/private/var/folders/_l/very-long-temp-directory-path/work/notes.txt"
+	diffLines := renderUpstreamInlineDiff(longPath, "@@ -1,1 +1,1 @@\n-beta\n+BETA\n", 90, p)
+	if len(diffLines) < 2 || !strings.Contains(stripANSI(diffLines[0]), "→") || !strings.Contains(stripANSI(diffLines[1]), "b/") {
+		t.Fatalf("expected wrapped a/→ and b/ diff header lines, got %#v", diffLines)
+	}
+
+	// 4. Outer host overlay frame stripped when inner component already uses ╔...╗.
+	wrapped := []string{
+		"┌ Approval Required ─────────┐",
+		"│╔═ ⚠ approval required ═════│",
+		"│║ rm -rf /tmp/x             │",
+		"│╚═══════════════════════════│",
+		"│                            │",
+		"└────────────────────────────┘",
+	}
+	unwrapped := stripOuterHostBoxIfDoubleFramed(wrapped)
+	if len(unwrapped) != 3 || !strings.Contains(unwrapped[0], "╔═") {
+		t.Fatalf("expected 3 unwrapped double-bordered lines, got %#v", unwrapped)
+	}
+}

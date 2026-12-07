@@ -199,7 +199,7 @@ func (c *approvalPromptComponent) Render(width int) []string {
 				lines = append(lines, boxRow(text+"  "+opt.label+approvalANSIReset))
 			}
 		}
-		hint := fmt.Sprintf("↑/↓ or j/k move · 1-%d select · Enter confirm · Esc deny", len(opts))
+		hint := fmt.Sprintf("↑/↓ select · Enter confirm · 1-%d quick pick · Esc/Ctrl+C deny", len(opts))
 		if totalLines > approvalLinesPerPage {
 			hint = "v page · " + hint
 		}
