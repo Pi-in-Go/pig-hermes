@@ -11,6 +11,7 @@ import (
 	"time"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 )
@@ -52,6 +53,13 @@ func (s *state) maxReadChars() int {
 		return s.cfg.MaxReadChars
 	}
 	return defaultMaxReadChars
+}
+func (s *state) checkpointsEnabled() bool {
+	if s.cfg == nil || s.cfg.Raw == nil {
+		return true
+	}
+	v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["checkpoints.enabled"]))
+	return v != "false" && v != "0" && v != "off" && v != "no"
 }
 
 func (s *state) maxLineLength() int {
@@ -125,6 +133,12 @@ func Register(ext *sdk.Extension, cfg *config.Config) {
 	ext.RegisterTool(st.writeFileToolDef())
 	ext.RegisterTool(st.patchToolDef())
 	ext.RegisterTool(st.searchFilesToolDef())
+	ext.OnEvent(sdk.EventTurnStart, func(_ sdk.Context, _ map[string]any) (any, error) {
+		if mgr := checkpoints.Default(); mgr != nil {
+			mgr.ResetTurn()
+		}
+		return nil, nil
+	})
 }
 
 func resolvePath(cwd, raw string) (string, error) {

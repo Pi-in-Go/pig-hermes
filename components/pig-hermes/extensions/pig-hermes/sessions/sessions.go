@@ -90,6 +90,13 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config) {
 		handleToolExecutionEndUsage(ctx, data)
 		return nil, nil
 	})
+	if cfg != nil && cfg.IsYolo() {
+		FreezeLaunchYolo(true)
+	}
+	ext.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
+		RestoreSessionYolo(ctx, cfg)
+		return nil, nil
+	})
 }
 
 func sessionSearchSchema() sdk.Schema {

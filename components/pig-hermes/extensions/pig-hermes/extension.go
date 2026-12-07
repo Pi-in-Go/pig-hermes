@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
@@ -32,6 +33,9 @@ func Extension() *sdk.Extension {
 	} else {
 		p = paths.ResolveProfilePaths("")
 		cfg, _ = config.Load(p.ConfigFile, p.EnvFile)
+	}
+	if p.Home != "" {
+		checkpoints.SetDefault(checkpoints.NewManager(p.Home))
 	}
 	memStore := memory.NewStore(p.MemoriesDir, cfg.MemoryLimit, cfg.UserLimit)
 

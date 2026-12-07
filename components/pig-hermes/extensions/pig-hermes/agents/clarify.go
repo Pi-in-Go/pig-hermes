@@ -24,14 +24,14 @@ func registerClarifyTool(ext *sdk.Extension) {
 	ext.RegisterTool(sdk.ToolDefinition{
 		Name:          "clarify",
 		Label:         "Clarify",
-		Description:   "Ask the user a clarifying question (multiple-choice or open-ended). In headless/non-interactive mode, returns a structured notice without blocking.",
-		PromptSnippet: "Ask the user a clarifying question with optional choices using clarify.",
+		Description:   "Ask the user one or more clarifying questions (multiple-choice or open-ended). Supports single `question` or multi-question `questions` batch. In headless/non-interactive mode, returns a structured notice without blocking.",
+		PromptSnippet: "Ask the user clarifying question(s) with optional choices using clarify.",
 		Parameters: sdk.Schema{
 			"type": "object",
 			"properties": map[string]any{
 				"question": map[string]any{
 					"type":        "string",
-					"description": "The question to ask the user.",
+					"description": "The question to ask the user (for single-question mode).",
 				},
 				"choices": map[string]any{
 					"type":        "array",
@@ -46,8 +46,22 @@ func registerClarifyTool(ext *sdk.Extension) {
 					"type":        "string",
 					"description": "Optional default answer used as placeholder or fallback in non-interactive mode.",
 				},
+				"questions": map[string]any{
+					"type":        "array",
+					"description": "Optional batch of structured clarifying questions (each with id, question, choices, allow_multiple, default).",
+					"items": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"id":             map[string]any{"type": "string"},
+							"question":       map[string]any{"type": "string"},
+							"choices":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+							"allow_multiple": map[string]any{"type": "boolean"},
+							"default":        map[string]any{"type": "string"},
+						},
+						"required": []string{"question"},
+					},
+				},
 			},
-			"required": []string{"question"},
 		},
 		Execute: func(ctx sdk.Context, params map[string]any) (any, error) {
 			return executeClarify(ctx, params), nil
@@ -56,6 +70,62 @@ func registerClarifyTool(ext *sdk.Extension) {
 }
 
 func executeClarify(ui clarifyUI, params map[string]any) sdk.ToolResult {
+	// Multi-question batch mode (matching upstream clarify_tool.py).
+	if rawQs, ok := params["questions"].([]any); ok && len(rawQs) > 0 {
+		return executeClarifyBatch(ui, rawQs)
+	}
+	return executeClarifySingle(ui, params)
+}
+
+func executeClarifyBatch(ui clarifyUI, rawQs []any) sdk.ToolResult {
+	answers := make([]map[string]any, 0, len(rawQs))
+	allAnswered := true
+	anyCancelled := false
+	for idx, item := range rawQs {
+		qMap, ok := item.(map[string]any)
+		if !ok {
+			return errorResult(fmt.Sprintf("clarify: questions[%d] must be an object", idx))
+		}
+		res := executeClarifySingle(ui, qMap)
+		if res.IsError {
+			return res
+		}
+		var entry map[string]any
+		if m, ok := res.Details.(map[string]any); ok {
+			entry = make(map[string]any, len(m)+1)
+			for k, v := range m {
+				entry[k] = v
+			}
+		} else {
+			entry = map[string]any{}
+		}
+		if id := strings.TrimSpace(paramString(qMap, "id")); id != "" {
+			entry["id"] = id
+		} else {
+			entry["id"] = fmt.Sprintf("q%d", idx+1)
+		}
+		if ans, _ := entry["answered"].(bool); !ans {
+			allAnswered = false
+		}
+		if out, _ := entry["outcome"].(string); out == "cancelled" {
+			anyCancelled = true
+		}
+		answers = append(answers, entry)
+	}
+	outcome := "submitted"
+	if ui == nil || !ui.HasUI() {
+		outcome = "non_interactive"
+	} else if anyCancelled {
+		outcome = "cancelled"
+	}
+	return jsonResult(map[string]any{
+		"outcome":  outcome,
+		"answered": allAnswered,
+		"answers":  answers,
+	}, false)
+}
+
+func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 	question := strings.TrimSpace(paramString(params, "question"))
 	if question == "" {
 		return errorResult("clarify requires a non-empty 'question'")

@@ -32,9 +32,9 @@
 
 
 
- ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
+ ─ ready │ gpt 6.1 sol │ 1s                                                            ─ …/fleet-parity/pig-hermes/work
  ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
- ║ Select provider (step 1/2) · Current: gpt-6.1-sol                                                                  ║
+ ║ Select provider (step 1/3) · Current: gpt-6.1-sol                                                                  ║
  ║   1. * github-copilot · 33 models                                                                                  ║
  ║ ↑↓ navigate · Enter select · Esc cancel (1/1)                                                                      ║
  ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

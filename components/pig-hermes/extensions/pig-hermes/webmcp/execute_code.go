@@ -11,6 +11,8 @@ import (
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/binutil"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/plugins"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,6 +71,11 @@ func registerExecuteCodeTool(ext *sdk.Extension, cfg *config.Config) {
 			"required": []string{"code"},
 		},
 		Execute: func(sdkCtx sdk.Context, params map[string]any) (any, error) {
+			if code := stringParam(params, "code"); strings.TrimSpace(code) != "" {
+				if ok, denyReason := plugins.CheckExecuteCodeGuard(sdkCtx, cfg, code); !ok {
+					return toolErrorResult(denyReason), nil
+				}
+			}
 			timeoutSec, err := intParam(params, "timeout", defaultExecTimeoutSec)
 			if err != nil {
 				return toolErrorResult(fmt.Sprintf("execute_code: %v", err)), nil
@@ -81,12 +88,20 @@ func registerExecuteCodeTool(ext *sdk.Extension, cfg *config.Config) {
 			}
 			ctx, cancel := contextFromSDK(sdkCtx, time.Duration(timeoutSec)*time.Second)
 			defer cancel()
-			return handleExecuteCode(ctx, params, timeoutSec, maxOutputBytes(cfg)), nil
+			var toggle *bool
+			if cfg != nil {
+				toggle = cfg.RedactSecrets
+			}
+			return handleExecuteCodeWithRedact(ctx, params, timeoutSec, maxOutputBytes(cfg), toggle), nil
 		},
 	})
 }
 
 func handleExecuteCode(ctx context.Context, params map[string]any, timeoutSec, maxBytes int) sdk.ToolResult {
+	return handleExecuteCodeWithRedact(ctx, params, timeoutSec, maxBytes, nil)
+}
+
+func handleExecuteCodeWithRedact(ctx context.Context, params map[string]any, timeoutSec, maxBytes int, redactToggle *bool) sdk.ToolResult {
 	code := stringParam(params, "code")
 	if strings.TrimSpace(code) == "" {
 		return toolErrorResult("execute_code: code is required")
@@ -173,8 +188,9 @@ func handleExecuteCode(ctx context.Context, params map[string]any, timeoutSec, m
 	duration := time.Since(start).Seconds()
 	stdoutText, stdoutTrunc, spillPath, spillCapped := stdoutBuf.Result()
 	stderrText, stderrTrunc := stderrBuf.Result()
+	stdoutText = safety.RedactCodeOutput(stdoutText, redactToggle)
+	stderrText = safety.RedactCodeOutput(stderrText, redactToggle)
 	truncated := stdoutTrunc || stderrTrunc
-
 	result := CodeExecResult{
 		Status:          "ok",
 		Language:        lang,

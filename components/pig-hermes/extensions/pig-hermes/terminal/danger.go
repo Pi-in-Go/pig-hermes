@@ -163,61 +163,150 @@ func normalizeCommandForDangerCheck(command string) string {
 	return strings.TrimSpace(s)
 }
 
-// checkDangerousCommand classifies a shell command.
+// checkDangerousCommand classifies a shell command using upstream's full hardline +
+// dangerous detection pipeline (approval_rules.go + approval_parse.go).
 // Returns (reason, hardline). Empty reason means the command is not flagged.
 func checkDangerousCommand(command string) (string, bool) {
-	normalized := normalizeCommandForDangerCheck(command)
-	if normalized == "" {
+	if strings.TrimSpace(command) == "" {
 		return "", false
 	}
-	for _, rule := range dangerousCommandRules {
-		if rule.re.MatchString(normalized) {
-			return rule.description, rule.hardline
-		}
-	}
-	return "", false
+	primary, _, hardline := detectAllFindings(command)
+	return primary, hardline
 }
 
-// hasCompoundShellOperators reports whether command contains unquoted shell
-// chaining, redirection, or subshell operators (;, &, |, <, >, `, $().
-// Matches upstream tools/approval_floors.py so compound commands cannot bypass
-// dangerous-command checks via command_allowlist.
-func hasCompoundShellOperators(command string) bool {
-	var inSingle, inDouble, escaped bool
-	for i := range len(command) {
-		ch := command[i]
-		if escaped {
-			escaped = false
-			continue
-		}
-		if ch == '\\' && !inSingle {
-			escaped = true
-			continue
-		}
-		if ch == '\'' && !inDouble {
-			inSingle = !inSingle
-			continue
-		}
-		if ch == '"' && !inSingle {
-			inDouble = !inDouble
-			continue
-		}
-		if inSingle {
-			continue
-		}
-		// Backtick and $(...) expand even inside double quotes in POSIX shells.
-		if ch == '`' || (ch == '$' && i+1 < len(command) && command[i+1] == '(') {
+var (
+	reinterpretedArgRe   = regexp.MustCompile(`(?:^|[ \t])(?:-[^-\s]*[ce]|--(?:command|eval))(?:[= \t]|$)`)
+	subscriptAssignRe    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\[.*\]\+?=$`)
+	subscriptBuiltinsMap = map[string]string{
+		"test": "-v", "[": "-v", "[[": "", "printf": "-v",
+		"unset": "", "read": "", "declare": "", "typeset": "", "local": "", "let": "",
+	}
+)
+
+func isShellControlChar(ch byte) bool {
+	switch ch {
+	case '\n', '\r', ';', '&', '|', '<', '>', '`', '$', '(', ')':
+		return true
+	}
+	return false
+}
+
+func evaluatesQuotedSubscript(command string) bool {
+	joined := lineContinuationRe.ReplaceAllString(command, "")
+	words := splitShellWordsSimple(strings.TrimSpace(joined))
+	if len(words) == 0 {
+		return false
+	}
+	dequoted := make([]string, len(words))
+	for i, w := range words {
+		dequoted[i] = stripWordQuotesAndEscapes(w)
+	}
+	for len(dequoted) > 0 {
+		w := dequoted[0]
+		if subscriptAssignRe.MatchString(w) {
 			return true
 		}
-		if inDouble {
-			continue
+		switch w {
+		case "builtin", "command", "time", "!":
+			dequoted = dequoted[1:]
+			for w != "!" && len(dequoted) > 0 && strings.HasPrefix(dequoted[0], "-") {
+				dequoted = dequoted[1:]
+			}
+		default:
+			if envAssignWordRe.MatchString(w) {
+				dequoted = dequoted[1:]
+			} else {
+				goto checkBuiltin
+			}
 		}
-		switch ch {
-		case ';', '&', '|', '<', '>', '\n', '\r':
+	}
+checkBuiltin:
+	if len(dequoted) == 0 {
+		return false
+	}
+	req, ok := subscriptBuiltinsMap[dequoted[0]]
+	if !ok {
+		return false
+	}
+	if req == "" {
+		return true
+	}
+	for _, arg := range dequoted[1:] {
+		if strings.HasPrefix(arg, req) || matchAllowlistGlob(arg, req) {
 			return true
 		}
 	}
 	return false
+}
+
+// hasCompoundShellOperators reports whether command is too compound for command_allowlist.
+// Matches upstream tools/approval_floors.py:_has_allowlist_shell_operator:
+//   - rejects unquoted ; & | < > \n \r ` $(
+//   - rejects double-quoted $ or `
+//   - rejects unterminated quotes
+//   - expands ANSI-C $'...' first so quote tracking matches bash
+//   - rejects quoted/escaped control chars when paired with -c/-e/--command/--eval,
+//     subscript-evaluating builtins (test -v, [[, printf -v, declare, ...), or unquoted ${/$[/{.
+func hasCompoundShellOperators(command string) bool {
+	cmd := expandAnsiCQuotes(command)
+	var quote byte
+	hasReinterpretable := false
+	paramExpansion := false
+	testVMode := evaluatesQuotedSubscript(cmd)
+
+	n := len(cmd)
+	for i := 0; i < n; {
+		ch := cmd[i]
+		if ch == '\\' && quote != '\'' {
+			if i+1 < n && isShellControlChar(cmd[i+1]) {
+				hasReinterpretable = true
+			}
+			i += 2
+			continue
+		}
+		if quote != 0 {
+			if ch == quote {
+				quote = 0
+			} else if quote == '"' && (ch == '`' || ch == '$') {
+				return true
+			} else if isShellControlChar(ch) {
+				hasReinterpretable = true
+			}
+			i++
+			continue
+		}
+		if ch == '\'' || ch == '"' {
+			quote = ch
+			i++
+			continue
+		}
+		if ch == '$' {
+			if i+1 < n && cmd[i+1] == '(' {
+				return true
+			}
+			if i+1 < n && (cmd[i+1] == '{' || cmd[i+1] == '[') {
+				paramExpansion = true
+			}
+			i++
+			continue
+		}
+		if ch == '{' {
+			paramExpansion = true
+			i++
+			continue
+		}
+		if isShellControlChar(ch) && ch != '(' && ch != ')' {
+			return true
+		}
+		i++
+	}
+	if quote != 0 {
+		return true
+	}
+	if (testVMode || paramExpansion) && hasReinterpretable {
+		return true
+	}
+	return hasReinterpretable && reinterpretedArgRe.MatchString(cmd)
 }
 
 // normalizeApprovalPattern returns a stable key for session/permanent allowlist storage.
@@ -595,20 +684,26 @@ func appendCommandAllowlist(configFile, pattern string) error {
 	return os.Rename(tmpName, configFile)
 }
 
-// isCommandAllowlisted checks sessionApproved (exact normalized match) first,
-// then live disk command_allowlist. Compound commands always return false.
-func isCommandAllowlisted(command string, sessionApproved map[string]bool, configFile string) bool {
+// matchingAllowlistEntry returns the matching command_allowlist entry (or ""), and its scope.
+func matchingAllowlistEntry(command string, sessionApproved map[string]bool, configFile string) (rule string, scope string) {
 	normCmd := normalizeApprovalPattern(command)
 	if normCmd == "" || hasCompoundShellOperators(normCmd) {
-		return false
+		return "", ""
 	}
 	if sessionApproved[normCmd] {
-		return true
+		return normCmd, "session"
 	}
 	for _, pat := range loadCommandAllowlist(configFile) {
 		if matchesAllowlistEntry(normCmd, pat) {
-			return true
+			return pat, "allowlist"
 		}
 	}
-	return false
+	return "", ""
+}
+
+// isCommandAllowlisted checks sessionApproved (exact normalized match) first,
+// then live disk command_allowlist. Compound commands always return false.
+func isCommandAllowlisted(command string, sessionApproved map[string]bool, configFile string) bool {
+	_, scope := matchingAllowlistEntry(command, sessionApproved, configFile)
+	return scope != ""
 }

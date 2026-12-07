@@ -52,16 +52,21 @@ func (f *hermesFrontend) Open(env fe.Env) (fe.Session, error) {
 		cols = 80
 	}
 	s := &session{
-		env:          env,
-		cols:         cols,
-		rows:         rows,
-		theme:        defaultPalette(),
-		mainNodes:    make([]treeNode, 0, 16),
-		dockNodes:    make([]treeNode, 0, 6),
-		overlays:     make([]treeNode, 0, 2),
-		startedAt:    time.Now(),
-		placeholder:  pickHermesPlaceholder(),
-		sessionCount: countLocalSessions(env.Getenv),
+		env:             env,
+		cols:            cols,
+		rows:            rows,
+		theme:           defaultPalette(),
+		colorPolicy:     resolveTerminalColorPolicy(env.Getenv),
+		syncOutput:      isSynchronizedOutputSupported(env.Getenv),
+		mouseMode:       MouseModeButtons,
+		mainNodes:       make([]treeNode, 0, 16),
+		dockNodes:       make([]treeNode, 0, 6),
+		overlays:        make([]treeNode, 0, 2),
+		sectionExpanded: make(map[string]bool),
+		inputSel:        inputSelection{anchor: -1},
+		startedAt:       time.Now(),
+		placeholder:     pickHermesPlaceholder(),
+		sessionCount:    countLocalSessions(env.Getenv),
 	}
 	s.enterAltScreenLocked()
 	s.stopResize = watchResize(func() {
@@ -120,9 +125,29 @@ type session struct {
 	closed     bool
 	stopResize func()
 
+	// Terminal capability policy (ui-ink color clamping, DEC 2026 gating, mouse presets).
+	colorPolicy terminalColorPolicy
+	syncOutput  bool
+	mouseMode   MouseTrackingMode
+
 	// Transcript viewport scroll state (lines scrolled up from bottom).
 	scrollOffset int
 	maxScroll    int
+
+	// Rendered viewport tracking for mouse hit-testing, selection, hyperlinks, and toggles.
+	lastComposed      []string
+	lastPlainRows     []string
+	lastSoftWrap      []bool
+	lastNoSelectLeft  []int
+	lastToggleHits    []toggleHitbox
+	lastTranscriptH   int
+	lastComposerStart int
+	lastComposerRows  int
+	sectionExpanded   map[string]bool
+	transcriptSel     transcriptSelection
+	inputSel          inputSelection
+	rewind            RewindBrowseState
+	lastEscAt         time.Time
 
 	// Active inline FormCard interaction state.
 	form formState
@@ -181,7 +206,18 @@ func (s *session) mouseEnabled() bool {
 	if s.env.Getenv != nil && s.env.Getenv("PIG_HERMES_NO_MOUSE") == "1" {
 		return false
 	}
-	return true
+	return s.mouseMode != MouseModeOff
+}
+
+func (s *session) mouseClicksDisabled() bool {
+	return envBoolOn(getenvOrOS(s.env.Getenv, "HERMES_TUI_DISABLE_MOUSE_CLICKS"))
+}
+
+func (s *session) setMouseModeLocked(mode MouseTrackingMode) {
+	s.mouseMode = mode
+	if s.inAltScr && s.env.Out != nil {
+		_, _ = io.WriteString(s.env.Out, switchMouseTrackingSequence(mode))
+	}
 }
 
 func (s *session) enterAltScreenLocked() {
@@ -190,7 +226,7 @@ func (s *session) enterAltScreenLocked() {
 	}
 	seq := "\x1b[?1049h\x1b[?7l\x1b[2J\x1b[H"
 	if s.mouseEnabled() {
-		seq += "\x1b[?1000h\x1b[?1006h"
+		seq += switchMouseTrackingSequence(s.mouseMode)
 	}
 	_, _ = io.WriteString(s.env.Out, seq)
 	s.inAltScr = true
@@ -202,7 +238,7 @@ func (s *session) leaveAltScreenLocked() {
 	}
 	seq := ""
 	if s.mouseEnabled() {
-		seq += "\x1b[?1006l\x1b[?1000l"
+		seq += decDisableMouseAll
 	}
 	seq += "\x1b[?7h\x1b[?25h\x1b[?1049l"
 	_, _ = io.WriteString(s.env.Out, seq)
@@ -270,6 +306,52 @@ func (s *session) HandleInput(data string) bool {
 			return true
 		}
 	}
+	// RewindBrowse active bar navigation (Esc Esc on empty idle composer).
+	if s.rewind.Active {
+		if handled, post := s.handleRewindInputLocked(data); handled {
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			if post != nil {
+				post()
+			}
+			return true
+		}
+	}
+
+	// Double-Esc on an idle, empty composer opens RewindBrowse when user prompts exist.
+	if tui.MatchesKey(data, tui.Key.Escape) {
+		if ed, hasEd := s.findEditorLocked(); hasEd && ed.Text == "" && !s.transcriptSel.hasSelection() {
+			if _, busy := s.findWorkingLocked(); !busy {
+				now := time.Now()
+				if !s.lastEscAt.IsZero() && now.Sub(s.lastEscAt) <= 500*time.Millisecond {
+					s.lastEscAt = time.Time{}
+					if targets := s.collectUserPromptsLocked(); len(targets) > 0 {
+						s.rewind = RewindBrowseState{
+							Active:  true,
+							Targets: targets,
+							Idx:     len(targets) - 1,
+						}
+						_ = s.paintLocked()
+						s.mu.Unlock()
+						return true
+					}
+				} else {
+					s.lastEscAt = now
+				}
+			}
+		}
+	}
+
+	// SGR mouse press/drag/release (selection, click-to-toggle, hyperlinks, composer click/right-click).
+	if ev, ok := parseSGRMouse(data); ok {
+		if handled, post := s.handleMouseInputLocked(ev); handled {
+			s.mu.Unlock()
+			if post != nil {
+				post()
+			}
+			return true
+		}
+	}
 
 	// Transcript scrolling: PgUp/PgDn, Shift+Up/Shift+Down, End (when scrolled & editor empty),
 	// and SGR/X10 mouse wheel events.
@@ -287,6 +369,15 @@ func (s *session) HandleInput(data string) bool {
 		}
 		_ = s.paintLocked()
 		s.mu.Unlock()
+		return true
+	}
+
+	// Composer selection (Shift+arrows), redo (Ctrl+Y / Ctrl+Shift+Z), paste hotkeys, paste chip expansion.
+	if handled, post := s.handleComposerKeyInputLocked(data); handled {
+		s.mu.Unlock()
+		if post != nil {
+			post()
+		}
 		return true
 	}
 

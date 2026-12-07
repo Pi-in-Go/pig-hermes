@@ -298,7 +298,7 @@ def main():
     repo = Path(__file__).resolve().parents[3]
     pigeq_bin = os.environ.get("PIGEQ_BIN", str(repo / "dist/bin/pigeq"))
     pig_hermes_bin = os.environ.get("PIG_HERMES_BIN", str(repo / "dist/bin/pig-hermes"))
-    hermes_bin = os.environ.get("HERMES_UPSTREAM_BIN", "/Users/kinsy/work/hermes-upstream/.venv/bin/hermes")
+    hermes_bin = os.environ.get("HERMES_UPSTREAM_BIN", "~/work/hermes-upstream/.venv/bin/hermes")
 
     if not os.path.isfile(hermes_bin):
         print(f"[SKIP] upstream hermes binary not found at {hermes_bin}")

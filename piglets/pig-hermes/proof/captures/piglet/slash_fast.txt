@@ -1,0 +1,40 @@
+
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
+ ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
+ ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
+ ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
+ ☤ PiG-Hermes · Messenger of the Digital Gods
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                    Welcome                                                     │
+ │                                                                                                                │
+ │ Session ready on gpt-6.1-sol · /private/tmp/fleet-parity/pig-hermes/work                                       │
+ │                                                                                                                │
+ │ Actions                                                                                                        │
+ │ /setup          configure provider, model, skin, or inspect ~/.hermes                                          │
+ │ /skin           switch among Hermes skins and palettes                                                         │
+ │ /memory         inspect or update bounded MEMORY.md & USER.md                                                  │
+ │ /model          pick a model or thinking effort level                                                          │
+ │ /status         inspect session metrics, skills, and context                                                   │
+ │ /help           browse all commands and shortcuts                                                              │
+ │ Ctrl+C          exit the session                                                                               │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ─ ready │ gpt 6.1 sol │ 1s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯ /fast status

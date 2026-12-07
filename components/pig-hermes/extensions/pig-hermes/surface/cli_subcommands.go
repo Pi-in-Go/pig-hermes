@@ -520,10 +520,12 @@ func runDoctorSubcommand(env clihook.Env, _ []string) int {
 
 	fmt.Fprintf(out, "Hermes Doctor (%s, upstream %s)\n", p.ProfileName, config.UpstreamVersion)
 
-	// 1. Config file & v0.23.6 deprecation/migration checks
+	// 1. Config file & deprecation/migration checks
+	var loadedCfg *config.Config
 	if _, err := os.Stat(p.ConfigFile); err == nil {
 		fmt.Fprintf(out, "  [OK]   config: %s\n", p.ConfigFile)
 		if cfg, loadErr := config.Load(p.ConfigFile, p.EnvFile); loadErr == nil && cfg != nil {
+			loadedCfg = cfg
 			for _, w := range cfg.CheckDeprecations() {
 				fmt.Fprintf(out, "  [WARN] %s\n", w.Message)
 			}
@@ -531,7 +533,6 @@ func runDoctorSubcommand(env clihook.Env, _ []string) int {
 	} else {
 		fmt.Fprintf(out, "  [INFO] config: %s (not found; using defaults)\n", p.ConfigFile)
 	}
-	// 2. Memories dir
 	if info, err := os.Stat(p.MemoriesDir); err == nil && info.IsDir() {
 		fmt.Fprintf(out, "  [OK]   memories dir: %s\n", p.MemoriesDir)
 	} else {
@@ -568,7 +569,12 @@ func runDoctorSubcommand(env clihook.Env, _ []string) int {
 		}
 	}
 
-	// 6. Plugin-moved messaging platforms note (v0.23.6)
+	// 6. Extended upstream doctor checks (.env perms, state.db, checkpoints, profiles, retired keys, MCP security, plugins)
+	if rc := runExtendedDoctorChecks(p, loadedCfg, out); rc != 0 {
+		exitCode = rc
+	}
+
+	// 7. Plugin-moved messaging platforms note (v0.23.6)
 	fmt.Fprintf(out, "  [INFO] messaging plugins: Feishu/Lark, QQ Bot, DingTalk, and Weixin run as plugins (moved out of core in %s)\n", config.UpstreamVersion)
 
 	return exitCode

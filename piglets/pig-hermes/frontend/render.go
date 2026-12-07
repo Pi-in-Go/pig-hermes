@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -470,6 +471,20 @@ func composerHighlightMask(runes []rune) []bool {
 	mask := make([]bool, n)
 	i := 0
 	for i < n {
+		// Highlight collapsed paste/image chips `[[ ... ]]`.
+		if i+1 < n && runes[i] == '[' && runes[i+1] == '[' {
+			j := i + 2
+			for j+1 < n && !(runes[j] == ']' && runes[j+1] == ']') {
+				j++
+			}
+			if j+1 < n && runes[j] == ']' && runes[j+1] == ']' {
+				for k := i; k <= j+1; k++ {
+					mask[k] = true
+				}
+				i = j + 2
+				continue
+			}
+		}
 		atBoundary := i == 0 || runes[i-1] == ' ' || runes[i-1] == '\t' || runes[i-1] == '\n'
 		if atBoundary && (runes[i] == '/' || runes[i] == '@') {
 			start := i
@@ -502,7 +517,7 @@ func composerHighlightMask(runes []rune) []bool {
 	return mask
 }
 
-func renderComposerSegment(runes []rune, mask []bool, start, end int, p palette) string {
+func renderComposerSegmentWithSel(runes []rune, mask []bool, start, end int, lineBaseRune int, selLo, selHi int, hasSel bool, p palette) string {
 	if start >= end {
 		return ""
 	}
@@ -510,12 +525,20 @@ func renderComposerSegment(runes []rune, mask []bool, start, end int, p palette)
 	i := start
 	for i < end {
 		hl := mask[i]
+		absI := lineBaseRune + i
+		inSel := hasSel && absI >= selLo && absI < selHi
 		j := i + 1
-		for j < end && mask[j] == hl {
+		for j < end {
+			absJ := lineBaseRune + j
+			if mask[j] != hl || (hasSel && absJ >= selLo && absJ < selHi) != inSel {
+				break
+			}
 			j++
 		}
 		chunk := string(runes[i:j])
-		if hl {
+		if inSel {
+			b.WriteString("\x1b[7m" + chunk + "\x1b[27m")
+		} else if hl {
 			b.WriteString(fg(p.accent, chunk))
 		} else {
 			b.WriteString(fg(p.text, chunk))
@@ -528,6 +551,10 @@ func renderComposerSegment(runes []rune, mask []bool, start, end int, p palette)
 // renderComposer renders Hermes's borderless `❯ ` composer (or `$ ` in bash mode)
 // and returns the rendered lines plus the caret's (row, col) offset within those lines.
 func renderComposerWithCursor(ed fe.Editor, width int, p palette, defaultPlaceholder string) ([]string, int, int) {
+	return renderComposerWithCursorAndSel(ed, width, p, defaultPlaceholder, 0, 0, false)
+}
+
+func renderComposerWithCursorAndSel(ed fe.Editor, width int, p palette, defaultPlaceholder string, selLo, selHi int, hasSel bool) ([]string, int, int) {
 	if width < 6 {
 		width = 6
 	}
@@ -609,11 +636,11 @@ func renderComposerWithCursor(ed fe.Editor, width int, p palette, defaultPlaceho
 			var rendered string
 			if hasCursor && localCursor >= ch.start && (localCursor < ch.end || (isLastChunk && localCursor == ch.end)) {
 				col := localCursor - ch.start
-				before := renderComposerSegment(runes, mask, ch.start, ch.start+col, p)
+				before := renderComposerSegmentWithSel(runes, mask, ch.start, ch.start+col, runePos, selLo, selHi, hasSel, p)
 				var cur, after string
 				if ch.start+col < ch.end {
 					cur = "\x1b[7m" + string(runes[ch.start+col]) + "\x1b[27m"
-					after = renderComposerSegment(runes, mask, ch.start+col+1, ch.end, p)
+					after = renderComposerSegmentWithSel(runes, mask, ch.start+col+1, ch.end, runePos, selLo, selHi, hasSel, p)
 				} else {
 					cur = "\x1b[7m \x1b[27m"
 				}
@@ -621,7 +648,7 @@ func renderComposerWithCursor(ed fe.Editor, width int, p palette, defaultPlaceho
 				curRow = visualRow
 				curCol = 3 + visibleWidth(string(runes[ch.start:ch.start+col]))
 			} else {
-				rendered = renderComposerSegment(runes, mask, ch.start, ch.end, p)
+				rendered = renderComposerSegmentWithSel(runes, mask, ch.start, ch.end, runePos, selLo, selHi, hasSel, p)
 			}
 			out = append(out, prefix+rendered)
 			visualRow++
@@ -1305,9 +1332,15 @@ func estimateToolCardTokens(tc fe.ToolCard) int {
 //     `totalTokensLabel = tokenCount > 0 && toolTokenCount > 0`).
 //   - Followed by `└─ Response` + inline diff for patch edits.
 func renderToolTrailGroup(thinking *fe.Thinking, cards []fe.ToolCard, width int, p palette) []string {
+	lines, _ := renderToolTrailGroupToggleable("group", thinking, cards, width, p, nil)
+	return lines
+}
+
+func renderToolTrailGroupToggleable(groupID string, thinking *fe.Thinking, cards []fe.ToolCard, width int, p palette, overrides map[string]bool) ([]string, map[int]string) {
 	if thinking == nil && len(cards) == 0 {
-		return nil
+		return nil, nil
 	}
+	toggles := make(map[int]string)
 	const mutedGold = "#B8860B"
 	var out []string
 
@@ -1354,7 +1387,15 @@ func renderToolTrailGroup(thinking *fe.Thinking, cards []fe.ToolCard, width int,
 			if thinkTokens > 0 {
 				suffix = "  " + fgSeq(p.muted) + fmt.Sprintf("~%s tokens", fmtCompactCount(thinkTokens))
 			}
-			if thinking.Hidden || strings.TrimSpace(thinking.Text) == "" {
+			thinkKey := "thinking:" + groupID
+			thinkExpanded := !thinking.Hidden && strings.TrimSpace(thinking.Text) != ""
+			if overrides != nil {
+				if v, ok := overrides[thinkKey]; ok {
+					thinkExpanded = v && strings.TrimSpace(thinking.Text) != ""
+				}
+			}
+			toggles[len(out)] = thinkKey
+			if !thinkExpanded {
 				row := " \x1b[2m" + fgSeq(mutedGold) + topBranch + fgSeq(p.accent) + "▸ " + fgSeq(mutedGold) + "Thinking" + suffix + resetAll
 				out = append(out, truncateANSI(row, width))
 			} else {
@@ -1372,13 +1413,33 @@ func renderToolTrailGroup(thinking *fe.Thinking, cards []fe.ToolCard, width int,
 			}
 
 		case panelTools:
+			toolsKey := "tools:" + groupID
+			toolsExpanded := true
+			if overrides != nil {
+				if v, ok := overrides[toolsKey]; ok {
+					toolsExpanded = v
+				}
+			}
 			toolSuffix := ""
 			if toolTokens > 0 {
 				toolSuffix = "  " + fgSeq(p.muted) + fmt.Sprintf("~%s tokens", fmtCompactCount(toolTokens))
 			}
-			header := fmt.Sprintf(" \x1b[2m%s%s%s▾ %sTool calls (%d)%s%s",
-				fgSeq(mutedGold), topBranch, fgSeq(p.accent), fgSeq(mutedGold), len(cards), toolSuffix, resetAll)
+			glyph := "▾ "
+			if !toolsExpanded {
+				glyph = "▸ "
+			}
+			toggles[len(out)] = toolsKey
+			header := fmt.Sprintf(" \x1b[2m%s%s%s%s%sTool calls (%d)%s%s",
+				fgSeq(mutedGold), topBranch, fgSeq(p.accent), glyph, fgSeq(mutedGold), len(cards), toolSuffix, resetAll)
 			out = append(out, truncateANSI(header, width))
+			if !toolsExpanded {
+				for _, tc := range cards {
+					if dp, dt := extractToolUnifiedDiff(tc); dt != "" {
+						diffs = append(diffs, [2]string{dp, dt})
+					}
+				}
+				continue
+			}
 
 			for i, tc := range cards {
 				branch := "├─ "
@@ -1442,7 +1503,7 @@ func renderToolTrailGroup(thinking *fe.Thinking, cards []fe.ToolCard, width int,
 		out = append(out, renderUpstreamInlineDiff(d[0], d[1], width, p)...)
 		out = append(out, "")
 	}
-	return out
+	return out, toggles
 }
 
 // renderUpstreamInlineDiff formats a unified diff matching upstream Hermes's
@@ -1609,8 +1670,10 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	// 1. Render main transcript lines, grouping adjacent Thinking + ToolCard nodes into
 	// upstream-style ToolTrail trees.
 	var transcript []string
+	transcriptToggles := make(map[int]string)
 	hasTranscript := false
 	for i := 0; i < len(s.mainNodes); i++ {
+		groupID := s.mainNodes[i].id
 		if th, ok := s.mainNodes[i].node.(fe.Thinking); ok {
 			hasTranscript = true
 			var cards []fe.ToolCard
@@ -1622,7 +1685,12 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 				cards = append(cards, nextTC)
 				i++
 			}
-			transcript = append(transcript, renderToolTrailGroup(&th, cards, width, p)...)
+			base := len(transcript)
+			glines, gtoggles := renderToolTrailGroupToggleable(groupID, &th, cards, width, p, s.sectionExpanded)
+			for off, key := range gtoggles {
+				transcriptToggles[base+off] = key
+			}
+			transcript = append(transcript, glines...)
 			continue
 		}
 		if tc, ok := s.mainNodes[i].node.(fe.ToolCard); ok {
@@ -1636,7 +1704,12 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 				cards = append(cards, nextTC)
 				i++
 			}
-			transcript = append(transcript, renderToolTrailGroup(nil, cards, width, p)...)
+			base := len(transcript)
+			glines, gtoggles := renderToolTrailGroupToggleable(groupID, nil, cards, width, p, s.sectionExpanded)
+			for off, key := range gtoggles {
+				transcriptToggles[base+off] = key
+			}
+			transcript = append(transcript, glines...)
 			continue
 		}
 		lines := s.renderMainNodeLocked(s.mainNodes[i].node, width, p)
@@ -1645,7 +1718,6 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 		transcript = append(transcript, lines...)
 	}
-	// 2. Extract dock parts.
 	var (
 		aboveLines []string
 		working    *fe.Working
@@ -1661,11 +1733,25 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			if entry.id == "dock.below" {
 				belowLines = append(belowLines, v.Lines...)
 			} else {
-				// Filter out the legacy extension hermes_input_rule widget since
-				// the native frontend draws the real Hermes StatusRule + ❯ prompt.
+				// Intercept structured dock channels (__HERMES_DOCK_TODO__:, __HERMES_DOCK_QUEUE__:)
+				// and filter out the legacy hermes_input_rule widget.
 				for _, l := range v.Lines {
-					plain := stripANSI(l)
+					plain := strings.TrimSpace(stripANSI(l))
 					if strings.Contains(plain, "☤ hermes ·") {
+						continue
+					}
+					if raw, ok := strings.CutPrefix(plain, "__HERMES_DOCK_TODO__:"); ok {
+						var items []TodoItem
+						if json.Unmarshal([]byte(raw), &items) == nil && len(items) > 0 {
+							aboveLines = append(aboveLines, renderTodoPanel(items, false, working == nil, width, p)...)
+						}
+						continue
+					}
+					if raw, ok := strings.CutPrefix(plain, "__HERMES_DOCK_QUEUE__:"); ok {
+						var queued []string
+						if json.Unmarshal([]byte(raw), &queued) == nil && len(queued) > 0 {
+							aboveLines = append(aboveLines, renderQueuedMessages(queued, -1, width, p)...)
+						}
 						continue
 					}
 					aboveLines = append(aboveLines, l)
@@ -1774,6 +1860,11 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	if len(completions) == 0 && selector == nil && settings == nil && editor != nil && editor.Text == "?" {
 		dock = append(dock, renderHelpHintBox(width, p)...)
 	}
+	if s.rewind.Active {
+		if bar := renderRewindBrowseBar(s.rewind, width, p); bar != "" {
+			dock = append(dock, bar)
+		}
+	}
 
 	// Collect any non-empty extension footer/status lines from trailingBelow.
 	var extFooterLines []string
@@ -1814,7 +1905,8 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		if hasTranscript {
 			ph = ""
 		}
-		composerLines, composerCurRow, composerCurCol = renderComposerWithCursor(*editor, width, p, ph)
+		selLo, selHi, hasSel := s.inputSel.selRange(len([]rune(editor.Text)))
+		composerLines, composerCurRow, composerCurCol = renderComposerWithCursorAndSel(*editor, width, p, ph, selLo, selHi, hasSel)
 		dock = append(dock, composerLines...)
 	}
 	// Any extra trailing widgets below the composer (beyond the merged footer line).
@@ -1898,6 +1990,8 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 
 	var visibleTranscript []string
+	transcriptSliceStart := 0
+	transcriptTopPad := 0
 	if transcriptH > 0 {
 		if s.scrollOffset > 0 && transcriptH >= 2 {
 			// Reserve 1 bottom row of the transcript viewport for the scroll indicator.
@@ -1910,6 +2004,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			if start < 0 {
 				start = 0
 			}
+			transcriptSliceStart = start
 			visibleTranscript = append(visibleTranscript, transcript[start:end]...)
 			for len(visibleTranscript) < contentH {
 				visibleTranscript = append(visibleTranscript, "")
@@ -1925,6 +2020,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			if len(transcript) > transcriptH {
 				start = len(transcript) - transcriptH
 			}
+			transcriptSliceStart = start
 			slice := transcript[start:]
 			if hasTranscript && len(slice) < transcriptH {
 				// Upstream StatusRulePane adds marginTop=1 above the status rule, yielding
@@ -1934,6 +2030,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 					slice = append(append([]string(nil), slice...), "")
 				}
 				pad := transcriptH - len(slice)
+				transcriptTopPad = pad
 				for range pad {
 					visibleTranscript = append(visibleTranscript, "")
 				}
@@ -1955,6 +2052,58 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	for len(out) < rows {
 		out = append(out, "")
 	}
+
+	// Record viewport geometry, plain text rows, and apply active transcript selection highlight.
+	s.lastTranscriptH = len(visibleTranscript)
+	if composerStartInDock >= 0 && selector == nil && settings == nil && len(s.overlays) == 0 {
+		s.lastComposerStart = len(visibleTranscript) + composerStartInDock
+		s.lastComposerRows = len(composerLines)
+	} else {
+		s.lastComposerStart = -1
+		s.lastComposerRows = 0
+	}
+	s.lastComposed = append(s.lastComposed[:0], out...)
+	s.lastPlainRows = make([]string, len(out))
+	s.lastSoftWrap = make([]bool, len(out))
+	s.lastNoSelectLeft = make([]int, len(out))
+	s.lastToggleHits = s.lastToggleHits[:0]
+	for r, line := range out {
+		plain := stripANSI(line)
+		s.lastPlainRows[r] = plain
+		if r < s.lastTranscriptH {
+			// Map viewport row back to transcript line index to find stable toggle keys.
+			tIdx := transcriptSliceStart + (r - transcriptTopPad)
+			if key, ok := transcriptToggles[tIdx]; ok && r >= transcriptTopPad {
+				s.lastToggleHits = append(s.lastToggleHits, toggleHitbox{viewportRow: r, sectionKey: key})
+			}
+			// Gutter exclusion for transcript rails (`┊ `, `│ `).
+			trimmedL := strings.TrimLeft(plain, " ")
+			if strings.HasPrefix(trimmedL, "┊") || strings.HasPrefix(trimmedL, "│") {
+				lead := len(plain) - len(trimmedL)
+				s.lastNoSelectLeft[r] = lead + 2
+			}
+		}
+	}
+	if start, end, ok := s.transcriptSel.bounds(); ok {
+		for r := start.row; r <= end.row && r < len(out); r++ {
+			if r < 0 {
+				continue
+			}
+			cStart := 0
+			if r == start.row {
+				cStart = start.col
+			}
+			if r < len(s.lastNoSelectLeft) && cStart < s.lastNoSelectLeft[r] {
+				cStart = s.lastNoSelectLeft[r]
+			}
+			cEnd := width - 1
+			if r == end.row {
+				cEnd = end.col
+			}
+			out[r] = highlightSelectionOnRow(out[r], cStart, cEnd, p.selectedBg)
+		}
+	}
+
 	if composerStartInDock >= 0 && composerCurRow >= 0 && selector == nil && settings == nil && len(s.overlays) == 0 {
 		r := len(visibleTranscript) + composerStartInDock + composerCurRow
 		if r >= rows {
@@ -2612,15 +2761,19 @@ func (s *session) paintLocked() error {
 	for len(lines) < rows {
 		lines = append(lines, "")
 	}
-	noColor := noColorEnabled() || (s.env.Getenv != nil && s.env.Getenv("NO_COLOR") != "")
+	noColor := noColorEnabled() || (s.env.Getenv != nil && s.env.Getenv("NO_COLOR") != "") || s.colorPolicy.level == ColorLevelNone
 	painted := make([]string, rows)
 	for i, line := range lines {
 		if noColor {
 			line = stripANSI(line)
+		} else if s.colorPolicy.level < ColorLevelTrue {
+			line = downgradeLineColors(line, s.colorPolicy)
 		}
 		painted[i] = paintRowOnBg(line, s.theme.background, cols)
 		if noColor {
 			painted[i] = stripANSI(painted[i])
+		} else if s.colorPolicy.level < ColorLevelTrue {
+			painted[i] = downgradeLineColors(painted[i], s.colorPolicy)
 		}
 	}
 	fullRedraw := len(s.prevLines) != rows || s.prevWidth != cols || s.prevHeight != rows
@@ -2629,7 +2782,10 @@ func (s *session) paintLocked() error {
 	}
 
 	var b strings.Builder
-	b.WriteString("\x1b[?2026h\x1b[?25l") // begin sync update + hide hardware cursor
+	if s.syncOutput {
+		b.WriteString(decBSU) // begin sync update (gated on terminal capability)
+	}
+	b.WriteString("\x1b[?25l") // hide hardware cursor during paint
 
 	if fullRedraw {
 		b.WriteString("\x1b[2J\x1b[H")
@@ -2653,7 +2809,9 @@ func (s *session) paintLocked() error {
 	} else {
 		b.WriteString("\x1b[?25l")
 	}
-	b.WriteString("\x1b[?2026l") // end sync update
+	if s.syncOutput {
+		b.WriteString(decESU) // end sync update
+	}
 	_, err := io.WriteString(s.env.Out, b.String())
 	if err != nil {
 		return err

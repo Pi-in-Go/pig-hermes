@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ No filesystem checkpoints found for /private/tmp/fleet-parity/pig-hermes/work.
+ Checkpoints are captured automatically before write_file / patch edits (disable with checkpoints.enabled: false).
+
+
+ ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯

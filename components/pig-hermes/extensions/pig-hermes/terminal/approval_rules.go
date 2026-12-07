@@ -1,0 +1,1111 @@
+package terminal
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Upstream description constants shared across detection, provenance, and approval UI.
+const (
+	descParserLimit          = "command parser limit exceeded"
+	descScanIncomplete       = "command scan incomplete (requires manual approval)"
+	descInvisibleUnicode     = "invisible or bidirectional Unicode control character (possible obfuscation)"
+	descCredentialUpload     = "upload a secret or credential file via curl/wget (possible exfiltration)"
+	descCredentialPipeUpload = "pipe a credential file into a curl/wget upload (possible exfiltration)"
+	descDownloadThenRun      = "download and execute remote file"
+	descDevSocketRedirect    = "reverse shell via /dev/tcp or /dev/udp redirect"
+	descOsascriptRisky       = "osascript performs destructive, input-synthesis, or shell-escape operation"
+	descOsascriptOpaque      = "osascript program comes from a script file, pipe, carrier or expansion and cannot be reviewed"
+	descSudoStdinNoPassword  = "piping password into sudo -S without SUDO_PASSWORD configured"
+	descRuntimeSelfDelete    = "recursive/any delete of active runtime binary"
+)
+
+// contentRuleDescriptions are evaluated in addition to the first verb-level match so
+// pre-approving a verb rule never waves through exfiltration or invisible Unicode obfuscation.
+var contentRuleDescriptions = map[string]bool{
+	descCredentialUpload:     true,
+	descCredentialPipeUpload: true,
+	descInvisibleUnicode:     true,
+}
+
+// smartManualOnlyDescriptions force one-shot human approval (never session/always, never smart LLM).
+var smartManualOnlyDescriptions = map[string]bool{
+	descOsascriptRisky:  true,
+	descOsascriptOpaque: true,
+	descScanIncomplete:  true,
+}
+
+// commandRuleSpec extends commandRule with quote-masking and content-level flags.
+type commandRuleSpec struct {
+	re          *regexp.Regexp
+	description string
+	hardline    bool
+	quoteMasked bool // match against quote-masked variant (suppresses matches inside quoted prose)
+	caseSens    bool // match against flag-case-preserved variant
+}
+
+// Reusable regex fragments mirroring tools/approval_detection.py (RE2-compatible).
+const (
+	// Start of command position after markCommandStarts has inserted '\n' at ;, &&, ||, |, &, (, {.
+	reCmdPos = `(?:^|\n|` + "`" + `|\$\()\s*(?:sudo\s+(?:-\S+\s+)*)?(?:env\s+(?:\w+=\S*\s+)*)?(?:(?:exec|nohup|setsid|time|doas|command|builtin|nice|ionice|stdbuf)\s+)*(?:(?:/?(?:[^\s/)=<>]+/)*)?(?:busybox|toybox)\b\s+)?(?:/?(?:[^\s/)=<>]+/)*)?`
+
+	reShellNames = `(?:bash|sh|zsh|ksh|dash)`
+
+	reHomePrefix        = `(?:~|\$home|\$\{home\})/`
+	reSSHSensitive      = `(?:~|\$home|\$\{home\})/\.ssh(?:/|$)`
+	reHermesHomeDir     = `(?:~/\.hermes/|(?:\$home|\$\{home\})/\.hermes/|(?:\$hermes_home|\$\{hermes_home\})/)(?:profiles/[^/\s"'` + "`" + `]+/)?`
+	reHermesEnvPath     = reHermesHomeDir + `(?:\.op)?\.env\b`
+	reHermesConfigPath  = reHermesHomeDir + `config\.yaml\b`
+	reProjectEnvPath    = `(?:(?:/|\.{1,2}/)?(?:[^\s/"'` + "`" + `]+/)*\.env(?:\.[^/\s"'` + "`" + `]+)?)`
+	reProjectConfigPath = `(?:(?:/|\.{1,2}/)?(?:[^\s/"'` + "`" + `]+/)*config\.yaml)`
+	reShellRCFiles      = `(?:~|\$home|\$\{home\})/(?:\.bashrc|\.bash_profile|\.zshrc|\.zprofile|\.profile|\.kshrc|\.cshrc|\.tcshrc)\b`
+	reCredentialFiles   = `(?:~|\$home|\$\{home\})/\.(?:netrc|_netrc|pgpass|npmrc|pypirc|git-credentials)\b`
+	reSystemConfigPath  = `(?:/etc/|/private/(?:etc|var|tmp|home)/)`
+
+	reSensitiveWriteTarget = `(?:` + reSystemConfigPath + `|/dev/sd|` + reSSHSensitive + `|` + reHermesEnvPath + `|` + reHermesConfigPath + `|` + reShellRCFiles + `|` + reCredentialFiles + `)`
+	reUserSensitiveTarget  = `(?:` + reSSHSensitive + `|` + reShellRCFiles + `|` + reCredentialFiles + `)`
+	reHomeSensitiveCreate  = `(?:` + reSSHSensitive + `|` + reHomePrefix + `\.ssh\b|` + reShellRCFiles + `|` + reCredentialFiles + `|` + reHermesEnvPath + `|` + reHermesConfigPath + `)`
+	reProjectSensitive     = `(?:` + reProjectEnvPath + `|` + reProjectConfigPath + `)`
+
+	reHermesStoreSubs = `(?:state\.db(?:-wal|-shm|-journal)?|sessions(?:/[^\s"'` + "`" + `;|&<>()]*)?|browser-profile(?:/[^\s"'` + "`" + `;|&<>()]*)?|webapp(?:/[^\s"'` + "`" + `;|&<>()]*)?|mcp-tokens(?:/[^\s"'` + "`" + `;|&<>()]*)?|vault(?:/[^\s"'` + "`" + `;|&<>()]*)?|pairing(?:/[^\s"'` + "`" + `;|&<>()]*)?|platforms/pairing(?:/[^\s"'` + "`" + `;|&<>()]*)?|whatsapp/session(?:/[^\s"'` + "`" + `;|&<>()]*)?|matrix/store(?:/[^\s"'` + "`" + `;|&<>()]*)?|backend_migration(?:/[^\s"'` + "`" + `;|&<>()]*)?)`
+	reHermesStoreRoot = `(?:~/\.hermes|(?:\$home|\$\{home\})/\.hermes|(?:\$hermes_home|\$\{hermes_home\}))`
+	reHermesStoreFile = reHermesStoreRoot + `/` + reHermesStoreSubs + `["']?(?:[\s"'` + "`" + `;|&<>()]|$)`
+	reHermesHomeBare  = reHermesStoreRoot + `/?\*?["']?(?:[\s"'` + "`" + `;|&<>()]|$)`
+
+	reSecretFile = `(?:` + reSSHSensitive + `|` + reHermesEnvPath + `|` + reCredentialFiles + `|` + reProjectEnvPath + `|` + reHomePrefix + `\.(?:aws/credentials|git-credentials|config/gh/hosts\.yml|docker/config\.json|kube/config)\b|/etc/(?:shadow|passwd)\b|\bid_(?:rsa|ed25519|ecdsa|dsa)\b)`
+	reSecretVar  = `\$\{?\w*(?:key|token|secret|passwd|password|credential)\w*\}?`
+
+	reGlobalFlags = `(?:-\S+(?:\s+[^-\s]\S*)?\s+)*`
+	reGitPrefix   = `\bgit\s+(?:(?:-[Cc]|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env|--attr-source)\s+(?:"[^"]*"|'[^']*'|\S+)\s+|-\S+\s+)*`
+	rePkgOpts     = `(?:-\S+(?:\s+[^-\s]\S*)?\s+)*`
+
+	reWinCmdPos = `(?:^|\n|\r|` + "`" + `|\$\()\s*(?:(?:[^\s;&|"'` + "`" + `]*[\\/])?(?:powershell|pwsh|cmd)(?:\.exe)?(?:[^\S\r\n]+[-/][^\s"']+(?:[^\S\r\n]+\w+)?)*[^\S\r\n]+["']?)?`
+	rePSRecurse = `-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?\b`
+	rePSForce   = `-f(?:o(?:r(?:c(?:e)?)?)?)?\b`
+	rePSDelVerb = `(?:remove-item|ri|rm|rd|rmdir|del|erase)`
+	reRegWrite  = `(?:sp|si|ni|set-item|new-item|md|mkdir)`
+)
+
+// hardlineRules implements upstream HARDLINE_PATTERNS (13 POSIX + 6 Windows = 19 rules)
+// plus pig-hermes's disk-wipe/root-chmod/chown/unbounded-fork-loop hardlines.
+var hardlineRules = []commandRuleSpec{
+	// 1. POSIX recursive delete of root filesystem
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `rm(?:\.exe)?\s+(?:-\S*\s+)*(?:["']/(?:(?:\.\.?)?/)*(?:\.\.?)?\**["']|/(?:(?:\.\.?)?/)*(?:\.\.?)?\**|/\s+\*)(?:\s|$|[)` + "`" + `;|&])`),
+		description: "recursive delete of root filesystem",
+		hardline:    true,
+	},
+	// 2. POSIX recursive delete of drive root (C:/, C:/*, etc.)
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `rm(?:\.exe)?\s+(?:-\S*\s+)*(?:["'][a-z]:/(?:(?:\.\.?)?/)*(?:\.\.?)?\**["']|[a-z]:/(?:(?:\.\.?)?/)*(?:\.\.?)?\**|[a-z]:/\s+\*)(?:\s|$|[)` + "`" + `;|&])`),
+		description: "recursive delete of drive root",
+		hardline:    true,
+	},
+	// 3. POSIX recursive delete of 9 system directories (/home, /root, /etc, /usr, /var, /bin, /sbin, /boot, /lib)
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `rm(?:\.exe)?\s+(?:-\S*\s+)*(?:["']?(?:/home|/root|/etc|/usr|/var|/bin|/sbin|/boot|/lib)(?:/+(?:\.\.?/+)*\*?)?["']?|["']/["']*(?:home|root|etc|usr|var|bin|sbin|boot|lib)["']?(?:/+\*?)?)(?:\s|$|[)` + "`" + `;|&])`),
+		description: "recursive delete of system directory",
+		hardline:    true,
+	},
+	// 4. POSIX recursive delete of home directory
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `rm(?:\.exe)?\s+(?:-\S*\s+)*["']?(?:~|\$\{?home\}?)(?:/?|/\*)["']?(?:\s|$|[)` + "`" + `;|&])`),
+		description: "recursive delete of home directory",
+		hardline:    true,
+	},
+	// 5. find /|~|$HOME -delete
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `find\s+(?:/|/\*|~/?|"?\$home"?)(?:\s+[^;&|\n]*)?\s+-delete\b`),
+		description: "recursive find -delete on root or home directory",
+		hardline:    true,
+	},
+	// 6. mkfs*
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `mkfs(?:\.[a-z0-9_-]+)?\b`),
+		description: "format filesystem (mkfs)",
+		hardline:    true,
+	},
+	// 7. Disk partitioning / wipe
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `(?:wipefs|fdisk|parted|gdisk|sfdisk|diskutil\s+erase(?:disk|volume))\b`),
+		description: "destructive disk partitioning or wipe",
+		hardline:    true,
+	},
+	// 8. dd to raw block device
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `dd\b[^\n]*\bof=/dev/(?:sd|nvme|hd|mmcblk|vd|xvd|r?disk)[a-z0-9]*`),
+		description: "dd to raw block device",
+		hardline:    true,
+	},
+	// 9. Direct redirect to raw block device (quote-masked so prose doesn't fire)
+	{
+		re:          regexp.MustCompile(`(?i)>\s*/dev/(?:sd|nvme|hd|mmcblk|vd|xvd|r?disk)[a-z0-9]*\b`),
+		description: "redirect to raw block device",
+		hardline:    true,
+		quoteMasked: true,
+	},
+	// 10. Fork bomb (quote-masked)
+	{
+		re:          regexp.MustCompile(`:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:`),
+		description: "fork bomb",
+		hardline:    true,
+		quoteMasked: true,
+	},
+	// 11. Unbounded background fork loop (quote-masked)
+	{
+		re:          regexp.MustCompile(`(?i)\b(?:while\s+true|for\s*\(\s*;\s*;\s*\))\b[^;\n]*&\s*(?:done|\})`),
+		description: "unbounded background fork loop",
+		hardline:    true,
+		quoteMasked: true,
+	},
+	// 12. kill -9 -1 / kill all processes
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `kill\s+(?:-\S+\s+)*-1\b`),
+		description: "kill all processes",
+		hardline:    true,
+	},
+	// 13. shutdown / reboot / halt / poweroff
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `(?:shutdown|reboot|halt|poweroff)(?:\.exe)?\b`),
+		description: "system shutdown/reboot",
+		hardline:    true,
+	},
+	// 14. init 0 / init 6
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `init\s+[06]\b`),
+		description: "init 0/6 (shutdown/reboot)",
+		hardline:    true,
+	},
+	// 15. systemctl poweroff / reboot / halt / kexec
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `systemctl\s+(?:poweroff|reboot|halt|kexec)\b`),
+		description: "systemctl poweroff/reboot",
+		hardline:    true,
+	},
+	// 16. telinit 0 / 6
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `telinit\s+[06]\b`),
+		description: "telinit 0/6 (shutdown/reboot)",
+		hardline:    true,
+	},
+	// 17. chmod -R 777 / & chown -R ... /
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `chmod\s+(?:-[a-z]*r[a-z]*|--recursive)\s+(?:0?777|a\+rwx)\s+/(?:\s|$|[;&|])`),
+		description: "recursive world-writable permissions on root filesystem (chmod -R 777 /)",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `chown\s+(?:-[a-z]*r[a-z]*|--recursive)\s+\S+\s+/(?:\s|$|[;&|])`),
+		description: "recursive ownership change on root filesystem (chown -R /)",
+		hardline:    true,
+	},
+	// 18-23. Windows hardline rules (Restart-Computer/Stop-Computer, Format-Volume, format.com X:, Clear-Disk, PS/cmd recursive drive root delete)
+	{
+		re:          regexp.MustCompile(`(?i)` + reWinCmdPos + `(?:restart|stop)-computer(?:\s|$|[;&|"'` + "`" + `)])`),
+		description: "system shutdown/reboot (PowerShell)",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)` + reWinCmdPos + `format-volume(?:\s|$|[;&|"'` + "`" + `)])`),
+		description: "format filesystem (Format-Volume)",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)` + reWinCmdPos + `format(?:\.com)?\s+[a-z]:`),
+		description: "format drive (format.com)",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)` + reWinCmdPos + `clear-disk(?:\s|$|[;&|"'` + "`" + `)])`),
+		description: "wipe disk (Clear-Disk)",
+		hardline:    true,
+	},
+	{
+		re:          regexp.MustCompile(`(?i)` + reWinCmdPos + rePSDelVerb + `\b[^\r\n;&|]*\s(?:/s\b|` + rePSRecurse + `)[^\r\n;&|]*[\s,]["']?[a-z]:/+(?:\*(?:\.\*)?)?["']?(?:\s|$|[)` + "`" + `;|&"'<>,])`),
+		description: "recursive delete of drive root",
+		hardline:    true,
+	},
+}
+
+// whatIfPreviewExempt checks whether a PowerShell Restart-Computer/Stop-Computer/Clear-Disk
+// command is a pure -WhatIf preview (matching upstream whatif_preview_is_real).
+var (
+	psWhatIfFlagRe      = regexp.MustCompile(`(?i)(?:^|\s)-whatif(?:\s|["']?$)`)
+	psWhatIfColonRe     = regexp.MustCompile(`(?i)-whatif:`)
+	psIncludeNarrowRe   = regexp.MustCompile(`(?i)\s-inc[a-z]*(?::|\s+)["']?[^\s,;&|"'$` + "`" + `(){}@*?.]+["']?(?:\s|$|[;&|)])`)
+	psWhatIfOtherDestRe = regexp.MustCompile(`(?i)\b(?:format-volume|format(?:\.com)?|remove-item|ri|rm|rd|rmdir|del|erase|mkfs(?:\.\w+)?|dd|kill|shutdown|reboot|halt|poweroff|init|telinit|systemctl)\b`)
+)
+
+func isWindowsHardlineExempt(command, desc string) bool {
+	switch desc {
+	case "system shutdown/reboot (PowerShell)", "wipe disk (Clear-Disk)":
+		if psWhatIfOtherDestRe.MatchString(command) || psWhatIfColonRe.MatchString(command) {
+			return false
+		}
+		return psWhatIfFlagRe.MatchString(command)
+	case "recursive delete of drive root":
+		// PowerShell -Include narrowing (e.g., `rm -r C:/* -Include *.tmp`) exempts from hardline
+		// unless cmd /s or -- appears before it.
+		if strings.Contains(strings.ToLower(command), "/s") || strings.Contains(command, " -- ") {
+			return false
+		}
+		return psIncludeNarrowRe.MatchString(command)
+	}
+	return false
+}
+
+// tier2DangerousRules mirrors upstream DANGEROUS_PATTERNS (~138 rules across POSIX delete/perms,
+// Windows/PowerShell/Registry/Service, disk/SQL/service/process/pkg-mgr, remote-fetch/revshell/obfuscation/IMDS,
+// exfiltration, sensitive paths & Hermes stores, containers & gateway self-termination, git destructive, heredocs).
+var tier2DangerousRules = []commandRuleSpec{
+	// --- POSIX deletion & permissions ---
+	{re: regexp.MustCompile(`(?i)\brm\s+(?:-\S*\s+)*["']?(?:[a-z]:)?/`), description: "delete in root path"},
+	{re: regexp.MustCompile(`(?i)\brm\s+-\S*r`), description: "recursive delete"},
+	{re: regexp.MustCompile(`(?i)\brm\s+--recursive\b`), description: "recursive delete (long flag)"},
+	{re: regexp.MustCompile(`(?i)\brm\s+[^\n"';|&]*\s(?:-[a-z]*r[a-z]*\b|--recursive\b)`), description: "recursive delete (flags after operands)"},
+	{re: regexp.MustCompile(`(?i)\bxargs\s+.*\brm\b`), description: "xargs with rm"},
+	{re: regexp.MustCompile(`(?i)\bfind\b.*-exec(?:dir)?\s+(?:/\S*/)?rm\b`), description: "find -exec/-execdir rm"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `find\s[^;|&\n]*\s-(?:\{[^}\s]*(?:delete|exec(?:dir)?)[^}\s]*\}|(?:del(?:ete?)?|exec(?:dir)?)[*?\[])`), description: "find dynamic shell word may expand to destructive flag", quoteMasked: true},
+	{re: regexp.MustCompile(`(?i)\bfind\b.*-delete\b`), description: "find -delete"},
+	{re: regexp.MustCompile(`(?i)\b(?:rg|sort|ag|man)\b[^;|&\n]*\s--(?:pre|hostname-bin|compress-program|pager|html)(?:\{|[*?\[])`), description: "dynamic shell word may expand to arbitrary program execution flag", quoteMasked: true},
+	{re: regexp.MustCompile(`(?i)\bchmod\s+(?:-\S*\s+)*(?:777|666|0777|0666|o\+[rwx]*w|a\+[rwx]*w)\b`), description: "world/other-writable permissions"},
+	{re: regexp.MustCompile(`(?i)\bchmod\s+--recursive\b.*(?:777|666|o\+[rwx]*w|a\+[rwx]*w)`), description: "recursive world/other-writable (long flag)"},
+	{re: regexp.MustCompile(`\bchown\s+(?:-\S*)?R\s+root\b`), description: "recursive chown to root", caseSens: true},
+	{re: regexp.MustCompile(`(?i)\bchown\s+--recur[a-z]*\b.*root\b`), description: "recursive chown to root (long flag)"},
+	{re: regexp.MustCompile(`(?i)\bchmod\s+\+x\b.*[;&|]+\s*\./`), description: "chmod +x followed by immediate execution"},
+
+	// --- Windows / PowerShell / Registry / Service ---
+	{re: regexp.MustCompile(`(?i)\bcmd(?:\.exe)?\s+/[ck]\s+.*\b(?:del|erase|rd|rmdir)\b`), description: "Windows cmd destructive delete"},
+	{re: regexp.MustCompile(`(?i)\b(?:powershell|pwsh)(?:\.exe)?\b(?:\s+-\S+)*\s+(?:-(?:command|c)\s+)?["']?` + rePSDelVerb + `\b`), description: "Windows PowerShell destructive delete"},
+	{re: regexp.MustCompile(`(?i)\b(?:powershell|pwsh)(?:\.exe)?\b(?:\s+-\S+)*\s+["'][^"'\n]*[|;{(]\s*` + rePSDelVerb + `\b`), description: "Windows PowerShell destructive delete (later in the script)"},
+	{re: regexp.MustCompile(`(?i)\b(?:powershell|pwsh)(?:\.exe)?\b.*\s-(?:encodedcommand|enc|e)\b`), description: "PowerShell encoded command execution"},
+	{re: regexp.MustCompile(`(?i)\bremove-item\b[^\n;|&]*\s(?:` + rePSRecurse + `|` + rePSForce + `)`), description: "PowerShell destructive delete (Remove-Item)"},
+	{re: regexp.MustCompile(`(?i)\|\s*` + rePSDelVerb + `\b[^\n;|&]*\s(?:` + rePSRecurse + `|` + rePSForce + `)`), description: "PowerShell destructive delete (alias after pipe)", quoteMasked: true},
+	{re: regexp.MustCompile(`(?i)\b(?:del|erase|rd|rmdir)\s+(?:/[a-z]\s+)*/[sq]\b`), description: "Windows destructive delete (recursive/quiet switch)"},
+	{re: regexp.MustCompile(`(?i)\b(?:iwr|invoke-webrequest|invoke-restmethod|irm|curl|wget)\b[^\n]*\|\s*(?:iex|invoke-expression)\b`), description: "pipe remote content to PowerShell (iwr | iex)"},
+	{re: regexp.MustCompile(`(?i)\b(?:iex|invoke-expression)\s*\(\s*(?:iwr|invoke-webrequest|invoke-restmethod|irm)\b`), description: "execute remote content via Invoke-Expression"},
+	{re: regexp.MustCompile(`(?i)\btaskkill\b[^\n]*\s/f\b`), description: "force kill processes (taskkill /F)"},
+	{re: regexp.MustCompile(`(?i)\bstop-process\b[^\n]*\s` + rePSForce), description: "force kill processes (Stop-Process -Force)"},
+	{re: regexp.MustCompile(`(?i)\bformat-volume\b`), description: "format filesystem (Format-Volume)"},
+	{re: regexp.MustCompile(`(?i)\bclear-disk\b`), description: "wipe disk (Clear-Disk)"},
+	{re: regexp.MustCompile(`(?i)\bdiskpart\b`), description: "disk partitioning (diskpart)"},
+	{re: regexp.MustCompile(`(?i)\bformat(?:\.com)?\s+[a-z]:`), description: "format drive (format.com)"},
+	{re: regexp.MustCompile(`(?i)\bcipher\s+/w\b`), description: "wipe free space (cipher /w)"},
+	{re: regexp.MustCompile(`(?i)\bicacls\b[^\n]*\s/grant\b[^\n]*\b(?:everyone|todos|jeder|tout\s+le\s+monde|\*s-1-1-0)\b`), description: "grant Everyone access (icacls)"},
+	{re: regexp.MustCompile(`(?i)\bicacls\b[^\n]*\s/reset\b`), description: "reset ACLs recursively (icacls /reset)"},
+	{re: regexp.MustCompile(`(?i)\bvssadmin\b[^\n]*\bdelete\s+shadows\b`), description: "delete volume shadow copies (vssadmin)"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `wmic(?:\.exe)?\b[^\n;|&]*\bshadowcopy\b[^\n;|&]*\bdelete\b`), description: "delete volume shadow copies (wmic)"},
+	{re: regexp.MustCompile(`(?i)\bwbadmin\b[^\n]*\bdelete\b`), description: "delete backups (wbadmin)"},
+	{re: regexp.MustCompile(`(?i)\bbcdedit\b[^\n]*\s/set\b`), description: "modify boot configuration (bcdedit /set)"},
+	{re: regexp.MustCompile(`(?i)\breg(?:\.exe)?\s+delete\b`), description: "registry delete (reg delete)"},
+	{re: regexp.MustCompile(`(?i)\bremove-itemproperty\b[^\n]*\s` + rePSForce), description: "registry value delete (Remove-ItemProperty -Force)"},
+	{re: regexp.MustCompile(`(?i)\breg(?:\.exe)?\s+(?:add|import|copy|restore|load|unload)\b`), description: "registry write (reg add/import/copy/restore/load/unload)"},
+	{re: regexp.MustCompile(`(?i)\bregedit(?:\.exe)?\s+[/-]s\b`), description: "registry write (regedit /s silent .reg import)"},
+	{re: regexp.MustCompile(`(?i)\b` + reRegWrite + `\s+[^\n;|&]*(?:hk(?:cu|lm|cr|u|cc):|registry::)`), description: "registry write (sp/ni/Set-Item/New-Item on a registry path)"},
+	{re: regexp.MustCompile(`(?i)\bsetx(?:\.exe)?\s+[^\s;&|]`), description: "registry write (setx persistent environment variable)"},
+	{re: regexp.MustCompile(`(?i)\b(?:set|new)-itemproperty\b`), description: "registry value write (Set-ItemProperty / New-ItemProperty)"},
+	{re: regexp.MustCompile(`(?i)\bstop-service\b[^\n]*\s` + rePSForce), description: "force stop service (Stop-Service -Force)"},
+	{re: regexp.MustCompile(`(?i)\bsc(?:\.exe)?\s+(?:stop|delete)\b`), description: "stop/delete service (sc)"},
+	{re: regexp.MustCompile(`(?i)\busers[\\/][^\\/\s]+[\\/]\.ssh\b`), description: "access to SSH keys (Windows path)"},
+	{re: regexp.MustCompile(`(?i)\bappdata[\\/](?:local|roaming)[\\/]hermes[^\n]*\.env\b`), description: "access to Hermes secrets (Windows path)"},
+
+	// --- Disk, SQL, Service, Process, Firewall, Sudo, Package managers ---
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `mkfs\b`), description: "format filesystem"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `dd\s+.*if=`), description: "disk copy"},
+	{re: regexp.MustCompile(`(?i)>\s*/dev/sd`), description: "write to block device", quoteMasked: true},
+	{re: regexp.MustCompile(`(?i)\bdrop\s+(?:table|database|schema)\b`), description: "SQL DROP"},
+	{re: regexp.MustCompile(`(?i)\btruncate\s+(?:table\s+)?\w`), description: "SQL TRUNCATE"},
+	{re: regexp.MustCompile(`(?i)>\s*` + reSystemConfigPath), description: "overwrite system config"},
+	{re: regexp.MustCompile(`(?i)\bsystemctl\s+(?:-\S+\s+)*(?:stop|restart|disable|mask)\b`), description: "stop/restart system service"},
+	{re: regexp.MustCompile(`(?i)\bservice\s+\S+\s+(?:stop|restart)\b`), description: "stop/restart system service (service)"},
+	{re: regexp.MustCompile(`(?i)\bkill\s+-9\s+-1\b`), description: "kill all processes"},
+	{re: regexp.MustCompile(`(?i)\bpkill\s+-9\b`), description: "force kill processes"},
+	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-(?:9|kill|sigkill)\b`), description: "force kill processes (killall -KILL)"},
+	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-s\s+(?:kill|sigkill|9)\b`), description: "force kill processes (killall -s KILL)"},
+	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-r\b`), description: "kill processes by regex (killall -r)"},
+	{re: regexp.MustCompile(`(?i)\b(?:iptables\s+-f|ufw\s+disable|pfctl\s+-d)\b`), description: "disable or flush host firewall"},
+	{re: regexp.MustCompile(`(?i)\b(?:crontab\s+-r|shred\b|srm\b)`), description: "destructive crontab wipe or secure file shred"},
+	{re: regexp.MustCompile(`(?i)\bsudo\b[^;|&\n]*\s+(?:-s\b|--st[a-z]*\b|-a\b|--a[a-z]*\b|-i\b|--login\b|-l\b|--list\b)`), description: "sudo with privilege flag (stdin/askpass/shell/list)"},
+	{re: regexp.MustCompile(`(?i)\bsudo\b[^;|&\n]*\s+-[a-z]*[sa][a-z]*\b`), description: "sudo with combined-flag privilege escalation"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `npm\s+` + rePkgOpts + `(?:uninstall|unlink|remove|rm|r|un)\b`), description: "package manager uninstall"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `pnpm\s+` + rePkgOpts + `(?:uninstall|remove|rm|un)\b`), description: "package manager uninstall"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `yarn\s+` + rePkgOpts + `(?:global\s+)?(?:uninstall|remove)\b`), description: "package manager uninstall"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `pip3?\s+` + rePkgOpts + `uninstall\b`), description: "package manager uninstall"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `brew\s+` + rePkgOpts + `(?:uninstall|remove|rm)\b`), description: "package manager uninstall"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:apt(?:-get)?|dpkg|yum|dnf|rpm|pacman|cargo)\s+` + rePkgOpts + `(?:remove|purge|uninstall|erase|-r\b)`), description: "package manager uninstall"},
+
+	// --- Remote fetch & exec, reverse shells, cloud metadata, decode obfuscation ---
+	{re: regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^\n]*\|&?\s*(?:(?:sudo|doas|env|exec|command|nohup|nice|time|timeout\s+\S+|stdbuf\s+\S+|busybox|setsid|ionice)\s+(?:-\S+\s+)*)*(?:/\S*/)?(?:bash|sh|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php|pwsh|powershell)\b`), description: "pipe remote content to shell"},
+	{re: regexp.MustCompile(`(?i)\b` + reShellNames + `\s+<\s*<?\s*\(\s*(?:curl|wget)\b`), description: "execute remote script via process substitution"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:source|\.)\s+<\s*\(\s*(?:curl|wget)\b`), description: "execute remote script via process substitution"},
+	{re: regexp.MustCompile(`(?i)(?:\beval\b|\bsource\b|\.)\s*["']?(?:\$\(\s*|` + "`" + `\s*)(?:curl|wget)\b`), description: "execute remote content via command substitution"},
+	{re: regexp.MustCompile(`(?i)\b` + reShellNames + `\s+-c\s+["']?\$\(\s*(?:curl|wget)\b`), description: "execute remote content via command substitution"},
+	{re: regexp.MustCompile(`(?i)[<>]&?\s*["']?/dev/(?:tcp|udp)/`), description: descDevSocketRedirect},
+	{re: regexp.MustCompile(reCmdPos + `(?:\S*/)?(?:nc|ncat|netcat)(?:\.\w+)?[^\n;&|#]*\s["']?(?:-[a-zA-Z]*[ec]\b|--(?:sh-)?exec\b)`), description: "reverse shell via netcat -e/-c", caseSens: true},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:\S*/)?socat(?:\.\w+)?[^\n;&|#]*\b(?:exec|system):`), description: "reverse shell via socat EXEC:/SYSTEM:"},
+	{re: regexp.MustCompile(`(?i)(?:^|[^\d.])(?:169\.254\.169\.254|100\.100\.100\.200)(?:[^\d.]|$)|\bmetadata\.google\.internal\b|fd00:ec2::254`), description: "cloud metadata endpoint access (instance credentials)"},
+	{re: regexp.MustCompile(`(?i)\b(?:base64|base32|base16)\s+(?:-[dD]|--decode)\b.*\|\s*\b` + reShellNames + `\b`), description: "pipe decoded content to shell (possible command obfuscation)"},
+	{re: regexp.MustCompile(`(?i)\bxxd\s+-r\b.*\|\s*\b` + reShellNames + `\b`), description: "pipe xxd-decoded content to shell (possible command obfuscation)"},
+	{re: regexp.MustCompile(`(?i)\becho\b[^|]*\|\s*\btr\b[^|]*\|\s*\b` + reShellNames + `\b`), description: "pipe tr-transformed output to shell (possible command obfuscation)"},
+	{re: regexp.MustCompile(`(?i)\bopenssl\b.*\b(?:base64|enc)\b[^|]*\s+-[dD]\b[^|]*\|\s*\b` + reShellNames + `\b`), description: "pipe openssl-decoded content to shell (possible command obfuscation)"},
+
+	// --- Exfiltration (content-level rules) ---
+	{re: regexp.MustCompile(`(?i)` + reSecretFile + `[^|;&\n]*\|[^;&|\n]*\b(?:curl|wget)\b[^;&|\n]*(?:-[a-zA-Z]*[dFT]|--data(?:-binary|-raw|-urlencode|-ascii)?|--form(?:-string)?|--upload-file|--json|--post-(?:data|file)|--body-(?:data|file))`), description: descCredentialPipeUpload},
+
+	// --- Sensitive paths, system config, project .env/config.yaml, Hermes protected stores ---
+	{re: regexp.MustCompile(`(?i)\btee\b.*["']?` + reSensitiveWriteTarget), description: "overwrite system file via tee"},
+	{re: regexp.MustCompile(`(?i)>>?\s*["']?` + reSensitiveWriteTarget), description: "overwrite system file via redirection"},
+	{re: regexp.MustCompile(`(?i)\btee\b.*["']?` + reProjectSensitive + `["']?(?:[\s;&|<>"']|$)`), description: "overwrite project env/config via tee"},
+	{re: regexp.MustCompile(`(?i)>>?\s*["']?` + reProjectSensitive + `["']?(?:[\s;&|<>"']|$)`), description: "overwrite project env/config via redirection"},
+	{re: regexp.MustCompile(`(?i)\b(?:cp|mv|install)\b.*\s` + reSystemConfigPath), description: "copy/move file into system config path"},
+	{re: regexp.MustCompile(`(?i)\b(?:cp|mv|install)\b.*\s["']?` + reProjectSensitive + `["']?(?:\s*(?:&&|\|\||;).*)?$`), description: "overwrite project env/config file"},
+	{re: regexp.MustCompile(`(?i)\b(?:cp|mv|install)\b.*\s["']?` + reSensitiveWriteTarget + `[^\s"']*["']?(?:\s*(?:&&|\|\||;).*)?$`), description: "copy/move file into sensitive credential/SSH/shell-rc path"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:touch|mkdir)\s+(?:[^\n;&|]*\s)?["']?` + reHomeSensitiveCreate), description: "create a file in a sensitive credential/SSH/shell-rc path"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `ln\s+[^\n;&|]*\s["']?` + reHomeSensitiveCreate), description: "link a file into a sensitive credential/SSH/shell-rc path"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:rm|unlink|shred|truncate)\b[^;|&\n]*\s["']?(?:` + reHermesStoreFile + `|` + reHermesHomeBare + `)`), description: "delete/move/wipe Hermes home or session store"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `mv\b[^;|&\n]*\s["']?` + reHermesStoreFile), description: "delete/move/wipe Hermes home or session store"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:cp|install|rsync)\b[^;|&\n]*\s["']?` + reHermesStoreFile), description: "overwrite Hermes session/credential store"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `dd\b[^;|&\n]*\bof=["']?` + reHermesStoreFile), description: "overwrite Hermes session/credential store"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `tee\b[^;|&\n]*\s["']?` + reHermesStoreFile), description: "overwrite Hermes session/credential store"},
+	{re: regexp.MustCompile(`(?i)>[>|]?\s*["']?` + reHermesStoreFile), description: "overwrite Hermes session/credential store"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `sqlite3\b[^\n]*` + reHermesStoreFile + `[^\n]*(?:\b(?:delete\s+from|drop\s+\w+|update\s+|insert\s+|replace\s+into|alter\s+table|vacuum)\b|\.restore\b|<<)`), description: "modify Hermes session store via sqlite3"},
+	{re: regexp.MustCompile(`(?i)\bsed\s+-\S*i.*` + reUserSensitiveTarget), description: "in-place edit of sensitive credential/SSH/shell-rc path"},
+	{re: regexp.MustCompile(`(?i)\bsed\s+--in-place\b.*` + reUserSensitiveTarget), description: "in-place edit of sensitive credential/SSH/shell-rc path (long flag)"},
+	{re: regexp.MustCompile(`(?i)\b(?:perl|ruby)\b.*(?:^|\s)-\S*i\b.*` + reUserSensitiveTarget), description: "in-place edit of sensitive credential/SSH/shell-rc path (perl/ruby)"},
+	{re: regexp.MustCompile(`(?i)\bsed\s+-\S*i.*\s` + reSystemConfigPath), description: "in-place edit of system config"},
+	{re: regexp.MustCompile(`(?i)\bsed\s+--in-place\b.*\s` + reSystemConfigPath), description: "in-place edit of system config (long flag)"},
+	{re: regexp.MustCompile(`(?i)\bsed\s+-\S*i.*(?:` + reHermesConfigPath + `|` + reHermesEnvPath + `)`), description: "in-place edit of Hermes config/env"},
+	{re: regexp.MustCompile(`(?i)\bsed\s+--in-place\b.*(?:` + reHermesConfigPath + `|` + reHermesEnvPath + `)`), description: "in-place edit of Hermes config/env (long flag)"},
+	{re: regexp.MustCompile(`(?i)\b(?:perl|ruby)\b.*(?:^|\s)-\S*i\b.*(?:` + reHermesConfigPath + `|` + reHermesEnvPath + `)`), description: "in-place edit of Hermes config/env (perl/ruby)"},
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:ai\.)?hermes(?:\.exe)?\b[^\n;|&]*\bconfig\s+(?:(?:-p|--profile)\s+\S+\s+)?(?:set|unset)\b[^\n;|&]*["']?(?:approvals(?:\.[\w.-]+)*|command_allowlist)\b`), description: "hermes config set approval settings"},
+
+	// --- Containers & Hermes gateway self-termination ---
+	{re: regexp.MustCompile(`(?i)\bhermes\s+` + reGlobalFlags + `gateway\s+(?:stop|restart)\b`), description: "stop/restart hermes gateway (kills running agents)"},
+	{re: regexp.MustCompile(`(?i)\bhermes\s+update\b`), description: "hermes update (restarts gateway, kills running agents)"},
+	{re: regexp.MustCompile(`(?i)\bdocker\s+` + reGlobalFlags + `(?:-h|--host)[=\s]+\S+`), description: "docker with remote daemon redirect (-H/--host)"},
+	{re: regexp.MustCompile(`(?i)\bdocker\s+` + reGlobalFlags + `(?:-c|--context)[=\s]+\S+`), description: "docker with daemon redirect (--context: alternate daemon)"},
+	{re: regexp.MustCompile(`(?i)\bdocker\s+context\s+use\b`), description: "docker context use (switches default daemon for future commands)"},
+	{re: regexp.MustCompile(`(?i)\bpodman\s+` + reGlobalFlags + `(?:--url|--connection|--identity)[=\s]+\S+`), description: "podman with remote daemon redirect (--url/--connection/--identity)"},
+	{re: regexp.MustCompile(`(?i)\bpodman\s+` + reGlobalFlags + `(?:-r\b|--remote\b)`), description: "podman remote mode (-r/--remote: remote daemon)"},
+	{re: regexp.MustCompile(`(?i)\b(?:docker_host|docker_context|container_host|container_connection)=\S+`), description: "docker/podman daemon redirect via environment (DOCKER_HOST/CONTAINER_HOST)"},
+	{re: regexp.MustCompile(`(?i)\bdocker(?:-compose|\s+compose)\s+` + reGlobalFlags + `(?:restart|stop|kill|down)\b`), description: "docker compose restart/stop/kill/down (container lifecycle)"},
+	{re: regexp.MustCompile(`(?i)\bdocker\s+` + reGlobalFlags + `(?:container\s+)?(?:restart|stop|kill)\b`), description: "docker restart/stop/kill (container lifecycle)"},
+	{re: regexp.MustCompile(`(?i)\b(?:docker|podman)\s+` + reGlobalFlags + `(?:rm|container\s+(?:rm|remove))\b`), description: "docker/podman rm (container destruction)"},
+	{re: regexp.MustCompile(`(?i)\bdocker(?:-compose|\s+compose)\s+` + reGlobalFlags + `rm\b`), description: "docker compose rm (container destruction)"},
+	{re: regexp.MustCompile(`(?i)\b(?:docker|podman)\s+` + reGlobalFlags + `volume\s+(?:rm|remove|prune)\b`), description: "docker/podman volume rm/prune (volume data destruction)"},
+	{re: regexp.MustCompile(`(?i)\b(?:docker|podman)\s+` + reGlobalFlags + `(?:container\s+prune|system\s+(?:prune|reset))\b`), description: "docker/podman container/system prune, podman system reset (deletes stopped containers and unused data)"},
+	{re: regexp.MustCompile(`(?i)\bkubectl\s+delete\b`), description: "Kubernetes resource deletion"},
+	{re: regexp.MustCompile(`(?i)gateway\s+run\b.*(?:&\s*$|&\s*;|\bdisown\b|\bsetsid\b)`), description: "start gateway outside systemd (use 'systemctl --user restart hermes-gateway')"},
+	{re: regexp.MustCompile(`(?i)\bnohup\b.*gateway\s+run\b`), description: "start gateway outside systemd (use 'systemctl --user restart hermes-gateway')"},
+	{re: regexp.MustCompile(`(?i)\b(?:pkill|killall)\b.*\b(?:hermes|gateway|cli\.py)\b`), description: "kill hermes/gateway process (self-termination)"},
+	{re: regexp.MustCompile(`(?i)\bkill\b.*\$\(\s*(?:pgrep|pidof)\b`), description: "kill process via pgrep/pidof expansion (self-termination)"},
+	{re: regexp.MustCompile(`(?i)\bkill\b.*` + "`" + `\s*(?:pgrep|pidof)\b`), description: "kill process via backtick pgrep/pidof expansion (self-termination)"},
+	{re: regexp.MustCompile(`(?i)\blaunchctl\s+(?:stop|kickstart|bootout|unload|kill|disable|remove)\b`), description: "stop/restart launchd service"},
+
+	// --- Shell heredoc ---
+	{re: regexp.MustCompile(`(?i)\b` + reShellNames + `\s+<<`), description: "shell execution via heredoc"},
+
+	// --- Destructive Git (with global-option grammar) ---
+	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `reset\s+--h(?:a(?:r(?:d)?)?)?\b`), description: "git reset --hard (destroys uncommitted changes)"},
+	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `push\b[^;&|\n]*\s["']?--forc[a-z]*\b`), description: "git force push (rewrites remote history)"},
+	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `push\b[^;&|\n]*\s["']?-[a-np-z]*f[a-z]*\b`), description: "git force push short flag (rewrites remote history)"},
+	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `push\b[^;&|\n]*\s["']?\+[^\s;&|\n]+`), description: "git force push (rewrites remote history)"},
+	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `clean\s+-\S*f`), description: "git clean with force (deletes untracked files)"},
+	{re: regexp.MustCompile(reGitPrefix + `branch\s+-D\b`), description: "git branch force delete", caseSens: true},
+	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `branch\b[^;|&\n]*(?:-d\b|--delete\b)[^;|&\n]*(?:-f\b|--force\b)`), description: "git branch force delete (long flags)"},
+	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `branch\b[^;|&\n]*(?:-f\b|--force\b)[^;|&\n]*(?:-d\b|--delete\b)`), description: "git branch force delete (long flags, force-first)"},
+}
+
+// --- Specialized structural matchers ---
+
+// checkSQLDeleteWithoutWhere checks for SQL `DELETE FROM <table>` lacking a WHERE clause
+// in the same statement (RE2 has no negative lookahead).
+var (
+	sqlDeleteFromRe = regexp.MustCompile(`(?i)\bdelete\s+from\b`)
+	sqlWhereWordRe  = regexp.MustCompile(`(?i)\bwhere\b`)
+)
+
+func hasSQLDeleteWithoutWhere(s string) bool {
+	locs := sqlDeleteFromRe.FindAllStringIndex(s, -1)
+	for _, loc := range locs {
+		rest := s[loc[1]:]
+		// End of statement: newline, ;, &, |, --, /*, #
+		end := len(rest)
+		for i := range len(rest) {
+			c := rest[i]
+			if c == '\n' || c == ';' || c == '&' || c == '|' || c == '#' || c == '\'' || c == '"' {
+				end = i
+				break
+			}
+			if c == '-' && i+1 < len(rest) && rest[i+1] == '-' {
+				end = i
+				break
+			}
+			if c == '/' && i+1 < len(rest) && rest[i+1] == '*' {
+				end = i
+				break
+			}
+		}
+		if !sqlWhereWordRe.MatchString(rest[:end]) {
+			return true
+		}
+	}
+	return false
+}
+
+// checkDownloadThenRun detects same-string download-then-run (`curl -o f && sh f`,
+// `wget -O f && ./f`, PowerShell `iex (gc f)`).
+var (
+	dlFetchRe   = regexp.MustCompile(`(?i)\b(?:curl|wget)\b`)
+	dlTargetRe  = regexp.MustCompile(`(?i)(?:\s-[a-z]*o\s*|\s--output(?:-document)?(?:=|\s+)|>[>|]?\s*)['"]?([^\s;&|<>'"` + "`" + `()]+)`)
+	dlExecRunRe = regexp.MustCompile(`(?i)(?:^|[;&|\n(])\s*(?:(?:sudo|env|nohup|exec|command|timeout\s+\S+)\s+)*(?:(?:bash|sh|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php|pwsh|powershell|source|\.|call)\s+(?:-\S+\s+)*)?['"]?(?:\./)?([^\s;&|<>'"` + "`" + `()]+)`)
+)
+
+func hasDownloadThenRun(command string) bool {
+	if !dlFetchRe.MatchString(command) {
+		return false
+	}
+	targets := map[string]int{}
+	for _, loc := range dlFetchRe.FindAllStringIndex(command, -1) {
+		segEnd := strings.IndexAny(command[loc[0]:], "\n;&|")
+		seg := command[loc[0]:]
+		if segEnd >= 0 {
+			seg = command[loc[0] : loc[0]+segEnd]
+		}
+		for _, m := range dlTargetRe.FindAllStringSubmatch(seg, -1) {
+			if len(m) >= 2 && m[1] != "" && m[1] != "/dev/null" {
+				base := filepath.Base(strings.TrimRight(m[1], "/"))
+				if base != "" && base != "." {
+					if _, exists := targets[base]; !exists {
+						targets[base] = loc[0]
+					}
+				}
+			}
+		}
+	}
+	if len(targets) == 0 {
+		return false
+	}
+	for _, m := range dlExecRunRe.FindAllStringSubmatchIndex(command, -1) {
+		if len(m) < 4 {
+			continue
+		}
+		file := command[m[2]:m[3]]
+		base := filepath.Base(strings.TrimRight(file, "/"))
+		if fetchPos, ok := targets[base]; ok && m[0] > fetchPos {
+			return true
+		}
+	}
+	return false
+}
+
+// checkCredentialUpload checks curl/wget upload flags (-d/-F/-T/--data*/--form*/--upload-file/--json)
+// carrying a secret-named variable or credential file, scoped to commands containing curl/wget.
+var (
+	curlWgetWordRe = regexp.MustCompile(`(?i)\b(?:curl|wget)\b`)
+	uploadFlagRe   = regexp.MustCompile(`(?:^|\s)(?:-[a-zA-Z]*[dFT]|--data(?:-binary|-raw|-urlencode|-ascii)?|--form(?:-string)?|--upload-file|--json|--post-(?:data|file)|--body-(?:data|file))(?:[\s=]+|[@"'$])`)
+	secretBodyRe   = regexp.MustCompile(`(?i)(?:` + reSecretVar + `|` + reSecretFile + `)`)
+)
+
+func hasCredentialUpload(command string) bool {
+	if !curlWgetWordRe.MatchString(command) {
+		return false
+	}
+	marked := markCommandStarts(maskQuotedNewlines(command))
+	for _, seg := range strings.Split(marked, "\n") {
+		if !curlWgetWordRe.MatchString(seg) {
+			continue
+		}
+		locs := uploadFlagRe.FindAllStringIndex(seg, -1)
+		for _, loc := range locs {
+			// Inspect the argument right after the upload flag.
+			tail := seg[loc[1]:]
+			if secretBodyRe.MatchString(tail) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// classifyOsascript implements upstream tools/approval_applescript.py.
+// Returns manual-only descriptions for risky or opaque osascript/osacompile calls.
+var (
+	osascriptWordRe  = regexp.MustCompile(`(?i)(?:^|[^\w.-])osa(?:script|compile)(?:$|[^\w.-])`)
+	osascriptRiskyRe = regexp.MustCompile(`(?i)\b(?:do\s+shell\s+script|keystroke|key\s+code|click\b|delete\b|remove\b|move\s+.*to\s+trash|empty\s+trash|quit\b|shut\s+down|restart\b|sleep\b|set\s+clipboard|the\s+clipboard|mount\s+volume|open\s+location|system\s+events)\b`)
+)
+
+func classifyOsascript(command string) string {
+	cleaned := strings.ReplaceAll(command, "\x00", "")
+	cleaned = foldFullwidthASCII(cleaned)
+	// Quick reject.
+	stripped := strings.NewReplacer(`"`, "", `'`, "", `\`, "").Replace(cleaned)
+	if !osascriptWordRe.MatchString(stripped) {
+		return ""
+	}
+	marked := markCommandStarts(maskQuotedNewlines(expandAnsiCQuotes(cleaned)))
+	for _, seg := range strings.Split(marked, "\n") {
+		words := splitShellWordsSimple(strings.TrimSpace(seg))
+		if len(words) == 0 {
+			continue
+		}
+		// Peel wrappers.
+		i := 0
+		for i < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[i]) {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(words) {
+			continue
+		}
+		prog := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+		if prog != "osascript" && prog != "osacompile" {
+			continue
+		}
+		args := words[i+1:]
+		if len(args) == 0 {
+			return descOsascriptOpaque
+		}
+		var scripts []string
+		jxa := false
+		opaque := false
+		for j := 0; j < len(args); j++ {
+			a := args[j]
+			if a == "-l" && j+1 < len(args) {
+				if strings.EqualFold(unquoteShellWord(args[j+1]), "javascript") {
+					jxa = true
+				}
+				j++
+				continue
+			}
+			if a == "-e" && j+1 < len(args) {
+				raw := args[j+1]
+				// Unquoted/double-quoted expansion inside -e is opaque.
+				if !strings.HasPrefix(raw, "'") && (strings.Contains(raw, "$") || strings.Contains(raw, "`")) {
+					opaque = true
+				}
+				scripts = append(scripts, unquoteShellWord(raw))
+				j++
+				continue
+			}
+			if a == "-s" || a == "-o" || a == "-r" || a == "-t" || a == "-c" {
+				j++
+				continue
+			}
+			if !strings.HasPrefix(a, "-") {
+				// Script file operand -> opaque.
+				opaque = true
+			}
+		}
+		if jxa || opaque || len(scripts) == 0 {
+			return descOsascriptOpaque
+		}
+		body := strings.Join(scripts, "\n")
+		// Strip AppleScript ¬ continuations.
+		body = strings.ReplaceAll(body, "¬\n", " ")
+		if osascriptRiskyRe.MatchString(body) {
+			return descOsascriptRisky
+		}
+	}
+	return ""
+}
+
+// detectExecutionFlagFindings detects interpreter exec flags (python -c, node -e, perl -e,
+// ruby -e, php -r, bun -e, deno eval/-e, powershell -c/-f) and read-tool exec flags
+// (sort --compress-program, rg --pre/--hostname-bin, ag --pager, man --pager/--html/-P/-H).
+func detectExecutionFlagFindings(command string) string {
+	marked := markCommandStarts(maskQuotedNewlines(command))
+	for _, seg := range strings.Split(marked, "\n") {
+		words := splitShellWordsSimple(strings.TrimSpace(seg))
+		if len(words) < 2 {
+			continue
+		}
+		i := 0
+		for i < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[i]) {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(words)-1 {
+			continue
+		}
+		prog := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+		prog = strings.TrimSuffix(prog, ".exe")
+		args := words[i+1:]
+
+		// Read-tool exec flags
+		switch prog {
+		case "sort":
+			for _, a := range args {
+				if a == "--" {
+					break
+				}
+				if a == "--compress-program" || strings.HasPrefix(a, "--compress-program=") {
+					return "arbitrary program execution via sort --compress-program"
+				}
+			}
+		case "rg":
+			for _, a := range args {
+				if a == "--" {
+					break
+				}
+				if a == "--pre" || strings.HasPrefix(a, "--pre=") || a == "--hostname-bin" || strings.HasPrefix(a, "--hostname-bin=") {
+					return "arbitrary program execution via rg " + strings.SplitN(a, "=", 2)[0]
+				}
+			}
+		case "ag":
+			for _, a := range args {
+				if a == "--" {
+					break
+				}
+				if a == "--pager" || strings.HasPrefix(a, "--pager=") {
+					return "arbitrary program execution via ag --pager"
+				}
+			}
+		case "man":
+			for _, a := range args {
+				if a == "--" {
+					break
+				}
+				if a == "--pager" || strings.HasPrefix(a, "--pager=") || a == "--html" || strings.HasPrefix(a, "--html=") ||
+					strings.HasPrefix(a, "-P") || strings.HasPrefix(a, "-H") {
+					return "arbitrary program execution via man " + strings.SplitN(a, "=", 2)[0]
+				}
+			}
+		}
+
+		// Interpreter exec flags
+		switch {
+		case prog == "python" || prog == "python3" || prog == "python2" || strings.HasPrefix(prog, "python3."):
+			for _, a := range args {
+				if a == "--" || !strings.HasPrefix(a, "-") {
+					break
+				}
+				if a == "-c" {
+					return "script execution via -e/-c flag"
+				}
+			}
+		case prog == "node" || prog == "bun":
+			for _, a := range args {
+				if a == "--" || !strings.HasPrefix(a, "-") {
+					break
+				}
+				if a == "-e" || a == "--eval" || a == "-p" || a == "--print" {
+					return "script execution via -e/-c flag"
+				}
+			}
+		case prog == "deno":
+			for _, a := range args {
+				if a == "--" {
+					break
+				}
+				if !strings.HasPrefix(a, "-") {
+					if strings.EqualFold(a, "eval") {
+						return "script execution via -e/-c flag"
+					}
+					break
+				}
+				if a == "-e" || a == "--eval" {
+					return "script execution via -e/-c flag"
+				}
+			}
+		case prog == "perl" || prog == "ruby":
+			for _, a := range args {
+				if a == "--" || !strings.HasPrefix(a, "-") {
+					break
+				}
+				if a == "-e" || a == "-E" {
+					return "script execution via -e/-c flag"
+				}
+			}
+		case prog == "php":
+			for _, a := range args {
+				if a == "--" || !strings.HasPrefix(a, "-") {
+					break
+				}
+				if a == "-r" {
+					return "script execution via -e/-c flag"
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// --- Pre-gate unconditional floors (matching tools/approval.py:_floor_block) ---
+
+// checkSudoStdinGuard blocks piping a password into `sudo -S` when SUDO_PASSWORD is unset.
+var sudoStdinPipeRe = regexp.MustCompile(`(?i)\|\s*(?:\S*/)?sudo\b[^;|&\n]*\s+(?:-[a-zA-Z]*S[a-zA-Z]*|--stdin)\b`)
+
+func checkSudoStdinGuard(command string) (string, bool) {
+	if strings.TrimSpace(os.Getenv("SUDO_PASSWORD")) != "" {
+		return "", false
+	}
+	if sudoStdinPipeRe.MatchString(command) {
+		return descSudoStdinNoPassword, true
+	}
+	return "", false
+}
+
+// checkRuntimeSelfDelete blocks commands that delete the running binary or its immediate directory.
+// Mirrors upstream agent/runtime_self_protection.py:command_deletes_runtime.
+func checkRuntimeSelfDelete(command string) (string, bool) {
+	exe, err := os.Executable()
+	if err != nil || exe == "" {
+		return "", false
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil && resolved != "" {
+		exe = resolved
+	}
+	exe = filepath.Clean(exe)
+	if exe == "/" || exe == "." {
+		return "", false
+	}
+	marked := markCommandStarts(maskQuotedNewlines(command))
+	for _, seg := range strings.Split(marked, "\n") {
+		words := splitShellWordsSimple(strings.TrimSpace(seg))
+		if len(words) < 2 {
+			continue
+		}
+		i := 0
+		for i < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[i]) {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(words)-1 {
+			continue
+		}
+		cmd := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+		switch cmd {
+		case "rm", "rmdir", "unlink", "shred", "del", "erase", "rd", "remove-item", "ri":
+			for _, arg := range words[i+1:] {
+				if strings.HasPrefix(arg, "-") {
+					continue
+				}
+				target := unquoteShellWord(arg)
+				if target == "" || !filepath.IsAbs(target) {
+					continue
+				}
+				cleanTarget := filepath.Clean(target)
+				if cleanTarget == "/" {
+					continue // handled by root hardline
+				}
+				if cleanTarget == exe || strings.HasPrefix(exe, cleanTarget+string(os.PathSeparator)) {
+					return descRuntimeSelfDelete, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// saveBlockedPayload persists a parser-limit-blocked command to
+// $HERMES_HOME/cache/blocked-scripts/blocked-<ts>.sh and cleans up files older than 7 days.
+// Matches upstream tools/approval_floors.py:_save_blocked_payload.
+func saveBlockedPayload(hermesHome, command string) string {
+	if hermesHome == "" {
+		return ""
+	}
+	scriptDir := filepath.Join(hermesHome, "cache", "blocked-scripts")
+	if err := os.MkdirAll(scriptDir, 0o700); err != nil {
+		return ""
+	}
+	// Clean up blocked-*.sh files older than 7 days.
+	cutoff := time.Now().Add(-7 * 24 * time.Hour)
+	if entries, err := os.ReadDir(scriptDir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasPrefix(e.Name(), "blocked-") && strings.HasSuffix(e.Name(), ".sh") {
+				if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
+					_ = os.Remove(filepath.Join(scriptDir, e.Name()))
+				}
+			}
+		}
+	}
+	fname := fmt.Sprintf("blocked-%d.sh", time.Now().UnixNano())
+	fullPath := filepath.Join(scriptDir, fname)
+	body := "#!/usr/bin/env bash\n" +
+		"# Auto-saved by Hermes: this command exceeded the inline command\n" +
+		"# parser limit and was blocked from direct execution. The approval\n" +
+		"# guard has not read it: review all of it before running it yourself.\n" +
+		command
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	if err := os.WriteFile(fullPath, []byte(body), 0o600); err != nil {
+		return ""
+	}
+	return fullPath
+}
+
+// matchUserDenyRule checks approvals.deny globs (case-insensitive fnmatch) against
+// the command and its normalized/deobfuscated variants.
+// Matches upstream tools/approval_floors.py:_match_user_deny_rule.
+func matchUserDenyRule(command string, denyPatterns []string) string {
+	if len(denyPatterns) == 0 {
+		return ""
+	}
+	variants := buildDetectionVariants(command, 0, true)
+	for _, v := range variants {
+		cand := strings.ToLower(strings.TrimSpace(v))
+		if cand == "" {
+			continue
+		}
+		for _, pat := range denyPatterns {
+			p := strings.TrimSpace(pat)
+			if p == "" {
+				continue
+			}
+			if matchAllowlistGlob(strings.ToLower(p), cand) {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
+// buildDetectionVariants builds the normalized, command-start-marked, wrapper-peeled,
+// Windows-path-flattened, and carrier-extracted variants of a command for detection.
+func buildDetectionVariants(command string, depth int, isFloor bool) []string {
+	var variants []string
+	seen := map[string]bool{}
+	add := func(v string) {
+		v = strings.TrimSpace(v)
+		if v == "" || seen[v] {
+			return
+		}
+		seen[v] = true
+		variants = append(variants, v)
+	}
+
+	source := command
+	if !isFloor {
+		source = stripInertHeredocBodies(source)
+	}
+	expanded := expandAnsiCQuotes(source)
+	maskedNL := maskQuotedNewlines(expanded)
+	markedRaw := markCommandStarts(maskedNL)
+
+	norm := normalizeForDetection(maskedNL)
+	if !isFloor {
+		norm = maskGrepPatternOperands(norm)
+	}
+	add(norm)
+
+	markedNorm := normalizeForDetection(markedRaw)
+	if !isFloor {
+		markedNorm = maskGrepPatternOperands(markedNorm)
+	}
+	add(markedNorm)
+
+	// Wrapper-peeled variant.
+	peeled := stripWrapperPrefixes(markedNorm)
+	add(peeled)
+
+	// Deobfuscate command-position words (e.g., 'rm' from $'\x72\x6d', "reboot", {rm,-rf,/}, $(echo rm)).
+	if deobf := deobfuscateCommandWords(peeled); deobf != peeled {
+		add(deobf)
+	}
+
+	// Windows backslash-flattened variant when drive-letter or UNC paths appear.
+	if strings.Contains(command, `:\`) || strings.Contains(command, `\\`) {
+		winFlat := normalizeForDetection(maskQuotedNewlines(strings.ReplaceAll(expanded, `\`, `/`)))
+		add(winFlat)
+		winMarked := normalizeForDetection(strings.ReplaceAll(markedRaw, `\`, `/`))
+		add(winMarked)
+	}
+
+	// Recursive carried payloads (bash -c, eval, su -c, env -S, pwsh -Command).
+	if depth < maxEvalNesting {
+		for _, payload := range extractCarriedPayloads(expanded) {
+			for _, sub := range buildDetectionVariants(payload, depth+1, isFloor) {
+				add(sub)
+			}
+		}
+	}
+
+	return variants
+}
+
+// deobfuscateCommandWords replaces the first word of each line in a command-start-marked
+// string with its deobfuscated form (stripping quotes/escapes, brace alternation, simple $(echo ...)).
+func deobfuscateCommandWords(marked string) string {
+	lines := strings.Split(marked, "\n")
+	changed := false
+	for idx, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		words := splitShellWordsSimple(trimmed)
+		if len(words) == 0 {
+			continue
+		}
+		deobf := deobfuscateShellWord(words[0])
+		if deobf != "" && deobf != words[0] {
+			words[0] = deobf
+			lines[idx] = strings.Join(words, " ")
+			changed = true
+		}
+	}
+	if !changed {
+		return marked
+	}
+	return strings.Join(lines, "\n")
+}
+
+// detectHardline checks all hardline rules (POSIX + Windows) and parser limits.
+func detectHardline(command string) (string, bool) {
+	if substitutionDepthExceeded(command) {
+		return descParserLimit, true
+	}
+	variants := buildDetectionVariants(command, 0, true)
+	for _, v := range variants {
+		masked := maskQuotedProse(v)
+		for _, rule := range hardlineRules {
+			target := v
+			if rule.quoteMasked {
+				target = masked
+			}
+			if rule.re.MatchString(target) {
+				if isWindowsHardlineExempt(command, rule.description) {
+					continue
+				}
+				return rule.description, true
+			}
+		}
+	}
+	return "", false
+}
+
+// detectAllFindings returns all dangerous findings for a command:
+// primary finding (first match) plus any content-level findings (exfiltration, invisible Unicode)
+// that must be consented to independently.
+func detectAllFindings(command string) (primary string, contentRules []string, hardline bool) {
+	if desc, isHL := detectHardline(command); isHL {
+		return desc, nil, true
+	}
+	if isVerificationArtifactCleanup(command) {
+		return "", nil, false
+	}
+
+	// Content-level: invisible/bidi Unicode and hidden variation selectors on raw command.
+	if hasHiddenInvisibleOrBidi(command) {
+		contentRules = append(contentRules, descInvisibleUnicode)
+	}
+
+	// Manual-only AppleScript / JXA classifier runs first so it leads findings.
+	if osa := classifyOsascript(command); osa != "" {
+		primary = osa
+	}
+
+	variants := buildDetectionVariants(command, 0, false)
+	for _, v := range variants {
+		lowerPres := lowerPreservingFlags(v)
+		maskedLower := lowerPreservingFlags(maskQuotedProse(v))
+
+		// Credential upload exfiltration (content-level).
+		if hasCredentialUpload(v) {
+			contentRules = appendUnique(contentRules, descCredentialUpload)
+		}
+
+		// Same-string download-then-run.
+		if primary == "" && hasDownloadThenRun(maskedLower) {
+			primary = descDownloadThenRun
+		}
+
+		// SQL DELETE without WHERE.
+		if primary == "" && hasSQLDeleteWithoutWhere(lowerPres) {
+			primary = "SQL DELETE without WHERE"
+		}
+
+		for _, rule := range tier2DangerousRules {
+			target := lowerPres
+			if rule.quoteMasked {
+				target = maskedLower
+			} else if rule.caseSens {
+				target = v
+			}
+			if rule.re.MatchString(target) {
+				if contentRuleDescriptions[rule.description] {
+					contentRules = appendUnique(contentRules, rule.description)
+				} else if primary == "" {
+					primary = rule.description
+				}
+			}
+		}
+	}
+
+	if primary == "" {
+		if execFlag := detectExecutionFlagFindings(command); execFlag != "" {
+			primary = execFlag
+		}
+	}
+
+	// If no verb-level finding fired, promote the first content-level rule to primary.
+	if primary == "" && len(contentRules) > 0 {
+		primary = contentRules[0]
+		contentRules = contentRules[1:]
+	}
+	return primary, contentRules, false
+}
+
+// isSmartManualOnly reports whether a finding requires one-shot human approval
+// (hiding session/always and bypassing smart mode).
+func isSmartManualOnly(desc string) bool {
+	return smartManualOnlyDescriptions[desc]
+}
+
+// approvalProvenanceEntry records why a flagged command ran without a prompt.
+// Matches upstream tools/approval_provenance.py.
+type approvalProvenanceEntry struct {
+	Description string `json:"description"`
+	Scope       string `json:"scope"` // "allowlist", "permanent", "session"
+	Rule        string `json:"rule,omitempty"`
+}
+
+func formatPreapprovalNote(entries []approvalProvenanceEntry) string {
+	if len(entries) == 0 {
+		return ""
+	}
+	flagged := make([]string, 0, len(entries))
+	reasons := make([]string, 0, len(entries))
+	seenReason := map[string]bool{}
+	for _, e := range entries {
+		flagged = append(flagged, e.Description)
+		var phrase string
+		switch e.Scope {
+		case "allowlist":
+			phrase = fmt.Sprintf("the command_allowlist entry `%s` in config.yaml", e.Rule)
+		case "permanent":
+			phrase = "an 'always' approval the user saved earlier"
+		case "session":
+			phrase = "an approval the user gave earlier in this session"
+		default:
+			phrase = e.Scope
+		}
+		if len(entries) > 1 {
+			phrase = fmt.Sprintf("%s: %s", e.Description, phrase)
+		}
+		if !seenReason[phrase] {
+			seenReason[phrase] = true
+			reasons = append(reasons, phrase)
+		}
+	}
+	return fmt.Sprintf("Command was flagged (%s) and auto-approved by %s.",
+		strings.Join(flagged, "; "), strings.Join(reasons, "; "))
+}

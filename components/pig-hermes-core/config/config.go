@@ -105,24 +105,89 @@ func (c *Config) CheckDeprecations() []DeprecationWarning {
 
 // Config holds the core Hermes configuration keys used by pig-hermes and derived Piglets.
 type Config struct {
-	Model          string
-	Provider       string
-	BaseURL        string
-	Skin           string
-	Toolset        string
-	DisabledTools  []string
-	MemoryLimit    int
-	UserLimit      int
-	MaxReadChars   int
-	MaxOutputBytes int
-	MaxOutputLines int
-	MaxLineLength  int
-	MaxSpawnDepth  int
-	MaxConcurrent  int
-	Yolo           bool
-	yoloFlag       atomic.Bool
-	Raw            map[string]string
-	MCPServers     map[string]MCPServerConfig
+	Model                   string
+	Provider                string
+	BaseURL                 string
+	Skin                    string
+	Toolset                 string
+	DisabledTools           []string
+	MemoryLimit             int
+	UserLimit               int
+	MaxReadChars            int
+	MaxOutputBytes          int
+	MaxOutputLines          int
+	MaxLineLength           int
+	MaxSpawnDepth           int
+	MaxConcurrent           int
+	Yolo                    bool
+	yoloFlag                atomic.Bool
+	ApprovalMode            string   // "manual" (default), "smart", "off"
+	ApprovalTimeoutSec      int      // default 300
+	ApprovalDeny            []string // approvals.deny unconditional fnmatch globs
+	ApprovalSmartPolicy     string   // approvals.smart_policy
+	ApprovalDenialBreaker   int      // approvals.denial_breaker_threshold (default 3)
+	ApprovalCronMode        string   // "deny" (default) or "approve"
+	ApprovalSingleQueryMode string   // "deny" (default) or "approve"
+	ApprovalUnattendedMode  string   // "deny" (default) or "approve"
+	RedactSecrets           *bool    // security.redact_secrets (nil = default true)
+	RedactPhoneNumbers      *bool    // security.redact_phone_numbers (nil = default true)
+	Raw                     map[string]string
+	MCPServers              map[string]MCPServerConfig
+}
+
+// NormalizeApprovalMode normalizes approvals.mode values including YAML 1.1 bools
+// (where bare `off` parses as false). Unknown values default to "manual".
+func NormalizeApprovalMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "off", "false", "no":
+		return "off"
+	case "smart":
+		return "smart"
+	default:
+		return "manual"
+	}
+}
+
+// NormalizeBinaryApprovalMode normalizes cron_mode / single_query_mode / unattended_mode
+// to "approve" or "deny" (default "deny").
+func NormalizeBinaryApprovalMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "approve", "off", "allow", "yes":
+		return "approve"
+	default:
+		return "deny"
+	}
+}
+
+// EffectiveApprovalMode returns "manual", "smart", or "off".
+func (c *Config) EffectiveApprovalMode() string {
+	if c == nil || c.ApprovalMode == "" {
+		return "manual"
+	}
+	return NormalizeApprovalMode(c.ApprovalMode)
+}
+
+// EffectiveApprovalTimeout returns approvals.timeout in seconds (default 300, clamped to 1..31536000).
+func (c *Config) EffectiveApprovalTimeout() int {
+	const (
+		defaultTimeout = 300
+		maxSafeTimeout = 365 * 24 * 3600
+	)
+	if c == nil || c.ApprovalTimeoutSec <= 0 {
+		return defaultTimeout
+	}
+	if c.ApprovalTimeoutSec > maxSafeTimeout {
+		return maxSafeTimeout
+	}
+	return c.ApprovalTimeoutSec
+}
+
+// EffectiveDenialBreakerThreshold returns approvals.denial_breaker_threshold (default 3).
+func (c *Config) EffectiveDenialBreakerThreshold() int {
+	if c == nil || c.ApprovalDenialBreaker <= 0 {
+		return 3
+	}
+	return c.ApprovalDenialBreaker
 }
 
 // IsYolo returns the live approval-bypass state (thread-safe).
@@ -200,6 +265,7 @@ func Load(configFile, envFile string) (*Config, error) {
 	} else if !os.IsNotExist(err) {
 		return cfg, err
 	}
+	expandConfigEnvVars(cfg)
 	applyEnvOverrides(cfg)
 	return cfg, nil
 }
@@ -418,6 +484,10 @@ func parseSimpleYAML(content string, cfg *Config) {
 			item := unquoteYAML(stripInlineComment(strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))))
 			if prefix == "disabled_toolsets" {
 				cfg.DisabledTools = append(cfg.DisabledTools, item)
+			} else if prefix == "approvals.deny" {
+				if item != "" {
+					cfg.ApprovalDeny = append(cfg.ApprovalDeny, item)
+				}
 			} else if strings.HasPrefix(prefix, "mcp_servers.") && strings.HasSuffix(prefix, ".args") {
 				parts := strings.Split(prefix, ".")
 				if len(parts) == 3 {
@@ -426,7 +496,6 @@ func parseSimpleYAML(content string, cfg *Config) {
 					cfg.MCPServers[parts[1]] = srv
 				}
 			}
-			continue
 		}
 		k, v, ok := strings.Cut(trimmed, ":")
 		if !ok {
@@ -528,6 +597,34 @@ func applyScalar(cfg *Config, key, val string) {
 		}
 	case "yolo", "approvals.yolo":
 		cfg.SetYolo(parseBoolish(val))
+	case "approvals.mode":
+		cfg.ApprovalMode = NormalizeApprovalMode(val)
+	case "approvals.timeout":
+		if n, err := strconv.Atoi(val); err == nil && n > 0 {
+			cfg.ApprovalTimeoutSec = n
+		}
+	case "approvals.deny":
+		if parsed := parseFlowList(val); len(parsed) > 0 {
+			cfg.ApprovalDeny = append(cfg.ApprovalDeny, parsed...)
+		}
+	case "approvals.smart_policy":
+		cfg.ApprovalSmartPolicy = val
+	case "approvals.denial_breaker_threshold":
+		if n, err := strconv.Atoi(val); err == nil && n > 0 {
+			cfg.ApprovalDenialBreaker = n
+		}
+	case "approvals.cron_mode":
+		cfg.ApprovalCronMode = NormalizeBinaryApprovalMode(val)
+	case "approvals.single_query_mode":
+		cfg.ApprovalSingleQueryMode = NormalizeBinaryApprovalMode(val)
+	case "approvals.unattended_mode":
+		cfg.ApprovalUnattendedMode = NormalizeBinaryApprovalMode(val)
+	case "security.redact_secrets":
+		b := parseBoolish(val)
+		cfg.RedactSecrets = &b
+	case "security.redact_phone_numbers":
+		b := parseBoolish(val)
+		cfg.RedactPhoneNumbers = &b
 	}
 	if strings.HasPrefix(key, "mcp_servers.") {
 		parts := strings.Split(key, ".")

@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ❯ Use the clarify tool to ask me 2 short questions in a single batch (questions array): favorite color and favorite
+   language.
+
+ └─ ▾ Tool calls (1)  ~6 tokens
+   └─ ◌ Clarify("questions:[2]")
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ What’s your favorite color?
+>
+ enter submit  escape/ctrl+c cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/private/tmp/fleet-parity/pig-hermes/work
+↑3 ↓47 R5.5k W29 CH99.4% $0.001 (sub) 0.5%/1.1M (auto)                                              gpt-6.1-sol • medium
+☤ default · default · mem 0%
+ ─ ready

@@ -12,50 +12,58 @@ import (
 
 // palette holds resolved truecolor hex tokens for Hermes TUI rendering.
 type palette struct {
-	dark          bool
-	background    string // optional canvas background (empty = terminal default background)
-	codeBg        string // tinted fenced code block surface (#1F1C26 dark / #EFE9DC light)
-	primary       string // double-border FloatBox / accent gold (#FFD700)
-	border        string // muted border / rule (#CD7F32)
-	label         string // command names / labels (#DAA520)
-	text          string // primary text (#FFF8DC)
-	muted         string // descriptions / secondary text (#9E9E9E)
-	dim           string // dim hints (#8A7A4A)
-	accent        string // prompt glyph / active highlight (#FFBF00)
-	shell         string // shell mode `$` (#4DABF7)
-	ok            string // success (#4CAF50)
-	warn          string // warning (#FFA726)
-	err           string // error (#EF5350)
-	selectedBg    string // active completion/selector row chip (#333355)
-	surfaceBg     string // subtle user message tint (#1E1E2E)
-	syntaxKeyword string // syntax keyword tint
-	syntaxString  string // syntax string literal tint
-	syntaxNumber  string // syntax numeric literal tint
-	syntaxComment string // syntax comment tint
+	dark            bool
+	background      string // optional canvas background (empty = terminal default background)
+	codeBg          string // tinted fenced code block surface (#1F1C26 dark / #EFE9DC light)
+	primary         string // double-border FloatBox / accent gold (#FFD700)
+	border          string // muted border / rule (#CD7F32)
+	label           string // command names / labels (#DAA520)
+	text            string // primary text (#FFF8DC)
+	muted           string // descriptions / secondary text (#9E9E9E)
+	dim             string // dim hints (#8A7A4A)
+	accent          string // prompt glyph / active highlight (#FFBF00)
+	shell           string // shell mode `$` (#4DABF7)
+	ok              string // success (#4CAF50)
+	warn            string // warning (#FFA726)
+	err             string // error (#EF5350)
+	selectedBg      string // active completion/selector row chip (#333355)
+	surfaceBg       string // subtle user message tint (#1E1E2E)
+	syntaxKeyword   string // syntax keyword tint
+	syntaxString    string // syntax string literal tint
+	syntaxNumber    string // syntax numeric literal tint
+	syntaxComment   string // syntax comment tint
+	diffAddedBg     string // diff added background (#16301E dark / #DCFFDC light)
+	diffAddedWord   string // diff added foreground (#A7F3D0 dark / #248A3D light)
+	diffRemovedBg   string // diff removed background (#381A1E dark / #FFDCDC light)
+	diffRemovedWord string // diff removed foreground (#FCA5A5 dark / #CF222E light)
 }
 
 func defaultPalette() palette {
 	return palette{
-		dark:          true,
-		background:    "",
-		codeBg:        "#1F1C26",
-		primary:       "#FFD700",
-		border:        "#CD7F32",
-		label:         "#DAA520",
-		text:          "#FFF8DC",
-		muted:         "#A8A8B3",
-		dim:           "#8A7A4A",
-		accent:        "#FFBF00",
-		shell:         "#4DABF7",
-		ok:            "#4CAF50",
-		warn:          "#FFA726",
-		err:           "#EF5350",
-		selectedBg:    "#333355",
-		surfaceBg:     "#232336",
-		syntaxKeyword: "#7DD3FC",
-		syntaxString:  "#A7F3D0",
-		syntaxNumber:  "#FDE047",
-		syntaxComment: "#7B788A",
+		dark:            true,
+		background:      "",
+		codeBg:          "#1F1C26",
+		primary:         "#FFD700",
+		border:          "#CD7F32",
+		label:           "#DAA520",
+		text:            "#FFF8DC",
+		muted:           "#A8A8B3",
+		dim:             "#8A7A4A",
+		accent:          "#FFBF00",
+		shell:           "#4DABF7",
+		ok:              "#4CAF50",
+		warn:            "#FFA726",
+		err:             "#EF5350",
+		selectedBg:      "#333355",
+		surfaceBg:       "#232336",
+		syntaxKeyword:   "#7DD3FC",
+		syntaxString:    "#A7F3D0",
+		syntaxNumber:    "#FDE047",
+		syntaxComment:   "#7B788A",
+		diffAddedBg:     "#16301E",
+		diffAddedWord:   "#A7F3D0",
+		diffRemovedBg:   "#381A1E",
+		diffRemovedWord: "#FCA5A5",
 	}
 }
 
@@ -85,6 +93,10 @@ func paletteFromTheme(t *fe.Theme) palette {
 		p.syntaxString = "#15803D"
 		p.syntaxNumber = "#B45309"
 		p.syntaxComment = "#7A7468"
+		p.diffAddedBg = "#DCFFDC"
+		p.diffAddedWord = "#248A3D"
+		p.diffRemovedBg = "#FFDCDC"
+		p.diffRemovedWord = "#CF222E"
 	}
 	pick := func(dst *string, keys ...string) {
 		for _, k := range keys {
@@ -113,6 +125,10 @@ func paletteFromTheme(t *fe.Theme) palette {
 	pick(&p.syntaxString, "syntaxString", "success")
 	pick(&p.syntaxNumber, "syntaxNumber", "warning")
 	pick(&p.syntaxComment, "syntaxComment", "dim", "muted")
+	pick(&p.diffAddedBg, "diffAddedBg", "toolSuccessBg")
+	pick(&p.diffAddedWord, "diffAddedWord", "success")
+	pick(&p.diffRemovedBg, "diffRemovedBg", "toolErrorBg")
+	pick(&p.diffRemovedWord, "diffRemovedWord", "error")
 	return p
 }
 

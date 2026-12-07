@@ -657,20 +657,12 @@ func bindPluginHook(ext *sdk.Extension, w *Worker, hookDef wireHookDef) {
 						}, nil
 					}
 					if strings.EqualFold(action, "approve") {
-						if reason == "" {
-							reason = fmt.Sprintf("plugin requires approval for %s", toolName)
-						}
-						if !sctx.HasUI() {
+						ruleKey, _ := m["rule_key"].(string)
+						allowed, denyReason := RequestPluginToolApproval(sctx, nil, toolName, reason, ruleKey)
+						if !allowed {
 							return map[string]any{
 								"block":  true,
-								"reason": "approval required (no UI): " + reason,
-							}, nil
-						}
-						picked, ok, selErr := sctx.Select("Plugin approval required: "+reason, []string{"Allow once", "Deny"})
-						if selErr != nil || !ok || fmt.Sprint(picked) != "Allow once" {
-							return map[string]any{
-								"block":  true,
-								"reason": "denied by user: " + reason,
+								"reason": denyReason,
 							}, nil
 						}
 					}
@@ -770,6 +762,8 @@ func bindPluginHook(ext *sdk.Extension, w *Worker, hookDef wireHookDef) {
 			})
 			return nil, nil
 		})
+	case "pre_approval_request", "post_approval_response":
+		registerApprovalObserverHook(w, hookDef.HookName, hookDef.RefID)
 	}
 }
 

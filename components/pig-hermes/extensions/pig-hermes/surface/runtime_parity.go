@@ -139,39 +139,186 @@ func ApplyRuntimeConfig(ctx sdk.Context, st *state) {
 	}
 }
 
+// CompressRequest holds parsed `/compress` arguments matching upstream
+// agent/conversation_compression_manual.py:parse_compress_args.
+type CompressRequest struct {
+	Preview    bool
+	Aggressive bool
+	Partial    bool
+	KeepLast   int
+	FocusTopic string
+}
+
+const (
+	defaultCompressKeepLast = 2
+	maxCompressKeepLast     = 100
+	minCompressMessages     = 4
+	aggressiveUnsupported   = "--aggressive is not supported; use '/compress here [N]' to keep only recent exchanges, or /undo to drop turns."
+)
+
+// ParseCompressArgs parses `/compress` flags (`--preview`, `--dry-run`, `--aggressive`)
+// and positional forms (`here [N]`, `up to here [N]`, `--keep N`, `-k N`, `--keep=N`, or `<focus topic>`).
+func ParseCompressArgs(raw string) CompressRequest {
+	req := CompressRequest{KeepLast: defaultCompressKeepLast}
+	var kept []string
+	for _, tok := range strings.Fields(strings.TrimSpace(raw)) {
+		switch strings.ToLower(tok) {
+		case "--preview", "--dry-run", "--dryrun":
+			req.Preview = true
+		case "--aggressive":
+			req.Aggressive = true
+		default:
+			kept = append(kept, tok)
+		}
+	}
+	rest := strings.TrimSpace(strings.Join(kept, " "))
+	if rest == "" {
+		return req
+	}
+	lowered := strings.ToLower(rest)
+	if strings.HasPrefix(lowered, "up to here") {
+		lowered = strings.TrimPrefix(lowered, "up to ")
+		rest = rest[len("up to "):]
+	}
+	tokens := strings.Fields(lowered)
+	if len(tokens) == 0 {
+		return req
+	}
+	coerceKeep := func(v string) int {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return defaultCompressKeepLast
+		}
+		if n < 1 {
+			return 1
+		}
+		if n > maxCompressKeepLast {
+			return maxCompressKeepLast
+		}
+		return n
+	}
+	switch {
+	case tokens[0] == "here":
+		req.Partial = true
+		if len(tokens) >= 2 {
+			req.KeepLast = coerceKeep(tokens[1])
+		}
+	case (tokens[0] == "--keep" || tokens[0] == "-k") && len(tokens) >= 2:
+		req.Partial = true
+		req.KeepLast = coerceKeep(tokens[1])
+	case strings.HasPrefix(tokens[0], "--keep="):
+		req.Partial = true
+		req.KeepLast = coerceKeep(strings.TrimPrefix(tokens[0], "--keep="))
+	default:
+		req.FocusTopic = rest
+	}
+	return req
+}
+
 // RunCompressCommand executes live conversation compaction via PiG's Compact API
-// with optional custom instructions from `/compress [instructions]`.
+// with upstream Hermes `/compress [here [N] | focus topic | --preview|--dry-run]` forms.
 func RunCompressCommand(ctx sdk.Context, st *state, args string) error {
-	instructions := strings.TrimSpace(args)
-	compactArgs := map[string]any{}
-	if instructions != "" {
-		compactArgs["customInstructions"] = instructions
+	show := func(msg string) {
+		ctx.Notify(msg, "info")
+		if st != nil {
+			st.show(ctx, msg)
+		}
+	}
+	req := ParseCompressArgs(args)
+	if req.Aggressive {
+		show("(._.) " + aggressiveUnsupported)
+		if !req.Preview {
+			return nil
+		}
 	}
 
+	rawEntries, _ := ctx.GetEntries()
+	parsed := parseRawSessionEntries(rawEntries)
+	var messages []exportedEntry
+	for _, e := range parsed {
+		if e.Role == "user" || e.Role == "assistant" || e.Role == "tool" || e.Role == "toolresult" {
+			messages = append(messages, e)
+		}
+	}
+
+	var approxTokens int
 	var beforeLine string
 	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil {
 		if cu.Tokens != nil && cu.Percent != nil {
+			approxTokens = *cu.Tokens
 			beforeLine = fmt.Sprintf("Context before compaction: %d / %d tokens (%.1f%%)", *cu.Tokens, cu.ContextWindow, *cu.Percent)
 		} else if cu.ContextWindow > 0 {
 			beforeLine = fmt.Sprintf("Context window: %d tokens", cu.ContextWindow)
 		}
 	}
 
+	if req.Preview {
+		total := len(messages)
+		headCount := total
+		tailCount := 0
+		effectivePartial := false
+		if req.Partial && total > 0 {
+			seenUsers := 0
+			boundary := -1
+			for i := total - 1; i >= 0; i-- {
+				if messages[i].Role == "user" {
+					boundary = i
+					seenUsers++
+					if seenUsers >= req.KeepLast {
+						break
+					}
+				}
+			}
+			if boundary > 0 {
+				headCount = boundary
+				tailCount = total - boundary
+				effectivePartial = true
+			}
+		}
+		var b strings.Builder
+		b.WriteString("🗜️  Preview — no changes made.\n")
+		fmt.Fprintf(&b, "🗜️  Would compress %d of %d message(s) (~%d tokens currently in context).", headCount, total, approxTokens)
+		if effectivePartial {
+			fmt.Fprintf(&b, "\n🗜️  Boundary: keeping the last %d exchange(s) (%d message(s)) verbatim.", req.KeepLast, tailCount)
+		} else if req.Partial {
+			b.WriteString("\n🗜️  Boundary: 'here' split would keep everything — falling back to full compression.")
+		}
+		if req.FocusTopic != "" {
+			fmt.Fprintf(&b, "\n🗜️  Focus topic: %q", req.FocusTopic)
+		}
+		b.WriteString("\n🗜️  Run the command again without --preview to apply.")
+		show(b.String())
+		return nil
+	}
+
+	compactArgs := map[string]any{}
+	var instructionsParts []string
+	if req.Partial {
+		instructionsParts = append(instructionsParts,
+			fmt.Sprintf("Preserve the last %d user-assistant exchange(s) verbatim and summarize everything before them.", req.KeepLast))
+	}
+	if req.FocusTopic != "" {
+		instructionsParts = append(instructionsParts, req.FocusTopic)
+	}
+	instructions := strings.Join(instructionsParts, " ")
+	if instructions != "" {
+		compactArgs["customInstructions"] = instructions
+	}
+
 	ctx.Compact(compactArgs)
 
 	var b strings.Builder
 	b.WriteString("Compaction triggered.")
-	if instructions != "" {
-		fmt.Fprintf(&b, " Instructions: %s", instructions)
+	if req.Partial {
+		fmt.Fprintf(&b, " Keeping last %d exchange(s) verbatim.", req.KeepLast)
+	}
+	if req.FocusTopic != "" {
+		fmt.Fprintf(&b, " Focus: %s", req.FocusTopic)
 	}
 	if beforeLine != "" {
 		fmt.Fprintf(&b, "\n%s", beforeLine)
 	}
-	msg := b.String()
-	ctx.Notify(msg, "info")
-	if st != nil {
-		st.show(ctx, msg)
-	}
+	show(b.String())
 	return nil
 }
 

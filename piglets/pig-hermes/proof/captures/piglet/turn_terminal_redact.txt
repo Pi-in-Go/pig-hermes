@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ❯ Run the terminal command: echo sk-ant-api03-secret1234567890abcdef1234567890 and tell me what output you saw.
+
+ └─ ▾ Tool calls (1)  ~31 tokens
+   └─ ● Terminal("echo sk-ant-api03-secret1234567890abcdef1234567890") (0.0s)
+
+ ┊  The output I saw was:
+
+      ─ text
+      sk-ant...7890
+
+
+ ─ ready │ gpt 6.1 sol │ 5.6k/1.1m │ [░░░░░░░░░░] 1% │ 7s │ ✓ 0s │ ◎ 99% │ ◷ 2.3s │ ↑ 8 t/s ─ …t-parity/pig-hermes/work
+ ❯

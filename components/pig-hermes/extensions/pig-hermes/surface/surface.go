@@ -7,11 +7,13 @@ import (
 	"fmt"
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/todo"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/agents"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/sessions"
 	"os"
 	"path/filepath"
 	"sort"
@@ -43,6 +45,14 @@ type state struct {
 	spinnerDone          chan struct{}
 	bannerPinned         bool
 	runtimeConfigApplied bool
+	showReasoning        bool
+	reasoningFull        bool
+	reasoningLevel       string
+	serviceTier          string
+	statusbarHidden      bool
+	promptQueue          []string
+	heartbeat            *heartbeatState
+	loop                 *loopState
 }
 
 func newState(p paths.ProfilePaths, cfg *config.Config, memStore *memory.Store) *state {
@@ -56,7 +66,7 @@ func newState(p paths.ProfilePaths, cfg *config.Config, memStore *memory.Store) 
 		memStore = memory.NewStore(p.MemoriesDir, cfg.MemoryLimit, cfg.UserLimit)
 	}
 	skin := cfg.Skin
-	if _, ok := GetSkin(skin); !ok {
+	if _, ok := GetSkinForHome(p.Home, skin); !ok {
 		skin = "default"
 	}
 	toolset := cfg.Toolset
@@ -71,6 +81,22 @@ func newState(p paths.ProfilePaths, cfg *config.Config, memStore *memory.Store) 
 			}
 		}
 	}
+	showReasoning := true
+	reasoningFull := false
+	serviceTier := ""
+	if cfg.Raw != nil {
+		if strings.EqualFold(strings.TrimSpace(cfg.Raw["display.platforms.cli.show_reasoning"]), "false") {
+			showReasoning = false
+		}
+		if strings.EqualFold(strings.TrimSpace(cfg.Raw["display.reasoning_full"]), "true") {
+			reasoningFull = true
+		}
+		if rawTier := strings.ToLower(strings.TrimSpace(cfg.Raw["agent.service_tier"])); rawTier != "" {
+			if spec, ok := fastTiers[rawTier]; ok {
+				serviceTier = spec.serviceTier
+			}
+		}
+	}
 	return &state{
 		paths:          p,
 		cfg:            cfg,
@@ -78,14 +104,18 @@ func newState(p paths.ProfilePaths, cfg *config.Config, memStore *memory.Store) 
 		skin:           skin,
 		toolset:        toolset,
 		indicatorStyle: indicatorStyle,
+		showReasoning:  showReasoning,
+		reasoningFull:  reasoningFull,
+		serviceTier:    serviceTier,
 	}
 }
 
 func (s *state) currentSkin() Skin {
 	s.mu.RLock()
 	name := s.skin
+	home := s.paths.Home
 	s.mu.RUnlock()
-	sk, ok := GetSkin(name)
+	sk, ok := GetSkinForHome(home, name)
 	if !ok {
 		sk, _ = GetSkin("default")
 	}
@@ -168,6 +198,8 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 			st.installInputRuleWidget(ctx)
 			st.installFooterRenderer(ctx)
 			st.installSlashAutocompleteProvider(ctx)
+			st.syncTodoDockWidget(ctx)
+			st.syncQueueDockWidget(ctx)
 		}
 		st.updateStatusBar(ctx)
 		return nil, nil
@@ -206,10 +238,19 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 		st.stopBusySpinner(ctx)
 		st.updateContextMetrics(ctx)
 		st.installFooterRenderer(ctx)
+		st.drainNextQueuedPrompt(ctx)
 		return nil, nil
 	})
 	ext.OnSessionShutdown(func(ctx sdk.Context, _ map[string]any) (any, error) {
 		st.stopBusySpinner(ctx)
+		st.mu.Lock()
+		st.stopHeartbeatLocked()
+		st.stopLoopLocked()
+		st.mu.Unlock()
+		return nil, nil
+	})
+	ext.OnEvent(events.ChannelTodoUpdated, func(ctx sdk.Context, _ map[string]any) (any, error) {
+		st.syncTodoDockWidget(ctx)
 		return nil, nil
 	})
 	ext.ToolRenderer(st.toolRendererResolver)
@@ -396,15 +437,25 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 	})
 
 	ext.RegisterCommand("personality", sdk.CommandOptions{
-		Description: "Inspect or set SOUL.md identity summary",
+		Description: "Set a predefined personality (usage: /personality [name])",
 		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
-			return filterCompletions(prefix, []sdk.AutocompleteItem{
-				{Value: "show", Description: "Show current SOUL.md"},
-				{Value: "set ", Description: "Set SOUL.md identity text"},
-				{Value: "clear", Description: "Remove SOUL.md"},
-			}), nil
+			items := []sdk.AutocompleteItem{
+				{Value: "none", Description: "Clear active personality overlay"},
+			}
+			for _, name := range builtinPersonalityOrder {
+				items = append(items, sdk.AutocompleteItem{
+					Value:       name,
+					Description: describePersonality(BuiltinPersonalities[name], 50),
+				})
+			}
+			items = append(items,
+				sdk.AutocompleteItem{Value: "show", Description: "Show current SOUL.md"},
+				sdk.AutocompleteItem{Value: "set ", Description: "Set SOUL.md identity text"},
+				sdk.AutocompleteItem{Value: "clear", Description: "Remove SOUL.md"},
+			)
+			return filterCompletions(prefix, items), nil
 		},
-		Handler: st.cmdPersonality,
+		Handler: st.cmdPersonalityV2,
 	})
 
 	ext.RegisterCommand("yolo", sdk.CommandOptions{
@@ -413,13 +464,21 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 	})
 
 	ext.RegisterCommand("compress", sdk.CommandOptions{
-		Description: "Compact conversation context now (/compress [instructions])",
+		Description: "Compress conversation context (add 'here [N]' to keep recent N turns; --preview shows what would happen)",
+		Handler:     st.cmdCompress,
+	})
+	ext.RegisterCommand("compact", sdk.CommandOptions{
+		Description: "Compress conversation context (alias for /compress)",
 		Handler:     st.cmdCompress,
 	})
 
 	ext.RegisterCommand("todos", sdk.CommandOptions{
 		Description: "Display current session todo checklist",
 		Handler:     st.cmdTodos,
+	})
+	ext.RegisterCommand("agents", sdk.CommandOptions{
+		Description: "Open live Agents overlay (subagents, background processes, cron; steer & tail)",
+		Handler:     st.cmdAgents,
 	})
 
 	ext.RegisterCommand("context", sdk.CommandOptions{
@@ -494,6 +553,139 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Handler:     st.cmdModel,
 	})
 
+	ext.RegisterCommand("rewind", sdk.CommandOptions{
+		Description: "Rewind to an earlier prompt to edit & resend it, or fork from there (usage: /rewind [N | fork N])",
+		Handler:     st.cmdRewind,
+	})
+	ext.RegisterCommand("branch", sdk.CommandOptions{
+		Description: "Branch the current session (usage: /branch [--here] [name])",
+		Handler:     st.cmdBranch,
+	})
+	ext.RegisterCommand("fork", sdk.CommandOptions{
+		Description: "Branch the current session (alias for /branch)",
+		Handler:     st.cmdBranch,
+	})
+	ext.RegisterCommand("rollback", sdk.CommandOptions{
+		Description: "List or restore filesystem checkpoints (usage: /rollback [number] [--all])",
+		Handler:     st.cmdRollback,
+	})
+	ext.RegisterCommand("diff", sdk.CommandOptions{
+		Description: "Show git changes in the working directory (usage: /diff [staged|all|session] [--stat] [path...])",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "staged", Description: "Show staged git changes"},
+				{Value: "all", Description: "Show all changes vs HEAD"},
+				{Value: "session", Description: "Show cumulative session checkpoint diff"},
+				{Value: "--stat", Description: "Show diffstat summary only"},
+			}), nil
+		},
+		Handler: st.cmdDiff,
+	})
+	ext.RegisterCommand("reasoning", sdk.CommandOptions{
+		Description: "Manage reasoning effort and display (usage: /reasoning [level|show|hide|full|clamp] [--global])",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "none", Description: "Disable reasoning"},
+				{Value: "minimal", Description: "Minimal reasoning effort"},
+				{Value: "low", Description: "Low reasoning effort"},
+				{Value: "medium", Description: "Medium reasoning effort"},
+				{Value: "high", Description: "High reasoning effort"},
+				{Value: "xhigh", Description: "Extra-high reasoning effort"},
+				{Value: "max", Description: "Maximum reasoning effort"},
+				{Value: "ultra", Description: "Ultra reasoning effort"},
+				{Value: "show", Description: "Show reasoning output"},
+				{Value: "hide", Description: "Hide reasoning output"},
+				{Value: "full", Description: "Show full unclamped reasoning"},
+				{Value: "clamp", Description: "Clamp reasoning display"},
+			}), nil
+		},
+		Handler: st.cmdReasoning,
+	})
+	ext.RegisterCommand("fast", sdk.CommandOptions{
+		Description: "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (usage: /fast [normal|fast|auto|cold|ultrafast|status] [--global])",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "normal", Description: "Standard processing tier"},
+				{Value: "fast", Description: "Priority / Fast processing tier"},
+				{Value: "auto", Description: "Bounded fast window per user turn"},
+				{Value: "cold", Description: "Fast mode on first turn only"},
+				{Value: "ultrafast", Description: "Ultrafast tier (supported models)"},
+				{Value: "status", Description: "Show current fast mode status"},
+			}), nil
+		},
+		Handler: st.cmdFast,
+	})
+	ext.RegisterCommand("queue", sdk.CommandOptions{
+		Description: "Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "list", Description: "List queued prompts"},
+				{Value: "edit ", Description: "Edit queued prompt N"},
+				{Value: "rm ", Description: "Remove queued prompt N"},
+				{Value: "move ", Description: "Move queued prompt A to B"},
+				{Value: "clear", Description: "Clear all queued prompts"},
+				{Value: "add ", Description: "Force-enqueue prompt"},
+			}), nil
+		},
+		Handler: st.cmdQueue,
+	})
+	ext.RegisterCommand("q", sdk.CommandOptions{
+		Description: "Queue a prompt for the next turn (alias for /queue)",
+		Handler:     st.cmdQueue,
+	})
+	ext.RegisterCommand("steer", sdk.CommandOptions{
+		Description: "Inject a message after the next tool call without interrupting (usage: /steer <prompt>)",
+		Handler:     st.cmdSteer,
+	})
+	ext.RegisterCommand("s", sdk.CommandOptions{
+		Description: "Inject a message after the next tool call (alias for /steer)",
+		Handler:     st.cmdSteer,
+	})
+	ext.RegisterCommand("btw", sdk.CommandOptions{
+		Description: "Ask a side question about the current conversation without interrupting it (usage: /btw <question>)",
+		Handler:     st.cmdBtw,
+	})
+	ext.RegisterCommand("heartbeat", sdk.CommandOptions{
+		Description: "Set a recurring prompt that re-enters this session when idle",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "every ", Description: "Set recurring interval and prompt"},
+				{Value: "status", Description: "Show heartbeat status"},
+				{Value: "pause", Description: "Pause heartbeat"},
+				{Value: "resume", Description: "Resume heartbeat"},
+				{Value: "clear", Description: "Clear heartbeat"},
+			}), nil
+		},
+		Handler: st.cmdHeartbeat,
+	})
+	ext.RegisterCommand("hb", sdk.CommandOptions{
+		Description: "Set a recurring prompt that re-enters this session when idle (alias for /heartbeat)",
+		Handler:     st.cmdHeartbeat,
+	})
+	ext.RegisterCommand("loop", sdk.CommandOptions{
+		Description: "Re-run a prompt on a recurring interval in this session",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "status", Description: "Show active loop status"},
+				{Value: "pause", Description: "Pause loop"},
+				{Value: "resume", Description: "Resume loop"},
+				{Value: "stop", Description: "Stop loop"},
+			}), nil
+		},
+		Handler: st.cmdLoop,
+	})
+	ext.RegisterCommand("proactive", sdk.CommandOptions{
+		Description: "Re-run a prompt on a recurring interval in this session (alias for /loop)",
+		Handler:     st.cmdLoop,
+	})
+	ext.RegisterCommand("statusbar", sdk.CommandOptions{
+		Description: "Toggle the context/model status bar",
+		Handler:     st.cmdStatusbar,
+	})
+	ext.RegisterCommand("sb", sdk.CommandOptions{
+		Description: "Toggle the context/model status bar (alias for /statusbar)",
+		Handler:     st.cmdStatusbar,
+	})
 	ext.RegisterCommand("help", sdk.CommandOptions{
 		Description: "Show available Hermes slash commands and shortcuts",
 		Handler:     st.cmdHelp,
@@ -611,32 +803,15 @@ func (s *state) cmdSkills(ctx sdk.Context, args string) error {
 			s.show(ctx, fmt.Sprintf("No skills found in %s", s.paths.SkillsDir))
 			return nil
 		}
-		// Interactive FloatBox Skills Hub when invoked bare (`/skills`) with UI.
+		// Interactive 3-stage Skills Hub overlay when invoked bare (`/skills`) with UI.
 		if len(fields) == 0 && safeHasUI(ctx) {
-			options := make([]string, 0, len(skills))
-			for _, sk := range skills {
-				if sk.Description != "" {
-					options = append(options, fmt.Sprintf("%s — %s", sk.Name, sk.Description))
-				} else {
-					options = append(options, sk.Name)
-				}
-			}
-			if picked, ok, err := ctx.Select(fmt.Sprintf("Hermes Skills Hub (%d) — select to inspect", len(skills)), options); err == nil && ok {
-				pickedStr, _ := picked.(string)
-				if pickedStr != "" {
-					name := strings.TrimSpace(strings.SplitN(pickedStr, " — ", 2)[0])
-					for _, sk := range skills {
-						if strings.EqualFold(sk.Name, name) {
-							if raw, rerr := os.ReadFile(sk.Path); rerr == nil {
-								s.show(ctx, string(raw))
-							} else {
-								s.show(ctx, fmt.Sprintf("failed to read skill %q: %v", name, rerr))
-							}
-							return nil
-						}
+			if picked, ok := openSkillsHubOverlay(ctx, skills); ok {
+				if p, _ := picked["path"].(string); p != "" {
+					if raw, rerr := os.ReadFile(p); rerr == nil {
+						s.show(ctx, string(raw))
 					}
-					return nil
 				}
+				return nil
 			}
 		}
 		var b strings.Builder
@@ -721,25 +896,41 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 	target := strings.TrimSpace(args)
 	if target == "" || strings.EqualFold(target, "list") {
 		cur := s.currentSkin()
+		userSkins := LoadUserSkins(s.paths.Home)
 		var b strings.Builder
 		fmt.Fprintf(&b, "Active Skin: %s (%s)\n", cur.Name, cur.Description)
 		fmt.Fprintf(&b, "Built-in Skins (%d):\n", len(builtinSkinOrder))
 		for _, name := range builtinSkinOrder {
 			sk, _ := GetSkin(name)
 			marker := " "
-			if name == cur.Name {
+			if strings.EqualFold(name, cur.Name) {
 				marker = "*"
 			}
 			fmt.Fprintf(&b, "  %s %-15s %s [%s / %s]\n",
 				marker, sk.Name, sk.Description, sk.Color("banner_title", ""), sk.Color("banner_accent", ""))
 		}
+		if len(userSkins) > 0 {
+			fmt.Fprintf(&b, "Custom Skins (%d in %s/skins):\n", len(userSkins), s.paths.Home)
+			for _, sk := range userSkins {
+				marker := " "
+				if strings.EqualFold(sk.Name, cur.Name) {
+					marker = "*"
+				}
+				fmt.Fprintf(&b, "  %s %-15s (custom) %s [%s / %s]\n",
+					marker, sk.Name, sk.Description, sk.Color("banner_title", ""), sk.Color("banner_accent", ""))
+			}
+		}
 		s.show(ctx, strings.TrimRight(b.String(), "\n"))
 		return nil
 	}
 
-	sk, ok := GetSkin(target)
+	sk, ok := GetSkinForHome(s.paths.Home, target)
 	if !ok {
-		s.show(ctx, fmt.Sprintf("Unknown skin %q. Available: %s", target, strings.Join(BuiltinSkinNames(), ", ")))
+		names := BuiltinSkinNames()
+		for _, us := range LoadUserSkins(s.paths.Home) {
+			names = append(names, us.Name)
+		}
+		s.show(ctx, fmt.Sprintf("Unknown skin %q. Available: %s", target, strings.Join(names, ", ")))
 		return nil
 	}
 	s.mu.Lock()
@@ -748,8 +939,9 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 
 	if agentDir := resolveAgentDir(); agentDir != "" {
 		_ = EnsureThemeFiles(agentDir)
+		_ = EnsureSkinThemeFile(agentDir, sk)
 	}
-	_, _ = ctx.SetTheme(HermesThemeName(sk.Name))
+	_, _ = ctx.SetTheme("hermes-" + strings.ToLower(sk.Name))
 	_ = config.SetKey(s.paths.ConfigFile, "display.skin", sk.Name)
 	s.updateStatusBar(ctx)
 	s.installInputRuleWidget(ctx)
@@ -1188,9 +1380,7 @@ func nonEmptyOr(v, fallback string) string {
 	return v
 }
 
-func (s *state) cmdPersonality(ctx sdk.Context, args string) error {
-	trimmed := strings.TrimSpace(args)
-	fields := strings.Fields(trimmed)
+func (s *state) cmdPersonalitySoul(ctx sdk.Context, trimmed string, fields []string) error {
 	sub := "show"
 	if len(fields) > 0 {
 		sub = strings.ToLower(fields[0])
@@ -1284,24 +1474,23 @@ func (s *state) cmdPersonality(ctx sdk.Context, args string) error {
 
 func (s *state) cmdYolo(ctx sdk.Context, args string) error {
 	arg := strings.ToLower(strings.TrimSpace(args))
-	enabled := s.cfg.IsYolo()
+	var enabled bool
 	switch arg {
 	case "on", "true", "1":
-		enabled = true
-		s.cfg.SetYolo(true)
+		t := true
+		enabled = sessions.ToggleSessionYolo(ctx, s.cfg, &t)
 	case "off", "false", "0":
-		enabled = false
-		s.cfg.SetYolo(false)
+		f := false
+		enabled = sessions.ToggleSessionYolo(ctx, s.cfg, &f)
 	case "status":
-		// keep current value
+		enabled = s.cfg.IsYolo()
 	default:
-		enabled = !enabled
-		s.cfg.SetYolo(enabled)
+		enabled = sessions.ToggleSessionYolo(ctx, s.cfg, nil)
 	}
 	s.updateStatusBar(ctx)
 	s.installFooterRenderer(ctx)
 	if enabled {
-		s.show(ctx, "YOLO mode: ON (command approvals bypassed for this session)")
+		s.show(ctx, "YOLO mode: ON (command approvals bypassed for this session; persisted)")
 	} else {
 		s.show(ctx, "YOLO mode: OFF (command approvals active)")
 	}

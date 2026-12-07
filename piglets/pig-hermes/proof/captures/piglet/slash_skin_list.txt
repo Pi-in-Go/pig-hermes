@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Active Skin: default (Classic Hermes — gold and kawaii)
+ Built-in Skins (9):
+ - default         Classic Hermes — gold and kawaii [#FFD700 / #FFBF00]
+   ares            War-god theme — crimson and bronze [#C7A96B / #DD4A3A]
+   mono            Monochrome — clean grayscale [#e6edf3 / #aaaaaa]
+   slate           Cool blue — developer-focused [#7eb8f6 / #8EA8FF]
+   daylight        Light theme for bright terminals with dark text and cool blue accents [#0F172A / #1D4ED8]
+   warm-lightmode  Warm light mode — dark brown/gold text for light terminal backgrounds [#5C3D11 / #8B4513]
+   poseidon        Ocean-god theme — deep blue and seafoam [#A9DFFF / #5DB8F5]
+   sisyphus        Sisyphean theme — austere grayscale with persistence [#F5F5F5 / #E7E7E7]
+   charizard       Volcanic theme — burnt orange and ember [#FFD39A / #F29C38]
+
+
+ ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯

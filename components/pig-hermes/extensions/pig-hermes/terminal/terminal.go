@@ -19,6 +19,8 @@ import (
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/plugins"
 )
 
 const (
@@ -229,15 +231,14 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 		}
 		return errResult("terminal: missing required field 'command'"), nil
 	}
-
-	if err := s.guardCommand(ctx, command); err != nil {
+	guardOut, err := s.guardCommandWithProvenance(ctx, command)
+	if err != nil {
 		msg := err.Error()
 		if strings.HasPrefix(msg, "BLOCKED by user:") {
 			return errResult(msg), nil
 		}
 		return errResult(fmt.Sprintf("terminal: %v", err)), nil
 	}
-
 	backend, backendCfg, err := s.resolveBackend()
 	if err != nil {
 		return errResult(fmt.Sprintf("terminal: %v", err)), nil
@@ -288,6 +289,9 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 			res["auto_promoted"] = true
 			res["note"] = autoPromotedReason
 		}
+		if guardOut.preapprovalNote != "" {
+			res["approval"] = guardOut.preapprovalNote
+		}
 		if checkInterval := paramInt(params, "check_interval", 0); checkInterval > 0 {
 			res["check_interval"] = checkInterval
 		}
@@ -295,7 +299,13 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 		return okResult(string(payload), res), nil
 	}
 
-	return s.runForeground(ctx, backend, backendCfg, command, workdir, time.Duration(timeoutSec)*time.Second, backend == "local" && explicitWorkdir == "")
+	res, runErr := s.runForeground(ctx, backend, backendCfg, command, workdir, time.Duration(timeoutSec)*time.Second, backend == "local" && explicitWorkdir == "")
+	if runErr == nil && guardOut.preapprovalNote != "" {
+		if d, ok := res.Details.(map[string]any); ok {
+			d["approval"] = guardOut.preapprovalNote
+		}
+	}
+	return res, runErr
 }
 
 // stripTrailingBackgroundAmp detects an unquoted trailing background '&'
@@ -349,22 +359,126 @@ func stripTrailingBackgroundAmp(command string) (string, bool) {
 	return stripped, true
 }
 
+// guardOutcome holds the result of guardCommand including optional provenance note
+// when a flagged command was auto-approved by allowlist/session.
+type guardOutcome struct {
+	preapprovalNote string
+}
+
 func (s *state) guardCommand(ctx sdk.Context, command string) error {
-	reason, hardline := checkDangerousCommand(command)
-	if reason == "" {
-		return nil
-	}
+	_, err := s.guardCommandWithProvenance(ctx, command)
+	return err
+}
+
+func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (guardOutcome, error) {
+	// 1. Pre-gate unconditional floors (BEFORE yolo / approvals.mode=off):
+	//    a) Hardline patterns + parser depth limit
+	//    b) Runtime self-delete protection
+	//    c) sudo -S stdin password guard
+	//    d) User-defined approvals.deny globs
+	primary, contentRules, hardline := detectAllFindings(command)
 	if hardline {
-		return fmt.Errorf("blocked hardline dangerous command (%s)", reason)
+		if primary == descParserLimit {
+			saved := saveBlockedPayload(filepath.Dir(s.resolveConfigFile()), command)
+			if saved != "" {
+				return guardOutcome{}, fmt.Errorf("blocked hardline dangerous command (%s); payload saved to %s for review", primary, saved)
+			}
+		}
+		return guardOutcome{}, fmt.Errorf("blocked hardline dangerous command (%s)", primary)
 	}
-	if s.cfg != nil && s.cfg.IsYolo() {
-		return nil
+	if desc, blocked := checkRuntimeSelfDelete(command); blocked {
+		return guardOutcome{}, fmt.Errorf("blocked hardline dangerous command (%s)", desc)
 	}
-	if s.isApproved(command) {
-		return nil
+	if desc, blocked := checkSudoStdinGuard(command); blocked {
+		return guardOutcome{}, fmt.Errorf("blocked: %s. Configure SUDO_PASSWORD or run manually.", desc)
 	}
+	if s.cfg != nil && len(s.cfg.ApprovalDeny) > 0 {
+		if pat := matchUserDenyRule(command, s.cfg.ApprovalDeny); pat != "" {
+			return guardOutcome{}, fmt.Errorf("BLOCKED: this command matches the user-defined deny rule '%s' (approvals.deny in config.yaml). It cannot be executed via the agent — not even with --yolo, /yolo, or approvals.mode=off", pat)
+		}
+	}
+
+	if primary == "" {
+		return guardOutcome{}, nil
+	}
+
+	// 2. YOLO or approvals.mode: off bypasses tier-2 dangerous prompts.
+	if s.cfg != nil && (s.cfg.IsYolo() || s.cfg.EffectiveApprovalMode() == "off") {
+		return guardOutcome{}, nil
+	}
+
+	// Collect all findings (primary + any content-level rules).
+	allFindings := []string{primary}
+	for _, cr := range contentRules {
+		if cr != primary {
+			allFindings = append(allFindings, cr)
+		}
+	}
+	reason := strings.Join(allFindings, "; ")
+
+	// 3. Session / permanent command_allowlist check (only when no manual-only finding
+	//    and no unapproved content-level exfiltration/obfuscation rule).
+	oneShot := isSmartManualOnly(primary)
+	for _, f := range allFindings {
+		if isSmartManualOnly(f) {
+			oneShot = true
+		}
+	}
+	if !oneShot && len(contentRules) == 0 {
+		s.mu.RLock()
+		snap := make(map[string]bool, len(s.sessionApproved))
+		for k, v := range s.sessionApproved {
+			if v {
+				snap[k] = true
+			}
+		}
+		s.mu.RUnlock()
+		if rule, scope := matchingAllowlistEntry(command, snap, s.resolveConfigFile()); scope != "" {
+			note := formatPreapprovalNote([]approvalProvenanceEntry{{
+				Description: reason,
+				Scope:       scope,
+				Rule:        rule,
+			}})
+			return guardOutcome{preapprovalNote: note}, nil
+		}
+	}
+
+	sessionID := safeSessionID(ctx)
+	aprReq := plugins.BuildApprovalRequest(command, reason, primary, allFindings, sessionID, "cli", !oneShot, !oneShot)
+	if ch, handled, terr := plugins.PresentWithTransport(context.Background(), s.cfg, aprReq); handled {
+		if terr != nil {
+			return guardOutcome{}, terr
+		}
+		switch ch {
+		case "once":
+			return guardOutcome{}, nil
+		case "session":
+			if !oneShot {
+				s.mu.Lock()
+				s.sessionApproved[command] = true
+				s.mu.Unlock()
+			}
+			return guardOutcome{}, nil
+		case "always":
+			if !oneShot {
+				s.recordSessionApproval(command)
+				if !hasCompoundShellOperators(command) {
+					_ = appendCommandAllowlist(s.resolveConfigFile(), escapeAllowlistGlob(normalizeApprovalPattern(command)))
+				}
+			}
+			return guardOutcome{}, nil
+		default:
+			return guardOutcome{}, fmt.Errorf("dangerous command denied by approval transport (%s)", reason)
+		}
+	}
+	plugins.FireApprovalHook(context.Background(), "pre_approval_request", aprReq, "")
+	postChoice := "cancelled"
+	defer func() {
+		plugins.FireApprovalHook(context.Background(), "post_approval_response", aprReq, postChoice)
+	}()
+	// 4. Interactive approval prompt (or unattended/non-UI fail-closed).
 	if safeHasUI(ctx) {
-		comp := newApprovalPromptComponent(command, reason)
+		comp := newApprovalPromptComponentWithMode(command, reason, oneShot)
 		customRaw, customErr := ctx.Custom(comp, sdk.RemoteOverlayOptions{
 			Title:          "Approval Required",
 			Overlay:        true,
@@ -386,57 +500,73 @@ func (s *state) guardCommand(ctx sdk.Context, command string) error {
 					hasTellInstruction = true
 				}
 			} else if customRaw == nil {
-				// Overlay dismissed without value (or unsupported host returned empty result);
-				// if the host never delivered a structured choice, fall back to ctx.Select.
+				selectChoices := hermesApprovalChoices
+				if oneShot {
+					selectChoices = []string{approvalChoiceOnce, approvalChoiceDeny, approvalChoiceTell}
+				}
 				title := fmt.Sprintf("Approve dangerous command (%s): %s", reason, strings.TrimSpace(command))
-				choiceRaw, ok, err := ctx.Select(title, hermesApprovalChoices)
+				choiceRaw, ok, err := ctx.Select(title, selectChoices)
 				if err != nil {
-					return fmt.Errorf("dangerous command (%s): approval prompt failed: %v", reason, err)
+					return guardOutcome{}, fmt.Errorf("dangerous command (%s): approval prompt failed: %v", reason, err)
 				}
 				if !ok {
-					return fmt.Errorf("dangerous command (%s) denied by user", reason)
+					return guardOutcome{}, fmt.Errorf("dangerous command (%s) denied by user", reason)
 				}
 				choice, _ := choiceRaw.(string)
 				action = parseApprovalChoice(choice)
 			} else {
-				return fmt.Errorf("dangerous command (%s) denied by user", reason)
+				return guardOutcome{}, fmt.Errorf("dangerous command (%s) denied by user", reason)
 			}
 		} else {
+			selectChoices := hermesApprovalChoices
+			if oneShot {
+				selectChoices = []string{approvalChoiceOnce, approvalChoiceDeny, approvalChoiceTell}
+			}
 			title := fmt.Sprintf("Approve dangerous command (%s): %s", reason, strings.TrimSpace(command))
-			choiceRaw, ok, err := ctx.Select(title, hermesApprovalChoices)
+			choiceRaw, ok, err := ctx.Select(title, selectChoices)
 			if err != nil {
-				return fmt.Errorf("dangerous command (%s): approval prompt failed: %v", reason, err)
+				return guardOutcome{}, fmt.Errorf("dangerous command (%s): approval prompt failed: %v", reason, err)
 			}
 			if !ok {
-				return fmt.Errorf("dangerous command (%s) denied by user", reason)
+				return guardOutcome{}, fmt.Errorf("dangerous command (%s) denied by user", reason)
 			}
 			choice, _ := choiceRaw.(string)
 			action = parseApprovalChoice(choice)
 		}
 
+		postChoice = action
+		if postChoice == "" {
+			postChoice = "deny"
+		}
 		switch action {
 		case "once":
-			return nil
+			return guardOutcome{}, nil
 		case "session":
+			if oneShot {
+				return guardOutcome{}, nil
+			}
 			s.recordSessionApproval(command)
-			return nil
+			return guardOutcome{}, nil
 		case "always":
+			if oneShot {
+				return guardOutcome{}, nil
+			}
 			if hasCompoundShellOperators(command) {
 				s.recordSessionApproval(command)
 				ctx.Notify("Compound shell commands cannot be persisted to command_allowlist; downgraded to session.", "warning")
-				return nil
+				return guardOutcome{}, nil
 			}
 			s.recordSessionApproval(command)
 			if err := appendCommandAllowlist(s.resolveConfigFile(), escapeAllowlistGlob(normalizeApprovalPattern(command))); err != nil {
-				return fmt.Errorf("approved for session, but failed to persist command_allowlist: %v", err)
+				return guardOutcome{}, fmt.Errorf("approved for session, but failed to persist command_allowlist: %v", err)
 			}
-			return nil
+			return guardOutcome{}, nil
 		case "tell":
 			instruction := tellInstruction
 			if !hasTellInstruction {
 				val, inputOK, inputErr := ctx.Input("Tell Hermes what to do instead", "")
 				if inputErr != nil {
-					return fmt.Errorf("dangerous command (%s) denied by user (steering input failed: %v)", reason, inputErr)
+					return guardOutcome{}, fmt.Errorf("dangerous command (%s) denied by user (steering input failed: %v)", reason, inputErr)
 				}
 				if inputOK {
 					instruction, _ = val.(string)
@@ -444,27 +574,44 @@ func (s *state) guardCommand(ctx sdk.Context, command string) error {
 				}
 			}
 			if instruction == "" {
-				return fmt.Errorf("BLOCKED by user: do not run this command (%s)", reason)
+				return guardOutcome{}, fmt.Errorf("BLOCKED by user: do not run this command (%s)", reason)
 			}
-			return fmt.Errorf("BLOCKED by user: %s", instruction)
+			return guardOutcome{}, fmt.Errorf("BLOCKED by user: %s", instruction)
 		default:
-			return fmt.Errorf("dangerous command (%s) denied by user", reason)
+			return guardOutcome{}, fmt.Errorf("dangerous command (%s) denied by user", reason)
 		}
 	}
-	return fmt.Errorf("blocked dangerous command (%s); enable yolo mode or interactive approval to run", reason)
+
+	// Non-interactive contexts: honour approvals.cron_mode / single_query_mode / unattended_mode.
+	if s.cfg != nil {
+		if os.Getenv("HERMES_CRON_SESSION") == "1" && s.cfg.ApprovalCronMode == "approve" {
+			return guardOutcome{}, nil
+		}
+		if os.Getenv("HERMES_SINGLE_QUERY") == "1" && s.cfg.ApprovalSingleQueryMode == "approve" {
+			return guardOutcome{}, nil
+		}
+		if os.Getenv("HERMES_UNATTENDED") == "1" && s.cfg.ApprovalUnattendedMode == "approve" {
+			return guardOutcome{}, nil
+		}
+	}
+	return guardOutcome{}, fmt.Errorf("blocked dangerous command (%s); enable yolo mode or interactive approval to run", reason)
 }
 
 func parseApprovalChoice(choice string) string {
 	c := strings.ToLower(strings.TrimSpace(choice))
 	switch {
-	case c == "once" || strings.HasPrefix(c, "1.") || strings.Contains(c, "allow once"):
+	case c == "once" || c == "o" || c == "approve" || c == "approved" || c == "allow" || strings.HasPrefix(c, "1.") || strings.Contains(c, "allow once"):
 		return "once"
-	case c == "session" || strings.HasPrefix(c, "2.") || strings.Contains(c, "this session"):
+	case c == "session" || c == "s" || strings.HasPrefix(c, "2.") || strings.Contains(c, "this session"):
 		return "session"
-	case c == "always" || strings.HasPrefix(c, "3.") || strings.Contains(c, "always allow"):
+	case c == "always" || c == "a" || strings.HasPrefix(c, "3.") || strings.Contains(c, "always allow"):
 		return "always"
 	case c == "tell" || strings.HasPrefix(c, "5.") || strings.Contains(c, "tell hermes"):
 		return "tell"
+	case c == "timeout":
+		return "timeout"
+	case c == "cancelled":
+		return "cancelled"
 	default:
 		return "deny"
 	}
@@ -633,8 +780,12 @@ func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfi
 			exitCode = -1
 		}
 	}
-
-	truncatedOut, wasTruncated := truncateOutput(rawOutput, s.maxOutputBytes(), s.maxOutputLines())
+	var redactToggle *bool
+	if s.cfg != nil {
+		redactToggle = s.cfg.RedactSecrets
+	}
+	redactedOut := safety.RedactTerminalOutput(command, rawOutput, redactToggle)
+	truncatedOut, wasTruncated := truncateOutput(redactedOut, s.maxOutputBytes(), s.maxOutputLines())
 	if timedOut {
 		if truncatedOut != "" && !strings.HasSuffix(truncatedOut, "\n") {
 			truncatedOut += "\n"
@@ -648,6 +799,13 @@ func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfi
 		"timed_out": timedOut,
 		"truncated": wasTruncated,
 	}
+	if hint := exitCodeHint(exitCode, redactedOut); hint != "" {
+		details["hint"] = hint
+		if truncatedOut != "" && !strings.HasSuffix(truncatedOut, "\n") {
+			truncatedOut += "\n"
+		}
+		truncatedOut += hint
+	}
 
 	header := fmt.Sprintf("exit_code=%d", exitCode)
 	body := header
@@ -660,6 +818,23 @@ func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfi
 		Details: details,
 		IsError: exitCode != 0,
 	}, nil
+}
+
+// exitCodeHint provides actionable exit-code diagnostics matching upstream terminal_tool.py.
+func exitCodeHint(exitCode int, output string) string {
+	switch exitCode {
+	case 126:
+		return "[hint: exit code 126 — command found but not executable (check file permissions or chmod +x)]"
+	case 127:
+		return "[hint: exit code 127 — command not found (check PATH or whether the tool is installed)]"
+	case 137:
+		return "[hint: exit code 137 — process killed by SIGKILL (possible OOM killer or external termination)]"
+	case 139:
+		return "[hint: exit code 139 — process terminated by SIGSEGV (segmentation fault)]"
+	case 143:
+		return "[hint: exit code 143 — process terminated by SIGTERM]"
+	}
+	return ""
 }
 
 func extractCwdSentinel(out string) (string, string) {
@@ -985,4 +1160,16 @@ func okResult(content string, details any) sdk.ToolResult {
 		Content: content,
 		Details: details,
 	}
+}
+
+func safeSessionID(ctx sdk.Context) (sid string) {
+	defer func() {
+		if recover() != nil {
+			sid = ""
+		}
+	}()
+	if id, err := ctx.GetSessionID(); err == nil {
+		return strings.TrimSpace(id)
+	}
+	return ""
 }

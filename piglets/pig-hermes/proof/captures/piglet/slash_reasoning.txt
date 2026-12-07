@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Reasoning effort: medium
+ Reasoning display: shown (clamped)
+ Usage: /reasoning [none|minimal|low|medium|high|xhigh|max|ultra] [--global] | [show|hide|full|clamp]
+
+
+ ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯

@@ -1331,8 +1331,20 @@ func runConfigSubcommand(env clihook.Env, args []string) int {
 		return 0
 	case "check":
 		return runConfigCheck(p, out, errOut)
+	case "migrate":
+		res, err := config.MigrateFile(p.ConfigFile)
+		if err != nil {
+			fmt.Fprintf(errOut, "config migrate: %v\n", err)
+			return 1
+		}
+		if res.BelowFloor {
+			fmt.Fprintln(errOut, res.Message)
+			return 1
+		}
+		fmt.Fprintln(out, res.Message)
+		return 0
 	default:
-		fmt.Fprintf(errOut, "config: unknown subcommand %q (valid: show, get, set, unset, path, env-path, check)\n", sub)
+		fmt.Fprintf(errOut, "config: unknown subcommand %q (valid: show, get, set, unset, path, env-path, check, migrate)\n", sub)
 		return 1
 	}
 }
@@ -1501,8 +1513,11 @@ func runConfigGet(p paths.ProfilePaths, args []string, out, errOut io.Writer) in
 	switch node.Kind {
 	case yamlScalar:
 		val := node.Scalar
-		if !rawOut && isSecretKey(key) {
-			val = redactSecret(val)
+		if !rawOut {
+			val = config.ExpandEnvRefs(val, nil)
+			if isSecretKey(key) {
+				val = redactSecret(val)
+			}
 		}
 		fmt.Fprintln(out, val)
 	case yamlList:
@@ -2403,10 +2418,16 @@ func runSessionsSubcommand(env clihook.Env, args []string) int {
 	switch action {
 	case "list", "ls":
 		return runSessionsList(p, rest, out, errOut)
+	case "browse":
+		return runSessionsBrowse(p, rest, out, errOut)
 	case "stats":
 		return runSessionsStats(p, out)
 	case "export":
 		return runSessionsExport(p, rest, out, errOut)
+	case "prune":
+		return runSessionsPruneOrArchive(p, rest, false, out, errOut)
+	case "archive":
+		return runSessionsPruneOrArchive(p, rest, true, out, errOut)
 	case "delete", "rm":
 		return runSessionsDelete(p, rest, out, errOut)
 	case "rename":
@@ -2418,7 +2439,7 @@ func runSessionsSubcommand(env clihook.Env, args []string) int {
 	case "pinned":
 		return runSessionsPinned(p, rest, out, errOut)
 	default:
-		fmt.Fprintf(errOut, "sessions: unknown action %q (valid: list, stats, export, delete, rename, pin, unpin, pinned)\n", action)
+		fmt.Fprintf(errOut, "sessions: unknown action %q (valid: list, browse, stats, export, prune, archive, delete, rename, pin, unpin, pinned)\n", action)
 		return 1
 	}
 }
@@ -2515,12 +2536,13 @@ func runSessionsExport(p paths.ProfilePaths, args []string, out, errOut io.Write
 		sessionID string
 		format    = "md"
 		outPath   string
+		only      string
 	)
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--format", "-f":
 			if i+1 >= len(args) {
-				fmt.Fprintln(errOut, "sessions export: --format requires md|json")
+				fmt.Fprintln(errOut, "sessions export: --format requires md|qmd|json|jsonl|html|trace")
 				return 1
 			}
 			i++
@@ -2532,6 +2554,13 @@ func runSessionsExport(p paths.ProfilePaths, args []string, out, errOut io.Write
 			}
 			i++
 			outPath = args[i]
+		case "--only":
+			if i+1 >= len(args) {
+				fmt.Fprintln(errOut, "sessions export: --only requires a value (e.g. user-prompts)")
+				return 1
+			}
+			i++
+			only = strings.ToLower(strings.TrimSpace(args[i]))
 		default:
 			if strings.HasPrefix(args[i], "-") {
 				fmt.Fprintf(errOut, "sessions export: unknown flag %q\n", args[i])
@@ -2543,11 +2572,13 @@ func runSessionsExport(p paths.ProfilePaths, args []string, out, errOut io.Write
 		}
 	}
 	if sessionID == "" {
-		fmt.Fprintln(errOut, "usage: sessions export <session_id> [--format md|json] [--out <path>]")
+		fmt.Fprintln(errOut, "usage: sessions export <session_id> [--format md|qmd|json|jsonl|html|trace] [--only user-prompts] [--out <path>]")
 		return 1
 	}
-	if format != "md" && format != "json" {
-		fmt.Fprintf(errOut, "sessions export: unsupported format %q (valid: md, json)\n", format)
+	switch format {
+	case "md", "qmd", "json", "jsonl", "html", "trace":
+	default:
+		fmt.Fprintf(errOut, "sessions export: unsupported format %q (valid: md, qmd, json, jsonl, html, trace)\n", format)
 		return 1
 	}
 
@@ -2564,37 +2595,10 @@ func runSessionsExport(p paths.ProfilePaths, args []string, out, errOut io.Write
 		return 1
 	}
 
-	var payload []byte
-	if format == "json" {
-		obj := map[string]any{
-			"id":         target.ID,
-			"title":      target.Title,
-			"source":     target.Source,
-			"model":      target.Model,
-			"started_at": target.StartedAt.UTC().Format(time.RFC3339),
-			"updated_at": target.UpdatedAt.UTC().Format(time.RFC3339),
-			"messages":   target.Messages,
-		}
-		var err error
-		payload, err = json.MarshalIndent(obj, "", "  ")
-		if err != nil {
-			fmt.Fprintf(errOut, "sessions export: %v\n", err)
-			return 1
-		}
-		payload = append(payload, '\n')
-	} else {
-		var b strings.Builder
-		fmt.Fprintf(&b, "# %s\n\n", target.Title)
-		fmt.Fprintf(&b, "- **Session ID:** %s\n", target.ID)
-		fmt.Fprintf(&b, "- **Source:** %s\n", target.Source)
-		if target.Model != "" {
-			fmt.Fprintf(&b, "- **Model:** %s\n", target.Model)
-		}
-		fmt.Fprintf(&b, "- **Updated:** %s\n\n", target.UpdatedAt.UTC().Format(time.RFC3339))
-		for _, m := range target.Messages {
-			fmt.Fprintf(&b, "### %s\n\n%s\n\n", strings.ToUpper(m.Role), m.Content)
-		}
-		payload = []byte(b.String())
+	payload, err := formatSessionExport(target, format, only)
+	if err != nil {
+		fmt.Fprintf(errOut, "sessions export: %v\n", err)
+		return 1
 	}
 
 	if outPath != "" {

@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+ ❯ Reply with a short markdown demo containing: an ATX heading, a 2-row GFM table, a task list with [x] and [ ], inline
+   math $E=mc^2$, and a ```diff block.
+
+ ├─ ▾ Thinking  ~101 tokens
+ │  **Creating a table layout**
+ │
+ │  I need to provide a heading for a table that will have two rows. It seems I’ll have a body with two tasks related
+ │  to math differences. I should make sure the headings and the layout are clear and organized so that it's easy to
+ │  understand. This should help the user see the math tasks more effectively! Let’s finalize the structure before I
+ │  start filling in the details.
+ ┊  Markdown Demo
+
+      Item   Status
+      ─────  ───────
+      Alpha  Done
+      Beta   Pending
+
+    ☑ Completed task
+    ☐ Pending task
+
+    Inline math: E=mc²
+
+      - old text
+      + new text
+
+
+ ─ ready │ gpt 6.1 sol │ 5.7k/1.1m │ [░░░░░░░░░░] 1% │ 5s │ ✓ 0s │ ◎ 99% │ ◷ 3.1s │ ↑ 23 t/s ─ …-parity/pig-hermes/work
+ ❯

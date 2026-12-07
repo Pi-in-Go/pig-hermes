@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Queued prompt #1: "status"
+
+
+ ❯ status
+
+
+ ─ (￣▽￣) pondering · 1s │ gpt 6.1 sol │ 7.4k/1.1m │ [░░░░░░░░░░] 1% │ 3s             ─ …/fleet-parity/pig-hermes/work
+ ❯

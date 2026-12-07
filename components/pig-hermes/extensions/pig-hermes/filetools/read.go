@@ -2,6 +2,7 @@ package filetools
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,9 +10,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 type magicSignature struct {
@@ -76,14 +79,32 @@ func (s *state) readFileToolDef() sdk.ToolDefinition {
 	}
 }
 
+const maxRawReadBytes = 50 * 1024 * 1024 // 50 MiB cap matching upstream
+
+var imageExtensions = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true,
+	".webp": true, ".bmp": true, ".ico": true,
+}
+
 func (s *state) executeReadFile(ctx sdk.Context, params map[string]any) (any, error) {
 	rawPath, ok := paramString(params, "path")
 	if !ok || strings.TrimSpace(rawPath) == "" {
 		return errResult("read_file: missing required field 'path'"), nil
 	}
+	if msg := safety.GetNTNamespaceError(rawPath, "Read"); msg != "" {
+		return errResult("read_file: " + msg), nil
+	}
 	absPath, err := resolvePath(safeCwd(ctx), rawPath)
 	if err != nil {
 		return errResult(fmt.Sprintf("read_file: %v", err)), nil
+	}
+	if msg := safety.GetReadBlockError(rawPath, absPath); msg != "" {
+		return errResult("read_file: " + msg), nil
+	}
+
+	// Image extension redirect -> vision_analyze (includes image type description).
+	if ext := strings.ToLower(filepath.Ext(absPath)); imageExtensions[ext] {
+		return errResult(fmt.Sprintf("read_file: %q is %s image data; use the vision_analyze tool to inspect images instead of read_file.", rawPath, strings.ToUpper(strings.TrimPrefix(ext, ".")))), nil
 	}
 
 	offset := paramInt(params, "offset", 1)
@@ -97,10 +118,22 @@ func (s *state) executeReadFile(ctx sdk.Context, params map[string]any) (any, er
 
 	info, err := os.Stat(absPath)
 	if err != nil {
+		if os.IsNotExist(err) {
+			if hint := suggestSimilarFiles(absPath); hint != "" {
+				return errResult(fmt.Sprintf("read_file: %v\n%s", err, hint)), nil
+			}
+		}
 		return errResult(fmt.Sprintf("read_file: %v", err)), nil
 	}
 	if info.IsDir() {
 		return s.readDirectory(absPath, offset, limit)
+	}
+	// Refuse FIFOs, sockets, char/block devices.
+	if !info.Mode().IsRegular() {
+		return errResult(fmt.Sprintf("read_file: refusing to read non-regular file %q (mode %s)", rawPath, info.Mode().Type())), nil
+	}
+	if info.Size() > maxRawReadBytes {
+		return errResult(fmt.Sprintf("read_file: file %q is %d bytes (exceeds %d-byte limit)", rawPath, info.Size(), maxRawReadBytes)), nil
 	}
 
 	raw, err := os.ReadFile(absPath)
@@ -125,27 +158,105 @@ func (s *state) executeReadFile(ctx sdk.Context, params map[string]any) (any, er
 		}
 	}
 
-	// Binary detection via NUL byte and UTF-8 validity.
-	sample := raw
-	if len(sample) > 8192 {
-		sample = sample[:8192]
-	}
-	if isBinaryBytes(sample) {
-		return errResult(describeBinaryFile(sample, info.Size())), nil
+	// Decode UTF-16 LE/BE and strip UTF-8 BOM before binary check.
+	decodedText, encoding := decodeTextWithBOM(raw)
+	if encoding == "" {
+		// Binary detection via NUL byte and UTF-8 validity.
+		sample := raw
+		if len(sample) > 8192 {
+			sample = sample[:8192]
+		}
+		if isBinaryBytes(sample) {
+			return errResult(describeBinaryFile(sample, info.Size())), nil
+		}
+		decodedText = string(raw)
 	}
 
-	text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	text := strings.ReplaceAll(decodedText, "\r\n", "\n")
+	var redactToggle *bool
+	if s.cfg != nil {
+		redactToggle = s.cfg.RedactSecrets
+	}
+	text = safety.RedactFileRead(text, false, redactToggle)
+
+	conflictCount := countMergeConflicts(text)
 	res := s.formatPagedText(text, offset, limit)
 	s.recordRead(absPath, info, res.fullRead)
 
-	return okResult(res.output, map[string]any{
+	details := map[string]any{
 		"path":        absPath,
 		"total_lines": res.totalLines,
 		"offset":      res.startLine,
 		"limit":       limit,
 		"truncated":   res.truncated,
 		"next_offset": res.nextOffset,
-	}), nil
+	}
+	if encoding != "" {
+		details["encoding"] = encoding
+	}
+	if conflictCount > 0 {
+		details["conflict_markers"] = conflictCount
+	}
+	return okResult(res.output, details), nil
+}
+
+// decodeTextWithBOM decodes UTF-16 LE/BE (with BOM) and strips UTF-8 BOM.
+// Returns ("", "") if no BOM is present.
+func decodeTextWithBOM(raw []byte) (string, string) {
+	if len(raw) >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF {
+		return string(raw[3:]), "utf-8-bom"
+	}
+	if len(raw) >= 2 && raw[0] == 0xFF && raw[1] == 0xFE {
+		return decodeUTF16(raw[2:], binary.LittleEndian), "utf-16-le"
+	}
+	if len(raw) >= 2 && raw[0] == 0xFE && raw[1] == 0xFF {
+		return decodeUTF16(raw[2:], binary.BigEndian), "utf-16-be"
+	}
+	return "", ""
+}
+
+func decodeUTF16(b []byte, order binary.ByteOrder) string {
+	n := len(b) / 2
+	u16 := make([]uint16, n)
+	for i := range n {
+		u16[i] = order.Uint16(b[2*i : 2*i+2])
+	}
+	return string(utf16.Decode(u16))
+}
+
+func countMergeConflicts(text string) int {
+	count := 0
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "<<<<<<<") || strings.HasPrefix(line, ">>>>>>>") {
+			count++
+		}
+	}
+	return count / 2
+}
+
+func suggestSimilarFiles(absPath string) string {
+	dir := filepath.Dir(absPath)
+	target := strings.ToLower(filepath.Base(absPath))
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	var suggestions []string
+	for _, e := range entries {
+		name := e.Name()
+		low := strings.ToLower(name)
+		if strings.Contains(low, target) || strings.Contains(target, low) ||
+			(len(target) >= 3 && len(low) >= 3 && low[:3] == target[:3]) {
+			suggestions = append(suggestions, name)
+			if len(suggestions) >= 5 {
+				break
+			}
+		}
+	}
+	if len(suggestions) == 0 {
+		return ""
+	}
+	return "Did you mean: " + strings.Join(suggestions, ", ") + "?"
 }
 
 func (s *state) readDirectory(absPath string, offset, limit int) (sdk.ToolResult, error) {

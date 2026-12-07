@@ -35,7 +35,7 @@ func HermesThemeName(skinName string) string {
 // BuildThemeDocument builds a complete, PiG v0.8.0 schema-compliant ThemeDocument
 // for the given Hermes skin.
 func BuildThemeDocument(sk Skin) ThemeDocument {
-	if _, ok := GetSkin(sk.Name); !ok {
+	if strings.TrimSpace(sk.Name) == "" {
 		sk, _ = GetSkin("default")
 	}
 	spec := themeSpecForSkin(sk)
@@ -167,6 +167,28 @@ func EnsureThemeFiles(agentDir string) error {
 		}
 	}
 	return nil
+}
+
+// EnsureSkinThemeFile writes a single Hermes skin's PiG theme JSON file into
+// filepath.Join(agentDir, "themes") — used for custom user YAML skins.
+func EnsureSkinThemeFile(agentDir string, sk Skin) error {
+	agentDir = strings.TrimSpace(agentDir)
+	if agentDir == "" || strings.TrimSpace(sk.Name) == "" {
+		return nil
+	}
+	themesDir := filepath.Join(agentDir, "themes")
+	if err := os.MkdirAll(themesDir, 0o755); err != nil {
+		return err
+	}
+	data, err := GenerateThemeJSON(sk)
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(themesDir, "hermes-"+strings.ToLower(sk.Name)+".json")
+	if existing, err := os.ReadFile(target); err == nil && bytes.Equal(existing, data) {
+		return nil
+	}
+	return writeFileAtomic(themesDir, target, data)
 }
 
 func writeFileAtomic(dir, target string, data []byte) error {

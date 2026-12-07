@@ -2,12 +2,12 @@ package terminal
 
 import (
 	"fmt"
+	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 	"os"
 	"strings"
 	"unicode/utf8"
-
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
 )
 
 const (
@@ -43,6 +43,8 @@ type approvalResult struct {
 type approvalPromptComponent struct {
 	command    string
 	reason     string
+	options    []approvalChoiceOption
+	oneShot    bool
 	cursor     int
 	page       int
 	tellMode   bool
@@ -56,37 +58,32 @@ var (
 )
 
 func newApprovalPromptComponent(command, reason string) *approvalPromptComponent {
+	return newApprovalPromptComponentWithMode(command, reason, false)
+}
+
+func newApprovalPromptComponentWithMode(command, reason string, oneShot bool) *approvalPromptComponent {
+	opts := approvalModalOptions
+	if oneShot {
+		opts = []approvalChoiceOption{
+			{key: "once", label: approvalChoiceOnce},
+			{key: "deny", label: approvalChoiceDeny},
+			{key: "tell", label: approvalChoiceTell},
+		}
+	}
 	return &approvalPromptComponent{
 		command: sanitizeApprovalDisplay(strings.TrimSpace(command)),
 		reason:  sanitizeApprovalDisplay(strings.TrimSpace(reason)),
+		options: opts,
+		oneShot: oneShot,
 	}
 }
 
-// sanitizeApprovalDisplay expands tabs to 2 spaces and replaces every control rune
-// (< 0x20 except '\n', 0x7f, and C1 0x80..0x9f) with a visible escape so terminal
-// control sequences in a proposed command cannot spoof the approval preview.
+// sanitizeApprovalDisplay redacts secrets and makes hidden content in an approval-prompt
+// string visible: tabs -> 2 spaces, control/C1/bidi/variation-selector runes -> visible escapes,
+// 3+ consecutive blank lines and 21+/65+ whitespace padding runs collapsed.
 func sanitizeApprovalDisplay(s string) string {
-	if s == "" {
-		return ""
-	}
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range s {
-		switch {
-		case r == '\t':
-			b.WriteString("  ")
-		case r == '\n':
-			b.WriteByte('\n')
-		case r == '\x1b':
-			b.WriteString("␛")
-		case r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f):
-			fmt.Fprintf(&b, "\\x%02x", r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
+	redacted := safety.RedactText(s, safety.RedactOptions{Force: true})
+	return sanitizeApprovalDisplayText(redacted)
 }
 
 func (c *approvalPromptComponent) SetInvalidate(fn func()) {
@@ -171,14 +168,15 @@ func (c *approvalPromptComponent) Render(width int) []string {
 		lines = append(lines, boxRow(text+"> "+c.tellInput+"█"+approvalANSIReset))
 		lines = append(lines, boxRow(dim+"Enter submit · Esc back"+approvalANSIReset))
 	} else {
-		for i, opt := range approvalModalOptions {
+		opts := c.activeOptions()
+		for i, opt := range opts {
 			if i == c.cursor {
 				lines = append(lines, boxRow("\x1b[1m"+gold+"▸ "+opt.label+approvalANSIReset))
 			} else {
 				lines = append(lines, boxRow(text+"  "+opt.label+approvalANSIReset))
 			}
 		}
-		hint := "↑/↓ or j/k move · 1-5 select · Enter confirm · Esc deny"
+		hint := fmt.Sprintf("↑/↓ or j/k move · 1-%d select · Enter confirm · Esc deny", len(opts))
 		if totalLines > approvalLinesPerPage {
 			hint = "v page · " + hint
 		}
@@ -215,23 +213,37 @@ func (c *approvalPromptComponent) HandleInput(data string) (sdk.RemoteComponentR
 	case tui.MatchesKey(data, tui.Key.Enter):
 		return c.confirmChoice(c.cursor)
 	case tui.MatchesKey(data, tui.Key.Up) || data == "k" || data == "K":
-		c.cursor = (c.cursor - 1 + len(approvalModalOptions)) % len(approvalModalOptions)
+		opts := c.activeOptions()
+		c.cursor = (c.cursor - 1 + len(opts)) % len(opts)
 		c.notifyChanged()
 		return sdk.RemoteComponentResult{}, nil
 	case tui.MatchesKey(data, tui.Key.Down) || data == "j" || data == "J":
-		c.cursor = (c.cursor + 1) % len(approvalModalOptions)
+		opts := c.activeOptions()
+		c.cursor = (c.cursor + 1) % len(opts)
 		c.notifyChanged()
 		return sdk.RemoteComponentResult{}, nil
 	case data == "v" || data == "V":
 		c.page++
 		c.notifyChanged()
 		return sdk.RemoteComponentResult{}, nil
-	case data == "1":
-		return c.confirmChoice(0)
-	case data == "2":
-		return c.confirmChoice(1)
-	case data == "3":
-		return c.confirmChoice(2)
+	case data == "1", data == "o", data == "O":
+		return c.confirmChoiceKey("once")
+	case data == "2", data == "s", data == "S":
+		if c.oneShot {
+			if data == "2" {
+				return c.confirmChoice(1)
+			}
+			return sdk.RemoteComponentResult{}, nil
+		}
+		return c.confirmChoiceKey("session")
+	case data == "3", data == "a", data == "A":
+		if c.oneShot {
+			if data == "3" {
+				return c.confirmChoice(2)
+			}
+			return sdk.RemoteComponentResult{}, nil
+		}
+		return c.confirmChoiceKey("always")
 	case data == "4":
 		return c.confirmChoice(3)
 	case data == "5":
@@ -240,14 +252,32 @@ func (c *approvalPromptComponent) HandleInput(data string) (sdk.RemoteComponentR
 	return sdk.RemoteComponentResult{}, nil
 }
 
+func (c *approvalPromptComponent) activeOptions() []approvalChoiceOption {
+	if len(c.options) > 0 {
+		return c.options
+	}
+	return approvalModalOptions
+}
+
+func (c *approvalPromptComponent) confirmChoiceKey(key string) (sdk.RemoteComponentResult, error) {
+	opts := c.activeOptions()
+	for i, opt := range opts {
+		if opt.key == key {
+			return c.confirmChoice(i)
+		}
+	}
+	return sdk.RemoteComponentResult{}, nil
+}
+
 func (c *approvalPromptComponent) confirmChoice(idx int) (sdk.RemoteComponentResult, error) {
-	if idx < 0 || idx >= len(approvalModalOptions) {
+	opts := c.activeOptions()
+	if idx < 0 || idx >= len(opts) {
 		return sdk.RemoteComponentResult{
 			Done:  true,
 			Value: approvalResult{Choice: "deny"},
 		}, nil
 	}
-	key := approvalModalOptions[idx].key
+	key := opts[idx].key
 	if key == "tell" {
 		c.cursor = idx
 		c.tellMode = true

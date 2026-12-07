@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ │ ℹ 🗜️  Preview — no changes made.
+ │   🗜️  Would compress 0 of 0 message(s) (~0 tokens currently in context).
+ │   🗜️  Run the command again without --preview to apply.
+
+
+ [hermes-surface]
+
+ 🗜️  Preview — no changes made.
+ 🗜️  Would compress 0 of 0 message(s) (~0 tokens currently in context).
+ 🗜️  Run the command again without --preview to apply.
+
+
+ ─ ready │ gpt 6.1 sol │ 1s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯

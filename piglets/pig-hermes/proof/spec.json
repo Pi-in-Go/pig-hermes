@@ -1,0 +1,199 @@
+{
+  "out": "/tmp/fleet-parity/pig-hermes",
+  "cols": 120,
+  "rows": 40,
+  "ready": "(gpt-5\\.6-luna|gpt 6\\.1 sol|gpt-6\\.1-sol|ready|Ready|setup required).*\\n\\s*\u276f",
+  "workfiles": {
+    "notes.txt": "alpha\nbeta\ngamma\n",
+    "sample.py": "def greet(name):\n    return f'hello {name}'\n"
+  },
+  "apps": {
+    "upstream": {
+      "cmd": [
+        "~/.local/bin/hermes",
+        "--tui"
+      ],
+      "home": "real",
+      "env": {
+        "HERMES_HOME": "/tmp/fleet-parity/pig-hermes/hermes-iso-home/.hermes"
+      }
+    },
+    "piglet": {
+      "cmd": [
+        "/tmp/fleet-parity/pig-hermes/bin/pig-hermes"
+      ],
+      "home": "isolated",
+      "seed": {
+        ".pig/agent/settings.json": "{\"onboardingCompleted\": true, \"defaultProjectTrust\": \"always\"}",
+        ".pig/agent/auth.json": {
+          "copy": "~/.pig/agent/auth.json"
+        }
+      }
+    },
+    "omh": {
+      "cmd": [
+        "/tmp/fleet-parity/pig-hermes/bin/oh-my-hermes-pig"
+      ],
+      "home": "isolated",
+      "seed": {
+        ".pig/agent/settings.json": "{\"onboardingCompleted\": true, \"defaultProjectTrust\": \"always\"}",
+        ".pig/agent/auth.json": {
+          "copy": "~/.pig/agent/auth.json"
+        }
+      }
+    }
+  },
+  "scenarios": {
+    "startup": [],
+    "slash": [
+      [
+        "type",
+        "/",
+        1.2
+      ]
+    ],
+    "slash_scroll": [
+      [
+        "type",
+        "/",
+        0.8
+      ],
+      [
+        "keys",
+        [
+          "Down",
+          "Down",
+          "Down",
+          "Down",
+          "Down"
+        ],
+        1.0
+      ]
+    ],
+    "slash_filter": [
+      [
+        "type",
+        "/mo",
+        1.2
+      ]
+    ],
+    "file_mention": [
+      [
+        "type",
+        "@not",
+        1.2
+      ]
+    ],
+    "plain_text": [
+      [
+        "type",
+        "hello hermes world",
+        1.0
+      ]
+    ],
+    "shell_mode": [
+      [
+        "type",
+        "!echo hi",
+        1.0
+      ]
+    ],
+    "help_keys": [
+      [
+        "type",
+        "?",
+        1.2
+      ]
+    ],
+    "model_picker": [
+      [
+        "type",
+        "/model",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.5
+      ]
+    ],
+    "turn_text": [
+      [
+        "type",
+        "Reply with exactly: PONG",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        45
+      ]
+    ],
+    "turn_shell": [
+      [
+        "type",
+        "Run the shell command: echo HERMES_SHELL_OK",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        45
+      ]
+    ],
+    "turn_read": [
+      [
+        "type",
+        "Read notes.txt and reply with its second line only.",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        45
+      ]
+    ],
+    "turn_edit": [
+      [
+        "type",
+        "Edit notes.txt to change beta to BETA, then confirm done.",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        45
+      ]
+    ]
+  }
+}

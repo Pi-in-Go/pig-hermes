@@ -1,12 +1,18 @@
 package filetools
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 var sensitivePathPrefixes = []string{
@@ -59,6 +65,8 @@ func (s *state) writeFileToolDef() sdk.ToolDefinition {
 	}
 }
 
+var readFileLineNumPrefixRe = regexp.MustCompile(`(?m)^\s*\d+\|`)
+
 func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, error) {
 	rawPath, ok := paramString(params, "path")
 	if !ok || strings.TrimSpace(rawPath) == "" {
@@ -69,12 +77,33 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 		return errResult("write_file: missing required field 'content'"), nil
 	}
 
+	if msg := safety.GetNTNamespaceError(rawPath, "Write"); msg != "" {
+		return errResult("write_file: " + msg), nil
+	}
 	absPath, err := resolvePath(safeCwd(ctx), rawPath)
 	if err != nil {
 		return errResult(fmt.Sprintf("write_file: %v", err)), nil
 	}
 
-	if err := s.checkWriteGuard(ctx, absPath); err != nil {
+	// Refuse overwriting binary documents (.docx, .xlsx, .pdf, .sqlite, ...).
+	if safety.IsBinaryDocumentPath(absPath) {
+		return errResult(fmt.Sprintf("write_file: refusing to overwrite binary document %q with text content", rawPath)), nil
+	}
+
+	// Refuse writing content that looks like read_file line-numbered output.
+	if looksLikeReadFileOutput(content) {
+		return errResult("write_file: content appears to contain read_file line-number prefixes (e.g. '  1| ...'); strip line numbers before writing"), nil
+	}
+
+	// Fail-closed syntax check for .json files before writing.
+	if strings.EqualFold(filepath.Ext(absPath), ".json") {
+		var js any
+		if err := json.Unmarshal([]byte(content), &js); err != nil {
+			return errResult(fmt.Sprintf("write_file: refusing to write invalid JSON to %q: %v", rawPath, err)), nil
+		}
+	}
+
+	if err := s.checkWriteGuard(ctx, rawPath, absPath); err != nil {
 		return errResult(fmt.Sprintf("write_file: %v", err)), nil
 	}
 
@@ -82,8 +111,30 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 		return errResult(fmt.Sprintf("write_file: %v", err)), nil
 	}
 
+	// Compute rewrite hint when overwriting an existing >=20KB file with >=80% identical lines.
+	rewriteHint := ""
+	if existing, err := os.ReadFile(absPath); err == nil && len(existing) >= 20*1024 {
+		if lineOverlapRatio(string(existing), content) >= 0.80 {
+			rewriteHint = "Note: >=80% of this >=20KB file was unchanged; prefer `patch` for targeted edits."
+		}
+	}
+
+	if mgr := checkpoints.Default(); mgr != nil && s.cfg != nil && s.checkpointsEnabled() {
+		if cwd := safeCwd(ctx); cwd != "" {
+			_, _ = mgr.EnsureTurnSnapshot(cwd, "before write_file "+filepath.Base(absPath))
+		}
+	}
+	expectedSum := sha256.Sum256([]byte(content))
 	if err := atomicWriteFile(absPath, []byte(content)); err != nil {
 		return errResult(fmt.Sprintf("write_file: %v", err)), nil
+	}
+
+	// Post-write SHA-256 verification confirming written bytes persisted intact.
+	if persisted, err := os.ReadFile(absPath); err == nil {
+		actualSum := sha256.Sum256(persisted)
+		if actualSum != expectedSum {
+			return errResult(fmt.Sprintf("write_file: post-write SHA-256 verification failed for %q", absPath)), nil
+		}
 	}
 
 	if info, err := os.Stat(absPath); err == nil {
@@ -92,24 +143,72 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 
 	lineCount := countLines(content)
 	byteCount := len(content)
+	msg := fmt.Sprintf("Wrote %d bytes (%d lines) to %s", byteCount, lineCount, absPath)
+	if rewriteHint != "" {
+		msg += "\n" + rewriteHint
+	}
 	return okResult(
-		fmt.Sprintf("Wrote %d bytes (%d lines) to %s", byteCount, lineCount, absPath),
+		msg,
 		map[string]any{
-			"path":  absPath,
-			"bytes": byteCount,
-			"lines": lineCount,
+			"path":   absPath,
+			"bytes":  byteCount,
+			"lines":  lineCount,
+			"sha256": hex.EncodeToString(expectedSum[:]),
 		},
 	), nil
 }
 
-// checkWriteGuard enforces hard-denied system paths and sensitive secret/key path protection.
-func (s *state) checkWriteGuard(ctx sdk.Context, absPath string) error {
-	norm := filepath.ToSlash(filepath.Clean(absPath))
-	if real, err := filepath.EvalSymlinks(absPath); err == nil {
-		norm = filepath.ToSlash(filepath.Clean(real))
-	} else if parentReal, err := filepath.EvalSymlinks(filepath.Dir(absPath)); err == nil {
-		norm = filepath.ToSlash(filepath.Join(parentReal, filepath.Base(absPath)))
+func looksLikeReadFileOutput(content string) bool {
+	lines := strings.Split(content, "\n")
+	if len(lines) < 3 {
+		return false
 	}
+	matches := 0
+	checked := 0
+	for _, l := range lines {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		checked++
+		if readFileLineNumPrefixRe.MatchString(l) {
+			matches++
+		}
+		if checked >= 10 {
+			break
+		}
+	}
+	return checked >= 3 && matches == checked
+}
+
+func lineOverlapRatio(a, b string) float64 {
+	aLines := strings.Split(a, "\n")
+	if len(aLines) == 0 {
+		return 0
+	}
+	bSet := make(map[string]int, len(aLines))
+	for _, l := range strings.Split(b, "\n") {
+		bSet[l]++
+	}
+	matched := 0
+	for _, l := range aLines {
+		if bSet[l] > 0 {
+			matched++
+			bSet[l]--
+		}
+	}
+	return float64(matched) / float64(len(aLines))
+}
+
+// checkWriteGuard enforces hard-denied system/credential paths, HERMES_WRITE_SAFE_ROOT,
+// and approval-gated classes (ssh_config_write, shell_rc_write, protected_instruction_write).
+func (s *state) checkWriteGuard(ctx sdk.Context, rawPath, absPath string) error {
+	resolved := filepath.Clean(absPath)
+	if real, err := filepath.EvalSymlinks(absPath); err == nil {
+		resolved = filepath.Clean(real)
+	} else if parentReal, err := filepath.EvalSymlinks(filepath.Dir(absPath)); err == nil {
+		resolved = filepath.Join(parentReal, filepath.Base(absPath))
+	}
+	norm := filepath.ToSlash(resolved)
 
 	if isActiveHermesConfigPath(norm) {
 		return fmt.Errorf("refusing to write active Hermes config file %q (protected against self-modification)", absPath)
@@ -123,12 +222,36 @@ func (s *state) checkWriteGuard(ctx sdk.Context, absPath string) error {
 		}
 	}
 
-	// Secret/key path guard (bypassable via Yolo or explicit config flag).
-	if s.cfg != nil && (s.cfg.IsYolo() || strings.EqualFold(s.cfg.Raw["file_tools.allow_sensitive_writes"], "true")) {
+	// Check safe write roots (HERMES_WRITE_SAFE_ROOT) unconditionally.
+	if msg := safety.CheckSafeWriteRoots(resolved); msg != "" {
+		return fmt.Errorf("%s", msg)
+	}
+
+	// Secret/key path guard and approval classes (bypassable via Yolo, approvals.mode=off, or explicit config flag).
+	if s.cfg != nil && (s.cfg.IsYolo() || s.cfg.EffectiveApprovalMode() == "off" || strings.EqualFold(s.cfg.Raw["file_tools.allow_sensitive_writes"], "true")) {
 		return nil
 	}
 
-	reason := sensitiveSecretReason(norm)
+	// Hard-denied credential files/dirs from safety.GetWriteBlockError.
+	if msg := safety.GetWriteBlockError(rawPath, resolved); msg != "" {
+		return fmt.Errorf("%s", msg)
+	}
+
+	// Approval-required write classes: ssh_config_write, shell_rc_write, protected_instruction_write.
+	reason := ""
+	if cls := safety.WriteApprovalClass(resolved); cls != "" {
+		switch cls {
+		case "ssh_config_write":
+			reason = "SSH config file (ssh_config_write)"
+		case "shell_rc_write":
+			reason = "shell startup/rc file (shell_rc_write)"
+		case "protected_instruction_write":
+			reason = "protected agent instruction file (protected_instruction_write)"
+		}
+	}
+	if reason == "" {
+		reason = sensitiveSecretReason(norm)
+	}
 	if reason == "" {
 		return nil
 	}
@@ -149,7 +272,6 @@ func (s *state) checkWriteGuard(ctx sdk.Context, absPath string) error {
 
 	return fmt.Errorf("refusing to write sensitive path %q (%s); enable yolo mode to override", absPath, reason)
 }
-
 func sensitiveSecretReason(slashPath string) string {
 	lower := strings.ToLower(slashPath)
 	base := filepath.Base(lower)

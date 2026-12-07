@@ -37,4 +37,4 @@
 
 
  ─ ready │ gpt 6.1 sol │ 0s                                                            ─ …/fleet-parity/pig-hermes/work
- ❯ Try "refactor the auth module"
+ ❯ Try "write a test for…"

@@ -197,7 +197,7 @@ func TestMarkdownWrappingFencesAndInlineStyling(t *testing.T) {
 	if strings.Contains(plain, "**bold**") || strings.Contains(plain, "`inline_code`") {
 		t.Fatalf("inline markdown delimiters were not rendered:\n%s", plain)
 	}
-	if !strings.Contains(plain, "╭─ go ─") || !strings.Contains(plain, `fmt.Println("hello")`) {
+	if !strings.Contains(plain, "─ go") || !strings.Contains(plain, `fmt.Println("hello")`) {
 		t.Fatalf("fenced code block missing:\n%s", plain)
 	}
 	if !strings.Contains(plain, "• bullet one") {
@@ -571,31 +571,30 @@ func TestAutoWrapAndMouseModeEscapeSequences(t *testing.T) {
 	if !strings.Contains(openSeq, "\x1b[?7l") {
 		t.Fatalf("expected auto-wrap disable \\x1b[?7l on enter, got %q", openSeq)
 	}
-	if !strings.Contains(openSeq, "\x1b[?1000h\x1b[?1006h") {
-		t.Fatalf("expected SGR mouse enable on enter, got %q", openSeq)
+	if !strings.Contains(openSeq, "\x1b[?1000h\x1b[?1002h\x1b[?1006h") {
+		t.Fatalf("expected SGR buttons mouse enable on enter, got %q", openSeq)
 	}
 
 	buf.Reset()
 	sess.Suspend()
 	suspSeq := buf.String()
-	if !strings.Contains(suspSeq, "\x1b[?1006l\x1b[?1000l") || !strings.Contains(suspSeq, "\x1b[?7h") {
+	if !strings.Contains(suspSeq, "\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l") || !strings.Contains(suspSeq, "\x1b[?7h") {
 		t.Fatalf("expected mouse disable + auto-wrap restore on Suspend, got %q", suspSeq)
 	}
 
 	buf.Reset()
 	sess.Resume()
 	resSeq := buf.String()
-	if !strings.Contains(resSeq, "\x1b[?7l") || !strings.Contains(resSeq, "\x1b[?1000h\x1b[?1006h") {
+	if !strings.Contains(resSeq, "\x1b[?7l") || !strings.Contains(resSeq, "\x1b[?1000h\x1b[?1002h\x1b[?1006h") {
 		t.Fatalf("expected auto-wrap disable + mouse enable on Resume, got %q", resSeq)
 	}
 
 	buf.Reset()
 	_ = sess.Close()
 	closeSeq := buf.String()
-	if !strings.Contains(closeSeq, "\x1b[?1006l\x1b[?1000l") || !strings.Contains(closeSeq, "\x1b[?7h") {
+	if !strings.Contains(closeSeq, "\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l") || !strings.Contains(closeSeq, "\x1b[?7h") {
 		t.Fatalf("expected mouse disable + auto-wrap restore on Close, got %q", closeSeq)
 	}
-
 	// Opt-out via PIG_HERMES_NO_MOUSE=1 suppresses mouse reporting sequences.
 	buf.Reset()
 	noMouseSess, err := Frontend().Open(fe.Env{

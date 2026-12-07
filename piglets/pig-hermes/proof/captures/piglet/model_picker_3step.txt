@@ -1,0 +1,40 @@
+
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
+ ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
+ ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
+ ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
+ ☤ PiG-Hermes · Messenger of the Digital Gods
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                    Welcome                                                     │
+ │                                                                                                                │
+ │ Session ready on gpt-6.1-sol · /private/tmp/fleet-parity/pig-hermes/work                                       │
+ │                                                                                                                │
+ │ Actions                                                                                                        │
+ │ /setup          configure provider, model, skin, or inspect ~/.hermes                                          │
+ │ /skin           switch among Hermes skins and palettes                                                         │
+ │ /memory         inspect or update bounded MEMORY.md & USER.md                                                  │
+ │ /model          pick a model or thinking effort level                                                          │
+ │ /status         inspect session metrics, skills, and context                                                   │
+ │ /help           browse all commands and shortcuts                                                              │
+ │ Ctrl+C          exit the session                                                                               │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+ ─ ready │ gpt 6.1 sol │ 4s                                                            ─ …/fleet-parity/pig-hermes/work
+ ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+ ║ Select reasoning & scope — github-copilot/claude-fable-5 (step 3/3 · ^g global)                                    ║
+ ║   1. keep current (session only)                                                                                   ║
+ ║   2. low (session)                                                                                                 ║
+ ║   3. medium (session)                                                                                              ║
+ ║   4. high (session)                                                                                                ║
+ ║   5. max (session)                                                                                                 ║
+ ║   6. none (session)                                                                                                ║
+ ║   7. keep current — save global (config.yaml)                                                                      ║
+ ║   8. high — save global (config.yaml)                                                                              ║
+ ║ ↑↓ navigate · Enter select · Esc cancel (1/8)                                                                      ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

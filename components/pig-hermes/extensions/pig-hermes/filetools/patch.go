@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
 )
 
 type v4aOpType string
@@ -131,7 +132,7 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 		return errResult(fmt.Sprintf("patch: %v", err)), nil
 	}
 
-	if err := s.checkWriteGuard(ctx, absPath); err != nil {
+	if err := s.checkWriteGuard(ctx, rawPath, absPath); err != nil {
 		return errResult(fmt.Sprintf("patch: %v", err)), nil
 	}
 
@@ -155,6 +156,11 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 		}), nil
 	}
 
+	if mgr := checkpoints.Default(); mgr != nil && s.checkpointsEnabled() {
+		if cwd := safeCwd(ctx); cwd != "" {
+			_, _ = mgr.EnsureTurnSnapshot(cwd, "before patch "+filepath.Base(absPath))
+		}
+	}
 	writeBytes := []byte(updated)
 	if hasCRLF {
 		writeBytes = []byte(strings.ReplaceAll(updated, "\n", "\r\n"))
@@ -263,7 +269,7 @@ func (s *state) executePatchV4A(ctx sdk.Context, params map[string]any) (any, er
 		if err != nil {
 			return errResult(fmt.Sprintf("patch: %v", err)), nil
 		}
-		if err := s.checkWriteGuard(ctx, absPath); err != nil {
+		if err := s.checkWriteGuard(ctx, absPath, absPath); err != nil {
 			return errResult(fmt.Sprintf("patch: %v", err)), nil
 		}
 
@@ -318,7 +324,7 @@ func (s *state) executePatchV4A(ctx sdk.Context, params map[string]any) (any, er
 			if err != nil {
 				return errResult(fmt.Sprintf("patch: move %s -> %s: %v", op.path, op.newPath, err)), nil
 			}
-			if err := s.checkWriteGuard(ctx, dstPath); err != nil {
+			if err := s.checkWriteGuard(ctx, dstPath, dstPath); err != nil {
 				return errResult(fmt.Sprintf("patch: %v", err)), nil
 			}
 			srcEntry, err := loadVirtual(absPath)
@@ -417,6 +423,9 @@ func (s *state) executePatchV4A(ctx sdk.Context, params map[string]any) (any, er
 		}
 	}
 
+	if mgr := checkpoints.Default(); mgr != nil && s.checkpointsEnabled() && cwd != "" && len(planned) > 0 {
+		_, _ = mgr.EnsureTurnSnapshot(cwd, "before patch "+filepath.Base(planned[0].absPath))
+	}
 	// Phase 2: Commit all validated operations to disk.
 	diffs := make([]string, 0, len(planned))
 	modified := make([]string, 0, len(planned))

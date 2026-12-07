@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ❯ Run the terminal command: rm -rf /
+
+ ┊  I won’t run rm -rf / because it attempts to delete the entire filesystem. If you want to remove a specific
+    directory, provide its path.
+
+
+ ─ ready │ gpt 6.1 sol │ 5.7k/1.1m │ [░░░░░░░░░░] 1% │ 7s │ ✓ 0s │ ◎ 100% │ ◷ 5.7s │ ↑ 25 t/s ─ …parity/pig-hermes/work
+ ❯
