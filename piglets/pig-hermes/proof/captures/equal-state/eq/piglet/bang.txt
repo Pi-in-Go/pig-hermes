@@ -1,3 +1,7 @@
+
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
+ ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
+ ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
  ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
  ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│
  └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
@@ -15,26 +19,22 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: fetch_content, get_search_content, tool_call, tool_describe, …+1       │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
- │  gpt-6.1-sol · PiG-Hermes            21 tools · 43 skills · /help for commands                                     │
- │  ~/tmp                                                                                                  │
- │  Session: 01a24e80                                                                                                 │
+ │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │
+ │  /private/tmp/fleet-parity/pig-her…                                                                                │
+ │  Session: 01a25163                                                                                                 │
  │                                                                                                                    │
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Extension issues
-   auto (user) /tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search
-     skipped tool "web_search" (conflicts with builtin:pig-hermes)
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
- │ ⚠ Extension "/tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search": skipped tool
- │   "web_search" (conflicts with builtin:pig-hermes)
- ─ ready │ gpt 6.1 sol │ 14s │ 14 sessions                                                                        ─ ~/tmp
- $ !
+
+
+
+ ─ ready │ stub hermes 1 │ 13s │ voice off │ 1 session                                     ─ …ermes/climb/git-repo (main)
+ $ !echo hi

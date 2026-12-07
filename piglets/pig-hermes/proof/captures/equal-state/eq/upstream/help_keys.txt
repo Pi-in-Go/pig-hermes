@@ -36,5 +36,5 @@
  │ Esc Esc         discard draft (recall with ↑)                                                │
  │ Esc Esc         empty composer, idle: Esc then Esc browses earlier prompts to edit (/rewind) │
  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
- ─ ready │ gpt 5.6 luna │ 21s │ voice off │ 1 session                                                             ─ ~/tmp
+ ─ ready │ stub hermes 1 │ 17s │ voice off │ 1 session                                     ─ …ermes/climb/git-repo (main)
  ❯ ?

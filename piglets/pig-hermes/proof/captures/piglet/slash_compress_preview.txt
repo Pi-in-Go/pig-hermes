@@ -1,40 +1,40 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- │ ℹ 🗜️  Preview — no changes made.
- │   🗜️  Would compress 0 of 0 message(s) (~0 tokens currently in context).
- │   🗜️  Run the command again without --preview to apply.
-
-
- [hermes-surface]
-
- 🗜️  Preview — no changes made.
- 🗜️  Would compress 0 of 0 message(s) (~0 tokens currently in context).
- 🗜️  Run the command again without --preview to apply.
-
-
- ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
+ ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│                                               │
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│                                               │
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘                                               │
+ ☤ PiG-Hermes · Messenger of the Digital Gods                                                                            │
+                                                                                                                         ┃
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮  ┃
+ │                                                                                                                    │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │  ┃
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  ┃
+ │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │  ┃
+ │  /private/tmp/fleet-parity/pig-her…                                                                                │  ┃
+ │  Session: 01a25162                                                                                                 │  ┃
+ │                                                                                                                    │  ┃
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯  ┃
+                                                                                                                         ┃
+                                                                                                                         ┃
+ │ ℹ 🗜️  Preview — no changes made.                                                                                      ┃
+ │   🗜️  Would compress 0 of 0 message(s) (~0 tokens currently in context).                                              ┃
+ │   🗜️  Run the command again without --preview to apply.                                                               ┃
+ ·  /compress --preview                                                                                                  ┃
+                                                                                                                         ┃
+ ·  🗜️  Preview — no changes made.                                                                                       ┃
+    🗜️  Would compress 0 of 0 message(s) (~0 tokens currently in context).                                               ┃
+    🗜️  Run the command again without --preview to apply.                                                                ┃
+                                                                                                                         ┃
+ ─ ready │ stub hermes 1 │ 1s │ voice off │ 1 session                                      ─ …ermes/climb/git-repo (main)
  ❯

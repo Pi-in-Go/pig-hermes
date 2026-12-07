@@ -1303,8 +1303,8 @@ func TestRound5TurnParityRendering(t *testing.T) {
 	if got := hermesToolArgPreview(fe.ToolCard{Name: "todo_list", Arguments: map[string]any{"todos": []any{map[string]any{"id": "1"}, map[string]any{"id": "2"}}}}); got != "planning 2 task(s)" {
 		t.Fatalf("todo_list preview = %q, want %q", got, "planning 2 task(s)")
 	}
-	if got := hermesToolArgPreview(fe.ToolCard{Name: "clarify", Arguments: map[string]any{"question": "Pick one"}}); got != "" {
-		t.Fatalf("clarify preview = %q, want empty", got)
+	if got := hermesToolArgPreview(fe.ToolCard{Name: "clarify", Arguments: map[string]any{"question": "Pick one"}}); got != "Pick one" {
+		t.Fatalf("clarify preview = %q, want %q", got, "Pick one")
 	}
 
 	// 3. Long inline diff header wraps onto two lines instead of truncating b/<path>.

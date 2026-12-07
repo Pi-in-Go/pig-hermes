@@ -1,10 +1,7 @@
- ██║  ██║██╔════╝██╔══██╗████╗ ████║██╔════╝██╔════╝      ██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝                   │
- ███████║█████╗  ██████╔╝██╔████╔██║█████╗  ███████╗█████╗███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║                      │
- ██╔══██║██╔══╝  ██╔══██╗██║╚██╔╝██║██╔══╝  ╚════██║╚════╝██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║                      ┃
- ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║███████╗███████║      ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║                      ┃
- ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝      ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝                      ┃
- ☤ Nous Research · Messenger of the Digital Gods                                                                         ┃
-                                                                                                                         ┃
+ ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║███████╗███████║      ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║                      │
+ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝      ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝                      │
+ ☤ Nous Research · Messenger of the Digital Gods                                                                         │
+                                                                                                                         │
  ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮  ┃
  │                                                                                                                    │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                         Hermes Agent vunknown (2026.9.24)                          │  ┃
@@ -22,19 +19,22 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  ┃
- │  gpt-5.6-luna · Nous Research        19 tools · 43 skills · /help for commands                                     │  ┃
- │  /private/tmp/fleet-parity/pig-her…                                                                                │  ┃
- │  Session: 0c6135c4                                                                                                 │  ┃
+ │  stub-hermes-1 · Nous Research                                                                                     │  ┃
+ │  /private/var/folders/_l/n7y26ltj6…  ▸ System Prompt — 13,476 chars                                                │  ┃
+ │  Session: e5a5dd30                   19 tools · 43 skills · /help for commands                                     │  ┃
  │                                                                                                                    │  ┃
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯  ┃
                                                                                                                          ┃
                                                                                                                          ┃
- ❯ Run the shell command: echo HERMES_SHELL_OK                                                                           ┃
+ ❯ Inspect notes.txt, patch beta to BETA, and summarize.                                                                 ┃
                                                                                                                          ┃
- ┊  ⚠️ No Codex credentials stored. Run hermes auth add openai-codex --type oauth to authenticate.                       ┃
+ ├─ ▸ Thinking  ~14 tokens                                                                                               ┃
+ ├─ ▾ Tool calls (1)  ~7 tokens                                                                                          ┃
+ │ └─ ● Terminal("sleep 4 + 1 command") (4.6s)                                                                           ┃
+ └─ Σ ~21 total                                                                                                          ┃
                                                                                                                          ┃
-    Your request was not processed. Send it again if you still want me to carry it out.                                  ┃
+ ┊  Shell check completed: MID_OK.                                                                                       ┃
 
 
- ─ ready │ gpt 5.6 luna │ 7s │ ✓ 4s │ voice off │ 3 sessions                               ─ …te-HermesFix3/work-turns/up
+ ─ ready │ stub hermes 1 │ 1.5k/256k │ [░░░░░░░░░░] 1% │ 6s │ ◷ 0.2s      ─  Inspect notes.txt, patch beta to BETA, and…
  ❯

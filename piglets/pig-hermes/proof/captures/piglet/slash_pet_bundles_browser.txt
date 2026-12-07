@@ -1,40 +1,40 @@
 
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
+ ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
+ ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
+ ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
+ ☤ PiG-Hermes · Messenger of the Digital Gods
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- [hermes-surface]
-
- Adopted pet "list-bundles"! It is now out.
-
-
- ─ ready │ gpt 6.1 sol │ 5s                                                            ─ …/fleet-parity/pig-hermes/work
- ❯ /browser status
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
+ │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │
+ │  /private/tmp/fleet-parity/pig-her…                                                                                │
+ ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗ │
+ ║                                                                                                                  ║ │
+ ║                                                     Bundles                                                      ║─╯
+ ║                                                                                                                  ║
+ ║  No skill bundles installed.                                                                                     ║
+ ║  Create one on the host with:                                                                                    ║
+ ║    `hermes bundles create <name> --skill <s1> --skill <s2>`                                                      ║
+ ║  Directory: `/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/climb-piglet-7ecor_t4/home/.hermes/skill-bundles`  ║
+ ║                                                                                                                  ║
+ ║  end · ↑↓/jk · b/PgUp back · g top · Esc/q close (4 lines)                                                       ║
+ ║                                                                                                                  ║
+ ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ain)

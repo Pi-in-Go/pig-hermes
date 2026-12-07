@@ -1,40 +1,40 @@
 
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
+ ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
+ ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
+ ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
+ ☤ PiG-Hermes · Messenger of the Digital Gods
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
+ │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │
+ │  /private/tmp/fleet-parity/pig-her…                                                                                │
+ │  Session: 01a2515e                                                                                                 │
+ │                                                                                                                    │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
+ ·  /skin
+
+ ·  skin: default
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- [hermes-surface]
-
- Active Skin: default (Classic Hermes — gold and kawaii)
- Built-in Skins (9):
- - default         Classic Hermes — gold and kawaii [#FFD700 / #FFBF00]
-   ares            War-god theme — crimson and bronze [#C7A96B / #DD4A3A]
-   mono            Monochrome — clean grayscale [#e6edf3 / #aaaaaa]
-   slate           Cool blue — developer-focused [#7eb8f6 / #8EA8FF]
-   daylight        Light theme for bright terminals with dark text and cool blue accents [#0F172A / #1D4ED8]
-   warm-lightmode  Warm light mode — dark brown/gold text for light terminal backgrounds [#5C3D11 / #8B4513]
-   poseidon        Ocean-god theme — deep blue and seafoam [#A9DFFF / #5DB8F5]
-   sisyphus        Sisyphean theme — austere grayscale with persistence [#F5F5F5 / #E7E7E7]
-   charizard       Volcanic theme — burnt orange and ember [#FFD39A / #F29C38]
-
-
- ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
+ ─ ready │ stub hermes 1 │ 1s │ voice off │ 1 session                                      ─ …ermes/climb/git-repo (main)
  ❯

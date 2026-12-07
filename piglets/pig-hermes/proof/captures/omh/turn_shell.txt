@@ -1,40 +1,40 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- ❯ Run the shell command: echo HERMES_SHELL_OK
-
- └─ ▾ Tool calls (1)  ~26 tokens
-   └─ ● Terminal("echo HERMES_SHELL_OK") (0.0s)
-
- ┊  HERMES_SHELL_OK
-
-
- ─ ready │ gpt 6.1 sol │ 8k/1.1m │ [░░░░░░░░░░] 1% │ 7s │ ✓ 0s │ ◎ 99% │ ◷ 2.8s        ─ …/fleet-parity/pig-hermes/work
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│                                               │
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘                                               │
+ ☤ PiG-Hermes · Messenger of the Digital Gods                                                                            │
+                                                                                                                         │
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮  ┃
+ │                                                                                                                    │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │  ┃
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  ┃
+ │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │  ┃
+ │  /private/var/folders/_l/n7y26ltj6…                                                                                │  ┃
+ │  Session: 01a2515f                                                                                                 │  ┃
+ │                                                                                                                    │  ┃
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯  ┃
+                                                                                                                         ┃
+                                                                                                                         ┃
+                                                                                                                         ┃
+ ❯ Inspect notes.txt, patch beta to BETA, and summarize.                                                                 ┃
+                                                                                                                         ┃
+ ├─ ▸ Thinking  ~14 tokens                                                                                               ┃
+ ├─ ▾ Tool calls (1)  ~22 tokens                                                                                         ┃
+ │ └─ ● Terminal("sleep 4 + 1 command") (4.0s)                                                                           ┃
+ └─ Σ ~36 total                                                                                                          ┃
+                                                                                                                         ┃
+ ┊  Shell check completed: MID_OK.                                                                                       ┃
+                                                                                                                         ┃
+ ─ ready │ stub hermes 1 │ 1.6k/128k │ [░░░░░░░░░░] 1% │ 4s       ─ Inspect notes.txt, patch beta to BETA, and summarize.
  ❯

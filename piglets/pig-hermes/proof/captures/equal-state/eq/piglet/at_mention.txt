@@ -1,3 +1,17 @@
+
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
+ ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
+ ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
+ ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
+ ☤ PiG-Hermes · Messenger of the Digital Gods
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │
  │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │
@@ -5,36 +19,22 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: fetch_content, get_search_content, tool_call, tool_describe, …+1       │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
- │  gpt-6.1-sol · PiG-Hermes            21 tools · 43 skills · /help for commands                                     │
- │  ~/tmp                                                                                                  │
- │  Session: 01a24e80                                                                                                 │
+ │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │
+ │  /private/tmp/fleet-parity/pig-her…                                                                                │
+ │  Session: 01a25163                                                                                                 │
  │                                                                                                                    │
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Extension issues
-   auto (user) /tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search
-     skipped tool "web_search" (conflicts with builtin:pig-hermes)
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
- │ ⚠ Extension "/tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search": skipped tool
- │   "web_search" (conflicts with builtin:pig-hermes)
 
  ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
- ║  @diff    git diff                                                                                                   ║
- ║  @staged  staged diff                                                                                                ║
- ║  @file:   attach file                                                                                                ║
- ║  @folder: attach folder                                                                                              ║
- ║  @url:    fetch url                                                                                                  ║
- ║  @git:    git log                                                                                                    ║
- ║  @default agent profile                                                                                              ║
- ║  @hermes  agent profile (primary)                                                                                    ║
+ ║  notes.txt                                                                                                           ║
  ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
- ❯ @
+ ❯ @not

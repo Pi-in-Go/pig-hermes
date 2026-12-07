@@ -141,17 +141,8 @@ func (c *approvalPromptComponent) Render(width int) []string {
 	if c.reason != "" {
 		header += " · " + c.reason
 	}
-	headerClipped := " " + approvalTruncate(header, max(innerWidth-4, 1)) + " "
-	headerVis := approvalVisibleWidth(headerClipped)
-	leftEq := 1
-	rightEq := innerWidth - leftEq - headerVis
-	if rightEq < 0 {
-		rightEq = 0
-	}
-
-	topLine := gold + "╔" + strings.Repeat("═", leftEq) + headerClipped + strings.Repeat("═", rightEq) + "╗" + approvalANSIReset
+	topLine := gold + "╔" + strings.Repeat("═", innerWidth) + "╗" + approvalANSIReset
 	botLine := gold + "╚" + strings.Repeat("═", innerWidth) + "╝" + approvalANSIReset
-	sepLine := gold + "╠" + strings.Repeat("═", innerWidth) + "╣" + approvalANSIReset
 
 	boxRow := func(colored string) string {
 		clipped := approvalTruncateANSI(colored, contentWidth)
@@ -180,14 +171,15 @@ func (c *approvalPromptComponent) Render(width int) []string {
 
 	lines := make([]string, 0, approvalLinesPerPage+12)
 	lines = append(lines, topLine)
+	lines = append(lines, boxRow("\x1b[1m"+gold+header+approvalANSIReset))
 	for _, cmdLine := range wrappedCmd[startIdx:endIdx] {
-		lines = append(lines, boxRow(text+cmdLine+approvalANSIReset))
+		lines = append(lines, boxRow(text+" "+cmdLine+approvalANSIReset))
 	}
 	if totalLines > approvalLinesPerPage {
 		pager := fmt.Sprintf("Lines %d-%d of %d · v for more", startIdx+1, endIdx, totalLines)
 		lines = append(lines, boxRow(dim+pager+approvalANSIReset))
 	}
-	lines = append(lines, sepLine)
+	lines = append(lines, boxRow(""))
 
 	if c.tellMode {
 		lines = append(lines, boxRow(accent+"Tell Hermes what to do instead:"+approvalANSIReset))

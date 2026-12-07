@@ -445,13 +445,16 @@ func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame 
 		return truncateANSI(left, width)
 	}
 
-	// Upstream left-truncates long cwd paths with `…` to max ~30 chars so the status rule stays balanced.
+	// Upstream left-truncates long cwd paths with `…` to max ~30 chars, and right-truncates
+	// session titles with `…` (with a leading space after `─ `) so the status rule stays balanced.
 	if !rightIsTitle && visibleWidth(rightLabel) > 28 {
 		rightLabel = truncateLeftCwd(rightLabel, 28)
+	} else if rightIsTitle && visibleWidth(rightLabel) > 42 {
+		rightLabel = truncatePlain(rightLabel, 42)
 	}
 	rightStyled := fg(p.label, rightLabel)
 	if rightIsTitle {
-		rightStyled = fgBold(p.accent, rightLabel)
+		rightStyled = fgBold(p.accent, " "+rightLabel)
 	}
 	right := " " + fg(p.border, "─") + " " + rightStyled + " "
 	leftW := visibleWidth(left)
@@ -1404,6 +1407,18 @@ func hermesToolArgPreview(tc fe.ToolCard) string {
 		}
 		return ""
 	case "clarify":
+		if q := strArg("question"); q != "" {
+			return truncatePlain(q, 64)
+		}
+		if tc.Arguments != nil {
+			if qs, ok := tc.Arguments["questions"].([]any); ok && len(qs) > 0 {
+				if m, ok := qs[0].(map[string]any); ok {
+					if q, ok := m["question"].(string); ok && strings.TrimSpace(q) != "" {
+						return truncatePlain(strings.TrimSpace(q), 64)
+					}
+				}
+			}
+		}
 		return ""
 	}
 	for _, k := range []string{"command", "path", "query", "pattern", "url", "name"} {
@@ -1574,7 +1589,15 @@ func renderToolTrailGroupToggleable(groupID string, thinking *fe.Thinking, cards
 				}
 			}
 			toolSuffix := ""
-			if toolTokens > 0 {
+			// Upstream thinking.tsx omits `~N tokens` on standalone inline-diff Patch trails
+			// (when there is no Thinking panel in the group and the only tool is an inline-diff patch).
+			isStandaloneDiffPatch := thinking == nil && len(cards) == 1
+			if isStandaloneDiffPatch {
+				if _, dt := extractToolUnifiedDiff(cards[0]); dt == "" {
+					isStandaloneDiffPatch = false
+				}
+			}
+			if toolTokens > 0 && !isStandaloneDiffPatch {
 				toolSuffix = "  " + fgSeq(p.muted) + fmt.Sprintf("~%s tokens", fmtCompactCount(toolTokens))
 			}
 			glyph := "▾ "
@@ -1602,7 +1625,7 @@ func renderToolTrailGroupToggleable(groupID string, thinking *fe.Thinking, cards
 				bullet := fg(p.accent, "● ")
 				switch tc.Status {
 				case fe.ToolPending, fe.ToolRunning:
-					bullet = fg(p.accent, "◌ ")
+					bullet = fg(p.accent, "● ") + fg(p.muted, "⣿ ")
 				case fe.ToolError:
 					bullet = fg(p.err, "✗ ")
 				case fe.ToolCancelled:

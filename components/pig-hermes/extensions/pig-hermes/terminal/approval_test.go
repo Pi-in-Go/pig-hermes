@@ -623,8 +623,9 @@ func TestApprovalPromptComponentRenderPagingHotkeysAndTell(t *testing.T) {
 		t.Errorf("expected trailing __HERMES_INLINE_END__ marker when emitInlineEnd=true, got %q", withMarker[len(withMarker)-1])
 	}
 	comp.emitInlineEnd = false
-	if !strings.Contains(topPlain, "⚠ approval required · recursive delete") {
-		t.Errorf("expected header in top border, got %q", topPlain)
+	headerPlain := approvalStripANSI(rendered[1])
+	if !strings.Contains(headerPlain, "⚠ approval required · recursive delete") {
+		t.Errorf("expected header inside double border, got %q", headerPlain)
 	}
 	if !strings.HasPrefix(botPlain, "╚") || !strings.HasSuffix(botPlain, "╝") {
 		t.Errorf("expected double-bordered bottom line, got %q", botPlain)

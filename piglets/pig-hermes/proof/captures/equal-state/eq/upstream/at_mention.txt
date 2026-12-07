@@ -24,17 +24,17 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
- │  gpt-5.6-luna · Nous Research        19 tools · 43 skills · /help for commands                                     │
- │  ~/tmp                                                                                                  │
- │  Session: e9a98c05                                                                                                 │
+ │  stub-hermes-1 · Nous Research       19 tools · 43 skills · /help for commands                                     │
+ │  /private/tmp/fleet-parity/pig-her…                                                                                │
+ │  Session: 0c926985                                                                                                 │
+ │                                                                                                                    │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
  ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
- ║  @diff    git diff                                                                                                   ║
- ║  @staged  staged diff                                                                                                ║
- ║  @file:   attach file                                                                                                ║
- ║  @folder: attach folder                                                                                              ║
- ║  @url:    fetch url                                                                                                  ║
- ║  @git:    git log                                                                                                    ║
- ║  @default agent profile                                                                                              ║
- ║  @hermes  agent profile (primary)                                                                                    ║
+ ║  notes.txt                                                                                                           ║
  ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
- ❯ @
+ ❯ @not

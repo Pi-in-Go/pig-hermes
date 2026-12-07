@@ -545,6 +545,28 @@ func markCommandStarts(command string) string {
 		if quote != 0 {
 			if ch == quote {
 				quote = 0
+				out.WriteByte(ch)
+				i++
+				continue
+			}
+			// Inside double quotes, $(...) and `...` execute subcommands: mark their inner separators too.
+			if quote == '"' && ch == '$' && i+1 < n && command[i+1] == '(' {
+				if end, ok := scanDollarParenEnd(command, i+2, n); ok {
+					out.WriteString("$(")
+					out.WriteString(markCommandStarts(command[i+2 : end]))
+					out.WriteByte(')')
+					i = end + 1
+					continue
+				}
+			}
+			if quote == '"' && ch == '`' {
+				if end, ok := scanBacktickEnd(command, i+1, n); ok {
+					out.WriteByte('`')
+					out.WriteString(markCommandStarts(command[i+1 : end]))
+					out.WriteByte('`')
+					i = end + 1
+					continue
+				}
 			}
 			out.WriteByte(ch)
 			i++
@@ -1276,6 +1298,43 @@ func maskGrepPatternOperands(command string) string {
 		return command
 	}
 	return strings.Join(lines, "\n")
+}
+
+// hasMalformedGrepSegment reports whether any top-level grep/egrep command segment has
+// unclosed quotes, mirroring upstream tools/approval_grep_spans.py:27-29.
+func hasMalformedGrepSegment(command string) bool {
+	low := strings.ToLower(command)
+	if !strings.Contains(low, "grep") {
+		return false
+	}
+	marked := markCommandStarts(command)
+	for _, seg := range strings.Split(marked, "\n") {
+		segTrim := strings.TrimSpace(seg)
+		if segTrim == "" {
+			continue
+		}
+		words := splitShellWordsSimple(segTrim)
+		if len(words) == 0 {
+			continue
+		}
+		i := 0
+		for i < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[i]) {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(words) {
+			continue
+		}
+		base := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+		if (base == "grep" || base == "egrep") && hasUnclosedQuote(segTrim) {
+			return true
+		}
+	}
+	return false
 }
 
 func isQuotedWord(w string) bool {

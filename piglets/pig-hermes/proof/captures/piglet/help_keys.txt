@@ -7,28 +7,28 @@
  └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
  ☤ PiG-Hermes · Messenger of the Digital Gods
 
- ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
- │                                                                                                                  │
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                          PiG-Hermes v2026.9.24 (2026-09-24)                      │
- │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                  │
- │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                  │
- │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                           │
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                   │
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                            │
- ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
- │ ? quick help  ·  type /help for the full panel  ·  backspace to dismiss                      │
- │                                                                                              │
- │ Common commands                                                                              │
- │ /help           full list of commands + hotkeys                                              │
- │ /clear          start a new session                                                          │
- │ /resume         switch live or resume past sessions                                          │
- │ /skills         open interactive Skills Hub                                                  │
- │ /copy           copy selection or last assistant message                                     │
- │ /quit           exit pig-hermes                                                              │
- │                                                                                              │
- │ Hotkeys                                                                                      │
- │ Cmd+C           copy selection                                                               │
- │ Ctrl+C          clear draft / interrupt / exit                                               │
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮                     │
+ │ ? quick help  ·  type /help for the full panel  ·  backspace to dismiss                      │                     │
+ │                                                                                              │                     │
+ │ Common commands                                                                              │                     │
+ │ /help           full list of commands + hotkeys                                              │                     │
+ │ /clear          start a new session                                                          │                     │
+ │ /resume         switch live or resume past sessions                                          │                     │
+ │ /details        control transcript detail level                                              │                     │
+ │ /copy           copy selection or last assistant message                                     │                     │
+ │ /quit           exit pig-hermes                                                              │                     │
+ │                                                                                              │                     │
+ │ Hotkeys                                                                                      │                     │
+ │ Cmd+C           copy selection                                                               │                     │
+ │ Ctrl+C          clear draft / interrupt / exit                                               │─────────────────────╯
  │ Cmd+D           exit                                                                         │
  │ Cmd+G / Alt+G   open $EDITOR (Alt+G fallback for VSCode/Cursor)                              │
  │ Cmd+L           redraw / repaint                                                             │
@@ -36,5 +36,5 @@
  │ Esc Esc         discard draft (recall with ↑)                                                │
  │ Esc Esc         empty composer, idle: Esc then Esc browses earlier prompts to edit (/rewind) │
  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
- ─ ready │ gpt 6.1 sol │ 1s                                                            ─ …/fleet-parity/pig-hermes/work
+ ─ ready │ stub hermes 1 │ 16s │ voice off │ 1 session                                     ─ …ermes/climb/git-repo (main)
  ❯ ?

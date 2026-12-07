@@ -1,3 +1,5 @@
+
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
  ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
  ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
  ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
@@ -22,19 +24,17 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
- │  gpt-6.1-sol · PiG-Hermes            19 tools · 43 skills · /help for commands                                     │
- │  ~/tmp                                                                                                  │
- │  Session: 01a24e84                                                                                                 │
+ │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │
+ │  /private/tmp/fleet-parity/pig-her…                                                                                │
+ │  Session: 01a2515e                                                                                                 │
  │                                                                                                                    │
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
- ❯ Run this terminal command: python3 -c "print('smart_ok')" and reply with its output.
+ ·  /approvals
 
- └─ ▾ Tool calls (1)  ~26 tokens
-   └─ ● Terminal("python3 -c "print('smart_ok')"") (2.1s)
+ ·  Approval mode: manual (persistent profile setting).
 
- ┊  smart_ok
 
- ─ ready │ gpt 6.1 sol │ 8.4k/1.1m │ [░░░░░░░░░░] 1% │ 9s │ ✓ 0s │ ◎ 99% │ ◷ 2.2s │ ↑ 3 t/s │ 14 sessions         ─ ~/tmp
+ ─ ready │ stub hermes 1 │ 1s │ voice off │ 1 session                                      ─ …ermes/climb/git-repo (main)
  ❯

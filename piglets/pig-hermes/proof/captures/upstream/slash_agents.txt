@@ -36,5 +36,5 @@
 
 
  Enter/t tail · d detail · e steer · x stop · Esc back
- ↑↓/jk move · g/G top/bottom · Enter tail · d/→ detail · e steer · t tail · x stop · X subtree · p pause · s sort:spaw…
+ ↑↓/jk move · g/G top/bottom · Enter tail · d/→ detail · e steer · t tail · x stop · X subtree · p pause · s sort:spawn …
 
