@@ -17,11 +17,23 @@ import (
 // host responding to host RPCs with safe empty defaults, returning a real
 // sdk.Context wired to that host. The connection shuts down on t.Cleanup.
 func New(t *testing.T, cwd string) sdk.Context {
-	return NewWithTrust(t, cwd, false)
+	return NewWithTrustState(t, cwd, sdk.ProjectTrustStateUndecided, false)
 }
 
-// NewWithTrust is like New but configures the fake host's isProjectTrusted RPC reply.
+// NewWithTrust is like New but configures the fake host's projectTrustState reply
+// ("trusted" when hostTrusted, "refused" otherwise).
 func NewWithTrust(t *testing.T, cwd string, hostTrusted bool) sdk.Context {
+	state := sdk.ProjectTrustStateRefused
+	if hostTrusted {
+		state = sdk.ProjectTrustStateTrusted
+	}
+	return NewWithTrustState(t, cwd, state, false)
+}
+
+// NewWithTrustState starts a fake host answering projectTrustState with state,
+// or returning an RPC error when state == "" (simulating an older host that
+// does not implement projectTrustState). hasUI sets the ready frame's state.hasUI flag.
+func NewWithTrustState(t *testing.T, cwd string, state sdk.ProjectTrustState, hasUI bool) sdk.Context {
 	t.Helper()
 	if cwd == "" {
 		cwd = t.TempDir()
@@ -74,7 +86,7 @@ func NewWithTrust(t *testing.T, cwd string, hostTrusted bool) sdk.Context {
 			"cwd":   cwd,
 			"width": 120,
 			"state": map[string]any{
-				"hasUI": false,
+				"hasUI": hasUI,
 			},
 		},
 	}); err != nil {
@@ -100,6 +112,7 @@ func NewWithTrust(t *testing.T, cwd string, hostTrusted bool) sdk.Context {
 			}
 			if env.Type == "call" && env.Call != nil {
 				var res any = map[string]any{}
+				var rpcErr string
 				switch env.Call.Method {
 				case "getSessionID":
 					res = map[string]any{"sessionId": "test-session"}
@@ -110,14 +123,22 @@ func NewWithTrust(t *testing.T, cwd string, hostTrusted bool) sdk.Context {
 				case "getActiveTools":
 					res = map[string]any{"tools": []string{}}
 				case "isProjectTrusted":
-					res = map[string]any{"trusted": hostTrusted}
+					res = map[string]any{"trusted": state == sdk.ProjectTrustStateTrusted}
+				case "projectTrustState":
+					if state == "" {
+						rpcErr = "unknown method: projectTrustState"
+					} else {
+						res = map[string]any{"state": string(state)}
+					}
+				}
+				callRes := map[string]any{"result": res}
+				if rpcErr != "" {
+					callRes = map[string]any{"error": rpcErr}
 				}
 				_ = writeFrame(map[string]any{
-					"type": "call_result",
-					"id":   env.ID,
-					"call_result": map[string]any{
-						"result": res,
-					},
+					"type":        "call_result",
+					"id":          env.ID,
+					"call_result": callRes,
 				})
 			}
 		}

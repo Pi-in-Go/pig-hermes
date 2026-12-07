@@ -49,6 +49,14 @@ slots:
 discovery:
   extensions: [user, workspace]
   skills: [user, workspace]
+contextFiles: trusted-only
+projectTrust:
+  paths:
+    - .hermes
+    - .hermes.md
+    - HERMES.md
+    - .cursorrules
+    - .cursor/rules
 settings:
   quietStartup: true
   tuiMode: fullscreen

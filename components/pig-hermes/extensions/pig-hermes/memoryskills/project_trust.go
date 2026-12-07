@@ -1,9 +1,7 @@
 package memoryskills
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -12,109 +10,42 @@ import (
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 )
 
-// IsProjectTrustedExplicit reports whether cwd has an explicit stored trust
-// decision. PiG's ctx.IsProjectTrusted() returns true when no stored decision
-// exists and the repo has no .pig/.pi resources (coding/cli/cli_runtime_build.go:205-211,
-// coding/cli/project_trust.go:44-50), which would treat a freshly cloned repo
-// containing .hermes/skills or AGENTS.md as trusted.
-//
-// Therefore:
-//  1. Return false if ctx.IsProjectTrusted() returns false or errors.
-//  2. Require an explicit true decision for cwd or its nearest ancestor in
-//     <agentDir>/trust.json (matching PiG's ProjectTrustStore.GetEntry in
-//     internal/codingagent/trust_manager.go:307-330), OR
-//     defaultProjectTrust: "always" in <agentDir>/settings.json.
-func IsProjectTrustedExplicit(ctx sdk.Context, cwd string) bool {
-	trusted, err := ctx.IsProjectTrusted()
-	if err != nil || !trusted {
-		return false
+// projectTrustState returns PiG's three-state project trust decision via
+// ctx.ProjectTrustState() (D668). Any host error (including an older host that
+// does not implement projectTrustState) fails closed as undecided.
+func projectTrustState(ctx sdk.Context) sdk.ProjectTrustState {
+	state, err := ctx.ProjectTrustState()
+	if err != nil {
+		return sdk.ProjectTrustStateUndecided
 	}
-	return hasExplicitStoredTrust(paths.DefaultAgentDir(), cwd)
+	switch state {
+	case sdk.ProjectTrustStateTrusted, sdk.ProjectTrustStateRefused, sdk.ProjectTrustStateUndecided:
+		return state
+	default:
+		return sdk.ProjectTrustStateUndecided
+	}
+}
+
+// IsProjectTrustedExplicit reports whether PiG has explicitly trusted the
+// current project (ctx.ProjectTrustState() == "trusted"). Refused, undecided,
+// and host errors all return false.
+func IsProjectTrustedExplicit(ctx sdk.Context, _ string) bool {
+	return projectTrustState(ctx) == sdk.ProjectTrustStateTrusted
 }
 
 // IsProjectTrustedForSkills reports whether project-local skills under cwd may
-// be loaded: either PiG has an explicit stored trust decision, or the user's
-// ~/.hermes/config.yaml lists cwd (or its git root) in skills.trusted_project_dirs
-// (matching upstream agent/skill_utils.py:567-601).
+// be loaded: either PiG trusts the project ("trusted"), or (when not refused)
+// the user's ~/.hermes/config.yaml lists cwd (or its git root) in
+// skills.trusted_project_dirs (matching upstream agent/skill_utils.py:567-601).
 func IsProjectTrustedForSkills(ctx sdk.Context, cwd string, cfg *config.Config) bool {
-	if IsProjectTrustedExplicit(ctx, cwd) {
+	switch projectTrustState(ctx) {
+	case sdk.ProjectTrustStateTrusted:
 		return true
-	}
-	trusted, err := ctx.IsProjectTrusted()
-	if err == nil && !trusted {
+	case sdk.ProjectTrustStateRefused:
 		return false
+	default:
+		return isInTrustedProjectDirs(cwd, cfg)
 	}
-	if dec, found := lookupTrustDecision(paths.DefaultAgentDir(), cwd); found && !dec {
-		return false
-	}
-	return isInTrustedProjectDirs(cwd, cfg)
-}
-func hasExplicitStoredTrust(agentDir, cwd string) bool {
-	if dec, found := lookupTrustDecision(agentDir, cwd); found {
-		return dec
-	}
-	return isDefaultProjectTrustAlways(agentDir)
-}
-
-// lookupTrustDecision reads <agentDir>/trust.json and walks cwd upward to root,
-// returning the nearest ancestor's boolean decision (matching PiG's
-// ProjectTrustStore.GetEntry in internal/codingagent/trust_manager.go:307-330).
-func lookupTrustDecision(agentDir, cwd string) (bool, bool) {
-	if strings.TrimSpace(agentDir) == "" || strings.TrimSpace(cwd) == "" {
-		return false, false
-	}
-	raw, err := os.ReadFile(filepath.Join(agentDir, "trust.json"))
-	if err != nil || len(raw) == 0 {
-		return false, false
-	}
-	var data map[string]*bool
-	if err := json.Unmarshal(raw, &data); err != nil || len(data) == 0 {
-		return false, false
-	}
-	// Index both cleaned and symlink-resolved spellings of stored keys.
-	byNorm := make(map[string]bool, len(data)*2)
-	for k, v := range data {
-		if v == nil {
-			continue
-		}
-		ck := filepath.Clean(k)
-		byNorm[ck] = *v
-		if rk, err := filepath.EvalSymlinks(ck); err == nil {
-			byNorm[filepath.Clean(rk)] = *v
-		}
-	}
-	absCwd, err := filepath.Abs(cwd)
-	if err != nil {
-		absCwd = filepath.Clean(cwd)
-	}
-	if resolved, err := filepath.EvalSymlinks(absCwd); err == nil {
-		absCwd = filepath.Clean(resolved)
-	}
-	for cur := absCwd; ; cur = filepath.Dir(cur) {
-		if dec, ok := byNorm[cur]; ok {
-			return dec, true
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return false, false
-		}
-	}
-}
-
-func isDefaultProjectTrustAlways(agentDir string) bool {
-	if strings.TrimSpace(agentDir) == "" {
-		return false
-	}
-	raw, err := os.ReadFile(filepath.Join(agentDir, "settings.json"))
-	if err != nil || len(raw) == 0 {
-		return false
-	}
-	var doc map[string]any
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return false
-	}
-	v, _ := doc["defaultProjectTrust"].(string)
-	return strings.EqualFold(strings.TrimSpace(v), "always")
 }
 
 func isInTrustedProjectDirs(cwd string, cfg *config.Config) bool {
@@ -156,18 +87,26 @@ func isInTrustedProjectDirs(cwd string, cfg *config.Config) bool {
 }
 
 // untrustedProjectNotice returns a single startup notice naming any project
-// context files or project skills found in cwd that were ignored because cwd
-// is not explicitly trusted, or "" when nothing was ignored.
+// context files or project skills found in cwd that were ignored because the
+// project is not trusted (for refused projects or non-interactive/no-UI runs),
+// or "" when nothing was ignored.
 func untrustedProjectNotice(ctx sdk.Context, cwd string, p paths.ProfilePaths, cfg *config.Config) string {
 	if strings.TrimSpace(cwd) == "" {
 		return ""
 	}
+	state := projectTrustState(ctx)
+	if state == sdk.ProjectTrustStateTrusted {
+		return ""
+	}
+	// When a UI is attached and the state is undecided, PiG has already handled
+	// or does not require an interactive trust prompt for this session.
+	if state == sdk.ProjectTrustStateUndecided && ctx.HasUI() {
+		return ""
+	}
 	var ignored []string
-	if !IsProjectTrustedExplicit(ctx, cwd) {
-		for _, cf := range DiscoverProjectContextFiles(cwd) {
-			if cf.Label != "" {
-				ignored = append(ignored, cf.Label)
-			}
+	for _, cf := range DiscoverProjectContextFiles(cwd) {
+		if cf.Label != "" {
+			ignored = append(ignored, cf.Label)
 		}
 	}
 	if !IsProjectTrustedForSkills(ctx, cwd, cfg) {
@@ -181,7 +120,7 @@ func untrustedProjectNotice(ctx sdk.Context, cwd string, p paths.ProfilePaths, c
 		return ""
 	}
 	return fmt.Sprintf(
-		"Untrusted project: ignored %s. Run /trust to trust this project (or add %q to skills.trusted_project_dirs in ~/.hermes/config.yaml for skills).",
+		"Project not trusted: ignored %s. Run /trust in an interactive session to trust this project (or add %q to skills.trusted_project_dirs in ~/.hermes/config.yaml for skills).",
 		strings.Join(ignored, ", "),
 		cwd,
 	)
