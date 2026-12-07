@@ -1,6 +1,10 @@
 go 1.26
 
+// Resolved from the staged layout the build uses
+// (<staged>/piglets/oh-my-hermes-pig/packages/oh-my-hermes/extensions/oh-my-hermes),
+// not from this directory. To test in the repository, set GOWORK to a workspace
+// listing the modules, as CI does.
 use (
 	.
-	../../../pig-hermes-core
+	../../../../../pig-hermes/packages/pig-hermes-core
 )
