@@ -94,10 +94,10 @@
 | `cmd_bg` | `/bg` | 122x40 | 0 | yes |
 | `cmd_btw` | `/btw` | 122x40 | 0 | yes |
 | `cmd_steer` | `/steer` | 122x40 | 0 | yes |
-| `cmd_moa` | `/moa` | 122x40 | 60 | no |
+| `cmd_moa` | `/moa` | 122x40 | 8 | no |
 | `cmd_plan` | `/plan` | 122x40 | 66 | no |
 | `cmd_copy` | `/copy` | 122x40 | 0 | yes |
-| `cmd_image` | `/image` | 122x40 | 2 | no |
+| `cmd_image` | `/image` | 122x40 | 4 | no |
 | `cmd_export` | `/export` | 122x40 | 16 | no |
 | `cmd_import` | `/import` | 122x40 | 6 | no |
 | `cmd_handoff` | `/handoff` | 122x40 | 60 | no |
@@ -121,9 +121,9 @@
 
 | Scenario | Diff Lines | Identical |
 |---|---:|---|
-| `full_turn_122x40` | 20 | no |
-| `full_turn_100x30` | 14 | no |
-| `full_turn_80x24` | 12 | no |
+| `full_turn_122x40` | 14 | no |
+| `full_turn_100x30` | 6 | no |
+| `full_turn_80x24` | 4 | no |
 | `mid_turn_122x40_mid` | 26 | no |
 | `mid_turn_122x40` | 16 | no |
 | `approval_turn_122x40` | 30 | no |

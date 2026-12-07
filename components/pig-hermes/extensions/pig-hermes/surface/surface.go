@@ -2185,17 +2185,12 @@ var unsupportedUpstreamCommands = []string{
 	"blueprint",
 }
 
-func detectImageMime(path string, data []byte) string {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".png":
-		return "image/png"
-	case ".jpg", ".jpeg":
-		return "image/jpeg"
-	case ".gif":
-		return "image/gif"
-	case ".webp":
-		return "image/webp"
-	}
+// maxAttachedImageBytes matches upstream ui-tui/src/lib/imageAttachments.ts:19 (20 MiB).
+const maxAttachedImageBytes = 20 * 1024 * 1024
+
+// detectImageMime validates magic bytes matching upstream ui-tui/src/lib/imageAttachments.ts:21-39
+// (PNG, JPEG, GIF, WebP only — extension alone is not trusted).
+func detectImageMime(data []byte) string {
 	if len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n" {
 		return "image/png"
 	}
@@ -2214,33 +2209,48 @@ func detectImageMime(path string, data []byte) string {
 func (s *state) cmdImage(ctx sdk.Context, args string) error {
 	rawPath := strings.TrimSpace(args)
 	if rawPath == "" {
-		s.show(ctx, "usage: /image <path>")
+		// Match upstream ui-tui/src/app/slash/commands/session.ts:253 -> useComposerState.ts:733:
+		// `/image` with no path is a silent no-op.
 		return nil
 	}
-	if strings.HasPrefix(rawPath, "~/") {
+	path := rawPath
+	if strings.HasPrefix(path, "~/") {
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
-			rawPath = filepath.Join(home, rawPath[2:])
+			path = filepath.Join(home, path[2:])
 		}
 	}
-	data, err := os.ReadFile(rawPath)
-	if err != nil {
-		s.show(ctx, fmt.Sprintf("image: cannot read %s (%v)", rawPath, err))
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		s.show(ctx, fmt.Sprintf("Image not found: %s", rawPath))
 		return nil
 	}
-	mime := detectImageMime(rawPath, data)
+	if info.Size() > maxAttachedImageBytes {
+		s.show(ctx, "Image exceeds 20 MiB upload limit")
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		s.show(ctx, fmt.Sprintf("Image not found: %s", rawPath))
+		return nil
+	}
+	if len(data) > maxAttachedImageBytes {
+		s.show(ctx, "Image exceeds 20 MiB upload limit")
+		return nil
+	}
+	mime := detectImageMime(data)
 	if mime == "" {
-		s.show(ctx, fmt.Sprintf("image: unsupported image format for %s (supported: png, jpg, gif, webp)", rawPath))
+		s.show(ctx, "Unsupported image: expected PNG, JPEG, GIF, or WebP bytes")
 		return nil
 	}
 	enc := base64.StdEncoding.EncodeToString(data)
 	s.mu.Lock()
 	s.pendingImages = append(s.pendingImages, pendingImageAttachment{
-		Path:       rawPath,
+		Path:       path,
 		MimeType:   mime,
 		DataBase64: enc,
 	})
 	count := len(s.pendingImages)
 	s.mu.Unlock()
-	s.show(ctx, fmt.Sprintf("attached image %s (%s, %d pending for next message)", filepath.Base(rawPath), mime, count))
+	s.show(ctx, fmt.Sprintf("attached image %s (%s, %d pending for next message)", filepath.Base(path), mime, count))
 	return nil
 }

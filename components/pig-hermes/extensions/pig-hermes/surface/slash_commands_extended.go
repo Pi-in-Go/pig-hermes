@@ -757,7 +757,7 @@ func (s *state) cmdBg(ctx sdk.Context, args string) error {
 func (s *state) cmdMoa(ctx sdk.Context, args string) error {
 	payload := strings.TrimSpace(args)
 	if payload == "" {
-		s.show(ctx, "Usage: /moa <prompt>  (runs one prompt through the default MoA preset, then restores your model; pick a preset via config.yaml `moa.default_preset`)")
+		s.show(ctx, "Usage: /moa <prompt>  (runs one prompt through the default MoA preset, then restores your model; pick a preset from the model picker to switch for the session)")
 		return nil
 	}
 	preset := "default"

@@ -1590,6 +1590,41 @@ func TestImageAttachmentReachesInputTransformAndUnsupportedCommands(t *testing.T
 		t.Fatalf("expected nil after pending images drained, got %#v", res2)
 	}
 
+	// Empty /image is a silent no-op (upstream useComposerState.ts:733).
+	beforeEmpty := len(notices)
+	host.runCommand("image", "")
+	if len(notices) != beforeEmpty {
+		t.Fatalf("expected silent no-op for bare /image, got %v", notices[beforeEmpty:])
+	}
+
+	// Non-image bytes rejected with upstream message (extension alone is not trusted).
+	badPath := filepath.Join(t.TempDir(), "fake.png")
+	if err := os.WriteFile(badPath, []byte("not a png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	beforeBad := len(notices)
+	host.runCommand("image", badPath)
+	if len(notices) <= beforeBad || notices[len(notices)-1] != "Unsupported image: expected PNG, JPEG, GIF, or WebP bytes" {
+		t.Fatalf("expected upstream unsupported-image message, got %v", notices[beforeBad:])
+	}
+
+	// Oversized file rejected before reading into memory (20 MiB sparse file).
+	bigPath := filepath.Join(t.TempDir(), "huge.png")
+	f, err := os.Create(bigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(20*1024*1024 + 1); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	beforeBig := len(notices)
+	host.runCommand("image", bigPath)
+	if len(notices) <= beforeBig || notices[len(notices)-1] != "Image exceeds 20 MiB upload limit" {
+		t.Fatalf("expected upstream 20 MiB limit message, got %v", notices[beforeBig:])
+	}
+
 	// Unsupported upstream commands emit one honest notice and do not invent features.
 	for _, cmd := range []string{"wake", "suggestions", "handoff", "kanban", "curator", "blueprint"} {
 		before := len(notices)

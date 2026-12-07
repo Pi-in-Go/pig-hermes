@@ -351,10 +351,11 @@ var tier2DangerousRules = []commandRuleSpec{
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `find\s[^;|&\n]*\s-(?:\{[^}\s]*(?:delete|exec(?:dir)?)[^}\s]*\}|(?:del(?:ete?)?|exec(?:dir)?)[*?\[])`), description: "find dynamic shell word may expand to destructive flag", quoteMasked: true},
 	{re: regexp.MustCompile(`(?i)\bfind\b.*-delete\b`), description: "find -delete"},
 	{re: regexp.MustCompile(`(?i)\b(?:rg|sort|ag|man)\b[^;|&\n]*\s--(?:pre|hostname-bin|compress-program|pager|html)(?:\{|[*?\[])`), description: "dynamic shell word may expand to arbitrary program execution flag", quoteMasked: true},
+	// Deliberately covers leading-zero 0777/0666 where upstream tools/approval_detection.py:590 matches only 777|666.
 	{re: regexp.MustCompile(`(?i)\bchmod\s+(?:-\S*\s+)*(?:777|666|0777|0666|o\+[rwx]*w|a\+[rwx]*w)\b`), description: "world/other-writable permissions"},
-	{re: regexp.MustCompile(`(?i)\bchmod\s+--recursive\b.*(?:777|666|o\+[rwx]*w|a\+[rwx]*w)`), description: "recursive world/other-writable (long flag)"},
-	{re: regexp.MustCompile(`\bchown\s+(?:-\S*)?R\s+root\b`), description: "recursive chown to root", caseSens: true},
-	{re: regexp.MustCompile(`(?i)\bchown\s+--recur[a-z]*\b.*root\b`), description: "recursive chown to root (long flag)"},
+	{re: regexp.MustCompile(`(?i)\bchmod\s+--recursive\b.*(?:777|666|0777|0666|o\+[rwx]*w|a\+[rwx]*w)`), description: "recursive world/other-writable (long flag)"},
+	{re: regexp.MustCompile(`(?i)\bchown\s+(?:-\S*)?r\s+root`), description: "recursive chown to root"},
+	{re: regexp.MustCompile(`(?i)\bchown\s+--recur[a-z]*\b.*root`), description: "recursive chown to root (long flag)"},
 	{re: regexp.MustCompile(`(?i)\bchmod\s+\+x\b.*[;&|]+\s*\./`), description: "chmod +x followed by immediate execution"},
 
 	// --- Windows / PowerShell / Registry / Service ---

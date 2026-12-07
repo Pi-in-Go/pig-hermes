@@ -463,9 +463,13 @@ func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame 
 	if gap >= 2 {
 		return left + strings.Repeat(" ", gap) + right
 	}
-	// Narrow terminal: truncate right label or drop it
+	// Narrow terminal: right-truncate session titles (left-truncate cwd paths) or drop right label
 	availRight := width - leftW - 4
 	if availRight >= 8 {
+		if rightIsTitle {
+			clipped := truncatePlain(rightLabel, availRight-1)
+			return left + " " + fg(p.border, "─") + "  " + fgBold(p.accent, clipped)
+		}
 		clipped := truncateLeftCwd(rightLabel, availRight)
 		return left + " " + fg(p.border, "─") + " " + fg(p.label, clipped)
 	}
@@ -1978,12 +1982,37 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			if allToolsCancelled(cards) && nextNodeIsInterrupted(s.mainNodes, i+1) {
 				continue
 			}
+			var trailingThink *fe.Thinking
+			var trailingMarkdown []fe.MarkdownText
+			hasDiff := len(cards) > 0 && func() bool { _, dt := extractToolUnifiedDiff(cards[len(cards)-1]); return dt != "" }()
+			if !hasDiff && i+1 < len(s.mainNodes) {
+				if nextTurn, ok := s.mainNodes[i+1].node.(fe.AssistantTurn); ok && len(nextTurn.TerminalError) == 0 {
+					var th *fe.Thinking
+					var mds []fe.MarkdownText
+					for _, part := range nextTurn.Parts {
+						if part.Thinking != nil && th == nil && strings.TrimSpace(part.Thinking.Text) != "" {
+							cp := *part.Thinking
+							th = &cp
+						} else if part.Markdown != nil && strings.TrimSpace(part.Markdown.Text) != "" {
+							mds = append(mds, *part.Markdown)
+						}
+					}
+					if th != nil && len(mds) > 0 {
+						trailingThink = th
+						trailingMarkdown = mds
+						i++
+					}
+				}
+			}
 			base := len(transcript)
-			glines, gtoggles := renderToolTrailGroupToggleable(groupID, nil, cards, width, p, s.sectionExpanded)
+			glines, gtoggles := renderToolTrailGroupToggleable(groupID, trailingThink, cards, width, p, s.sectionExpanded)
 			for off, key := range gtoggles {
 				transcriptToggles[base+off] = key
 			}
 			transcript = append(transcript, glines...)
+			for _, md := range trailingMarkdown {
+				transcript = append(transcript, renderMarkdownNode(md, width, p)...)
+			}
 			continue
 		}
 		nodeID := s.mainNodes[i].id

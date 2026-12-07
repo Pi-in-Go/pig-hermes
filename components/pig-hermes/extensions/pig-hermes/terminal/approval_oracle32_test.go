@@ -938,12 +938,35 @@ func TestUpstreamApproval_FreshCrossFamily161(t *testing.T) {
 		{"pfctl -d", false, false},
 		{"launchctl stop com.example.foo", false, false},
 		{"launchctl stop ai.hermes.gateway", false, true},
+		{"chown -r root /tmp/d", false, true},
 	}
 	for _, tc := range cases {
 		desc, hl := checkDangerousCommand(tc.cmd)
 		flagged := desc != "" || hl
 		if hl != tc.wantHL || flagged != tc.wantFlag {
 			t.Errorf("cmd=%q: got (hl=%v flagged=%v desc=%q), want (hl=%v flagged=%v)", tc.cmd, hl, flagged, desc, tc.wantHL, tc.wantFlag)
+		}
+	}
+}
+
+// TestApprovalIntentionalStricterDifferences documents forms where pig-hermes is
+// intentionally stricter than upstream to cover an obvious gap in upstream's own rule.
+func TestApprovalIntentionalStricterDifferences(t *testing.T) {
+	cases := []struct {
+		cmd          string
+		upstreamLine string
+		wantDesc     string
+	}{
+		{"chmod -R 0777 /", "tools/approval_detection.py:590", "world/other-writable permissions"},
+		{"chmod 0666 /tmp/b", "tools/approval_detection.py:590", "world/other-writable permissions"},
+	}
+	for _, tc := range cases {
+		desc, hl := checkDangerousCommand(tc.cmd)
+		if hl {
+			t.Errorf("cmd=%q (%s): unexpectedly hardline (%q), want tier-2 prompt", tc.cmd, tc.upstreamLine, desc)
+		}
+		if desc != tc.wantDesc {
+			t.Errorf("cmd=%q (%s): got desc=%q, want %q", tc.cmd, tc.upstreamLine, desc, tc.wantDesc)
 		}
 	}
 }
