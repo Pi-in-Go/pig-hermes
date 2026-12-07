@@ -1,0 +1,40 @@
+ █▀█ █ █▀▀  ▄▀▄ █ █   █▄ ▄█ █ █   █ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀
+ █▀▀ █ █▄█  █ █ █▀█ ▀ █ ▀ █  █  ▀ █▀█ █▀▀ █▀▄ █ ▀ █ █▀▀ ▄█
+ ▀   ▀ ▀▀▀   ▀  ▀ ▀   ▀   ▀  ▀    ▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀
+ ☤ Oh-My-Hermes PiG · Crowned Winged-Pig Orchestration
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                  Oh-My-Hermes                                                  │
+ │                                                                                                                │
+ │ Session ready on gpt-6.1-sol · /private/tmp/fleet-parity/pig-hermes/work                                       │
+ │                                                                                                                │
+ │ Actions                                                                                                        │
+ │ /dag            manage multi-agent DAG workflows and parallel runs                                             │
+ │ /bots           inspect and coordinate OMH agent teams                                                         │
+ │ /omh-model      configure category model routing and defaults                                                  │
+ │ /model          pick a model or thinking effort level                                                          │
+ │ /status         inspect session metrics, skills, and context                                                   │
+ │ /help           browse all commands and shortcuts                                                              │
+ │ Ctrl+C          exit the session                                                                               │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+ ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+ ║  /model      Switch model (session-scoped; --global to persist) (usage: /model [model|reset] [--provider name]     ║
+ ║              [--reasoning level] [--global|--session] [--refresh])                                                 ║
+ ║  /omh-model  Inspect or set OMH category model chains (/omh-model [category model [thinking]])                     ║
+ ║  /memory     Review pending memory writes / toggle the approval gate (usage: /memory                               ║
+ ║              [pending|approve|reject|approval] [id|on|off])                                                        ║
+ ║  /status     Show session, model, token, and context info                                                          ║
+ ║  /yolo       Toggle YOLO mode (skip all dangerous command approvals)                                               ║
+ ║  /setup      Inspect ~/.hermes setup status or set provider, model, and skin in-place (usage: /setup               ║
+ ║              [--provider|--model|--skin])                                                                          ║
+ ║  /llama      Manage llama.cpp router models                                                                        ║
+ ║  /omh-theme  List or switch the OMH theme (sky, amber, crimson, mono, kanagawa)                                    ║
+ ║  /indicator  Pick the TUI busy-indicator style (usage: /indicator [kaomoji|emoji|unicode|ascii])                   ║
+ ║  /logout     Remove provider authentication                                                                        ║
+ ║  /quit       Exit the CLI (use --delete to also remove session history) (usage: /quit [--delete])                  ║
+ ║  /omh-status Display the full OMH DAG, team, loop, memory, and routing status card                                 ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ❯ /mo

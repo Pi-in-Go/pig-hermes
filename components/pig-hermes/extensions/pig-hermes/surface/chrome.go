@@ -770,7 +770,7 @@ func renderHermesFooterWithOpts(st *state, width int, extStatuses map[string]str
 }
 
 func (s *state) installFooterRenderer(ctx sdk.Context) {
-	if !ctx.HasUI() {
+	if !ctx.HasUI() || ctx.HasCustomFrontend() {
 		return
 	}
 	_ = ctx.SetFooterRenderer(func(width int) []string {

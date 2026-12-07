@@ -52,13 +52,16 @@ func (f *hermesFrontend) Open(env fe.Env) (fe.Session, error) {
 		cols = 80
 	}
 	s := &session{
-		env:       env,
-		cols:      cols,
-		rows:      rows,
-		theme:     defaultPalette(),
-		mainNodes: make([]treeNode, 0, 16),
-		dockNodes: make([]treeNode, 0, 6),
-		overlays:  make([]treeNode, 0, 2),
+		env:          env,
+		cols:         cols,
+		rows:         rows,
+		theme:        defaultPalette(),
+		mainNodes:    make([]treeNode, 0, 16),
+		dockNodes:    make([]treeNode, 0, 6),
+		overlays:     make([]treeNode, 0, 2),
+		startedAt:    time.Now(),
+		placeholder:  pickHermesPlaceholder(),
+		sessionCount: countLocalSessions(env.Getenv),
 	}
 	s.enterAltScreenLocked()
 	s.stopResize = watchResize(func() {
@@ -110,6 +113,8 @@ type session struct {
 	prevLines  []string
 	prevWidth  int
 	prevHeight int
+	cursorRow  int // 0-based hardware cursor row (-1 if hidden)
+	cursorCol  int // 0-based hardware cursor col (-1 if hidden)
 	inAltScr   bool
 	suspended  bool
 	closed     bool
@@ -121,6 +126,10 @@ type session struct {
 
 	// Active inline FormCard interaction state.
 	form formState
+	// Session metadata for upstream-parity StatusRule & rotating placeholder.
+	startedAt    time.Time
+	placeholder  string
+	sessionCount int
 
 	// Busy working indicator ticker.
 	spinFrame   int
@@ -132,7 +141,17 @@ type session struct {
 var (
 	_ fe.ScreenSession               = (*session)(nil)
 	_ fe.StructuredTranscriptSession = (*session)(nil)
+	_ fe.HardwareCursorSession       = (*session)(nil)
 )
+
+func (s *session) HardwareCursor() (row, col int, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.suspended || s.cursorRow < 0 || s.cursorCol < 0 {
+		return 0, 0, false
+	}
+	return s.cursorRow, s.cursorCol, true
+}
 
 func (s *session) Screen() (fe.Screen, bool) {
 	s.mu.Lock()

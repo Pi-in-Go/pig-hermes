@@ -167,6 +167,7 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 			_, _ = ctx.SetTheme(HermesThemeName(st.currentSkin().Name))
 			st.installInputRuleWidget(ctx)
 			st.installFooterRenderer(ctx)
+			st.installSlashAutocompleteProvider(ctx)
 		}
 		st.updateStatusBar(ctx)
 		return nil, nil
@@ -466,6 +467,10 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "Start a fresh session (Hermes alias for /new)",
 		Handler:     st.cmdClear,
 	})
+	ext.RegisterCommand("reset", sdk.CommandOptions{
+		Description: "Start a new session (fresh session ID + history) (alias for /new)",
+		Handler:     st.cmdClear,
+	})
 
 	ext.RegisterCommand("title", sdk.CommandOptions{
 		Description: "Show or set the current session title (/title [name])",
@@ -482,6 +487,11 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 			}), nil
 		},
 		Handler: st.cmdSetup,
+	})
+
+	ext.RegisterCommand("model", sdk.CommandOptions{
+		Description: "Switch model (session-scoped; --global to persist) (usage: /model [model|reset] [--provider name] [--reasoning level] [--global|--session] [--refresh])",
+		Handler:     st.cmdModel,
 	})
 
 	ext.RegisterCommand("help", sdk.CommandOptions{
@@ -750,34 +760,49 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 }
 
 func (s *state) cmdHelp(ctx sdk.Context, _ string) error {
-	help := strings.Join([]string{
+	lines := []string{
 		"Hermes Slash Commands:",
-		"  /banner [pin|off]        Display or pin the 2-column Hermes summary banner",
-		"  /clear                   Start a fresh session",
-		"  /compress [instructions] Compact conversation context",
-		"  /context (/ctx)          Show context files, memory fill %, and context usage",
-		"  /cron [list|pause|...]   Manage scheduled Hermes cron jobs",
-		"  /help                    Show this command list",
-		"  /indicator [style]       Switch busy indicator (kaomoji, emoji, unicode, ascii)",
+		"  /new [name]              Start a new session (fresh session ID + history)",
+		"  /reset                   Start a new session (alias for /new)",
+		"  /clear                   Clear screen and start a new session",
+		"  /save <json|md|html>     Export the current conversation",
+		"  /retry                   Retry the last message (resend to agent)",
+		"  /undo [N]                Back up N user turns and re-prompt (default 1)",
+		"  /title [name]            Set a title for the current session",
+		"  /compress [instructions] Compress conversation context",
+		"  /context (/ctx)          Show detailed context window view & usage gauge",
+		"  /model [name]            Switch model or reasoning effort level",
 		"  /memory [show|add|clear] Inspect or update bounded MEMORY.md & USER.md",
-		"  /personality [show|set]  Inspect or set SOUL.md identity summary",
-		"  /profile                 Show active profile and list profiles",
-		"  /retry                   Re-send the last user message",
-		"  /save <md|json> [path]   Export session to Markdown or JSON",
-		"  /setup [--provider|--model|--skin] Inspect ~/.hermes config or configure provider/model/skin",
-		"  /sessions [list]         List recent sessions",
-		"  /skills [list|search]    List, search, or inspect Hermes skills",
-		"  /skin [name|list]        Show or switch among Hermes's 9 built-in skins",
-		"  /status                  Show Hermes session status",
-		"  /title [name]            Show or set session title",
-		"  /todos                   Display session todo checklist",
+		"  /skills [list|search]    Search, install, inspect, or manage skills",
+		"  /skin [name|list]        Show or change the display skin/theme (9 built-ins)",
+		"  /indicator [style]       Pick the TUI busy-indicator style",
+		"  /banner [pin|off]        Display or pin the Hermes summary banner",
+		"  /personality [show|set]  Set a predefined personality (SOUL.md)",
+		"  /profile                 Show active profile name and home directory",
+		"  /sessions [list]         Browse and resume previous sessions",
+		"  /cron [list|pause|...]   Manage scheduled tasks",
+		"  /todos                   Display current session todo checklist",
 		"  /tools                   List registered Hermes tools",
 		"  /toolsets [name]         List or switch active Hermes toolset",
-		"  /undo                    Rewind the last user turn",
-		"  /usage                   Show session token, cost, and turn ledger",
-		"  /yolo                    Toggle approval bypass mode",
-	}, "\n")
-	s.show(ctx, help)
+		"  /status                  Show session, model, token, and context info",
+		"  /usage                   Show token usage and rate limits",
+		"  /setup [--provider|...]  Configure provider, model, and skin in-place",
+		"  /yolo                    Toggle YOLO mode (skip dangerous command approvals)",
+		"  /dropin [status|on|off]  Show or toggle native Hermes discovery",
+		"  /help                    Show this command list",
+	}
+	if ctx.HasUI() {
+		if resp, err := ctx.ShowDialog(sdk.ModalDialogRequest{
+			Title:      "☤ Hermes Help",
+			Lines:      lines,
+			FooterHint: "↑↓/PgUp/PgDn scroll · Esc/Enter/q close",
+			Backdrop:   "dim",
+			Width:      86,
+		}); err == nil && resp.Dismissed {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 

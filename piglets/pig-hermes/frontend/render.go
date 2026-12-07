@@ -3,10 +3,12 @@ package frontend
 import (
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
@@ -21,41 +23,50 @@ type completionItem struct {
 	desc     string
 }
 
-var selectLineRe = regexp.MustCompile(`^\s*(→)?\s*(\S+)(?:\s{2,}(.*))?$`)
+var selectLineRe = regexp.MustCompile(`^\s*(→|❯)?\s*(\S+)(?:\s{2,}(.*))?$`)
+
+// stripRightScrollbar removes a trailing modern SelectList scrollbar glyph
+// (`█`, `┃`, `│`, `░`, `▒`, `▓`) separated by whitespace from the end of a SelectList row.
+func stripRightScrollbar(plain string) string {
+	trimmed := strings.TrimRight(plain, " \t")
+	for _, glyph := range []string{"█", "┃", "│", "░", "▒", "▓", "▐", "▌"} {
+		if strings.HasSuffix(trimmed, glyph) {
+			trimmed = strings.TrimRight(strings.TrimSuffix(trimmed, glyph), " \t")
+			break
+		}
+	}
+	return trimmed
+}
 
 // parseAutocompleteLines extracts structured autocomplete rows from the leading
 // lines of PiG's dock.below node (which PiG's Editor.frontendParts emits when
-// the autocomplete popup is open).
+// the autocomplete popup is open in either classic "→ " or modern "❯ " style).
 //
 // Returns (items, remainingFooterOrWidgetLines).
 func parseAutocompleteLines(lines []string) ([]completionItem, []string) {
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	// PiG's SelectList renders one row per visible item; the active item starts
-	// with "→ " (after padding) and optional footer "(N/M)" scroll hint.
-	// Detect whether lines start with a SelectList (must contain a row with "→ "
-	// within the first 20 rows).
-	hasArrow := false
+	hasMarker := false
 	scanLimit := len(lines)
 	if scanLimit > 22 {
 		scanLimit = 22
 	}
 	for i := 0; i < scanLimit; i++ {
 		plain := strings.TrimSpace(stripANSI(lines[i]))
-		if strings.HasPrefix(plain, "→ ") {
-			hasArrow = true
+		if strings.HasPrefix(plain, "→ ") || strings.HasPrefix(plain, "❯ ") {
+			hasMarker = true
 			break
 		}
 	}
-	if !hasArrow {
+	if !hasMarker {
 		return nil, lines
 	}
 
 	var items []completionItem
 	consumed := 0
 	for i, raw := range lines {
-		plain := strings.TrimRight(stripANSI(raw), " \t")
+		plain := stripRightScrollbar(stripANSI(raw))
 		trimmed := strings.TrimSpace(plain)
 		if trimmed == "" {
 			consumed = i + 1
@@ -75,10 +86,15 @@ func parseAutocompleteLines(lines []string) ([]completionItem, []string) {
 		if m == nil {
 			break
 		}
+		name := m[2]
+		desc := strings.TrimSpace(m[3])
+		if desc == name {
+			desc = ""
+		}
 		items = append(items, completionItem{
-			selected: m[1] == "→",
-			name:     m[2],
-			desc:     strings.TrimSpace(m[3]),
+			selected: m[1] == "→" || m[1] == "❯",
+			name:     name,
+			desc:     desc,
 		})
 		consumed = i + 1
 	}
@@ -103,6 +119,10 @@ func renderCompletionsFloatBox(items []completionItem, width int, p palette, isS
 	}
 
 	// Compute aligned name column width.
+	// Compute aligned name column width matching upstream appOverlays.tsx:
+	// `const nameW = Math.max(...visible.map(item => stringWidth(item.display))) + 2`
+	// where each row renders `" " + display` inside a `width={nameW}` track (1 leading
+	// space + display + at least 1 trailing space before description).
 	nameW := 0
 	displays := make([]string, len(items))
 	for i, it := range items {
@@ -115,56 +135,199 @@ func renderCompletionsFloatBox(items []completionItem, width int, p palette, isS
 			nameW = w
 		}
 	}
-	nameW += 2 // gap between name and description
+	nameW += 2 // matches upstream: 1 leading space + disp + 1 space gap
 	if maxName := boxInnerW / 2; nameW > maxName && maxName >= 10 {
 		nameW = maxName
 	}
-	descW := boxInnerW - nameW - 1
+	descW := boxInnerW - nameW
 	if descW < 8 {
 		descW = 8
 	}
 
 	rows := make([]string, 0, len(items))
 	for i, it := range items {
-		disp := truncatePlain(displays[i], nameW-1)
-		namePad := nameW - visibleWidth(disp)
+		disp := truncatePlain(displays[i], nameW-2)
+		namePad := nameW - 1 - visibleWidth(disp)
 		if namePad < 1 {
 			namePad = 1
 		}
-		desc := truncatePlain(it.desc, descW)
+		var descLines []string
+		if strings.TrimSpace(it.desc) != "" {
+			descLines = wrapPlainWords(sanitizePlain(it.desc), descW)
+		}
+		if len(descLines) == 0 {
+			descLines = []string{""}
+		}
+		if len(descLines) > 2 {
+			descLines = descLines[:2]
+			descLines[1] = truncatePlain(descLines[1], descW)
+		}
 
-		if it.selected {
-			bg := bgSeq(p.selectedBg)
-			nameCol := "\x1b[1m" + fgSeq(p.primary) + " " + disp + strings.Repeat(" ", namePad) + "\x1b[22m"
-			descCol := fgSeq(p.text) + desc
-			line := bg + nameCol + descCol
-			if w := visibleWidth(line); w < boxInnerW {
-				line += strings.Repeat(" ", boxInnerW-w)
+		for li, dl := range descLines {
+			if it.selected {
+				bg := bgSeq(p.selectedBg)
+				var nameCol string
+				if li == 0 {
+					nameCol = "\x1b[1m" + fgSeq(p.label) + " " + disp + "\x1b[22m" + strings.Repeat(" ", namePad)
+				} else {
+					nameCol = strings.Repeat(" ", 1+visibleWidth(disp)+namePad)
+				}
+				descCol := fgSeq(p.text) + dl
+				line := bg + nameCol + descCol
+				if w := visibleWidth(line); w < boxInnerW {
+					line += strings.Repeat(" ", boxInnerW-w)
+				}
+				rows = append(rows, line+resetAll)
+			} else {
+				var nameCol string
+				if li == 0 {
+					nameCol = fgBold(p.label, " "+disp) + strings.Repeat(" ", namePad)
+				} else {
+					nameCol = strings.Repeat(" ", 1+visibleWidth(disp)+namePad)
+				}
+				descCol := fg(p.muted, dl)
+				rows = append(rows, nameCol+descCol)
 			}
-			rows = append(rows, line+resetAll)
-		} else {
-			nameCol := fgBold(p.label, " "+disp) + strings.Repeat(" ", namePad)
-			descCol := fg(p.muted, desc)
-			rows = append(rows, nameCol+descCol)
 		}
 	}
 
 	return renderFloatBox(rows, width, p.primary)
 }
 
-// renderStatusRule renders Hermes's single-line StatusRule:
+// hermesPlaceholders matches upstream ui-tui/src/i18n/en/chrome.ts:composer.placeholders.
+// Upstream selects one slot once per launch (`ui-tui/src/content/placeholders.ts`).
+var hermesPlaceholders = []string{
+	"Ask me anything…",
+	`Try "explain this codebase"`,
+	`Try "write a test for…"`,
+	`Try "refactor the auth module"`,
+	`Try "/help" for commands`,
+	`Try "fix the lint errors"`,
+	`Try "how does the config loader work?"`,
+}
+
+func pickHermesPlaceholder() string {
+	return hermesPlaceholders[rand.IntN(len(hermesPlaceholders))]
+}
+
+// countLocalSessions counts persisted session files for the current working
+// directory under `~/.pig/agent/sessions/<cwd-slug>/`, matching upstream's
+// per-workspace session count (never scanning all projects).
+func countLocalSessions(getenv func(string) string) int {
+	get := os.Getenv
+	if getenv != nil {
+		get = getenv
+	}
+	home := strings.TrimSpace(get("HOME"))
+	if home == "" {
+		home, _ = os.UserHomeDir()
+	}
+	cwd, err := os.Getwd()
+	if home == "" || err != nil || cwd == "" {
+		return 0
+	}
+	slug := "--" + strings.Trim(strings.NewReplacer("/", "-", "\\", "-", ":", "-").Replace(cwd), "-") + "--"
+	sessionsDir := filepath.Join(home, ".pig", "agent", "sessions", slug)
+	entries, err := os.ReadDir(sessionsDir)
+	if err != nil {
+		return 0
+	}
+	count := 0
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".jsonl") {
+			count++
+		}
+	}
+	return count
+}
+
+// shortHermesModelLabel ports upstream ui-tui/src/components/appChrome.tsx:shortModelLabel.
+func shortHermesModelLabel(model string) string {
+	m := strings.TrimSpace(model)
+	if idx := strings.LastIndex(m, "/"); idx >= 0 {
+		m = m[idx+1:]
+	}
+	m = strings.TrimPrefix(m, "claude-")
+	m = strings.TrimPrefix(m, "claude_")
+	m = strings.TrimPrefix(m, "anthropic-")
+	m = strings.TrimPrefix(m, "anthropic_")
+	m = strings.ReplaceAll(m, "-", " ")
+	m = strings.ReplaceAll(m, "_", " ")
+	return strings.TrimSpace(m)
+}
+
+func fmtHermesDuration(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	secs := int(d.Seconds())
+	if secs < 60 {
+		return fmt.Sprintf("%ds", secs)
+	}
+	mins := secs / 60
+	remSecs := secs % 60
+	if mins < 60 {
+		if remSecs == 0 {
+			return fmt.Sprintf("%dm", mins)
+		}
+		return fmt.Sprintf("%dm %ds", mins, remSecs)
+	}
+	hrs := mins / 60
+	remMins := mins % 60
+	if remMins == 0 {
+		return fmt.Sprintf("%dh", hrs)
+	}
+	return fmt.Sprintf("%dh %dm", hrs, remMins)
+}
+
+func fmtCompactCount(n int) string {
+	if n >= 1_000_000 {
+		v := float64(n) / 1_000_000.0
+		if v >= 10 {
+			return fmt.Sprintf("%.0fm", v)
+		}
+		return fmt.Sprintf("%.1fm", v)
+	}
+	if n >= 1000 {
+		v := float64(n) / 1000.0
+		if v >= 100 {
+			return fmt.Sprintf("%.0fk", v)
+		}
+		s := fmt.Sprintf("%.1f", v)
+		s = strings.TrimSuffix(s, ".0")
+		return s + "k"
+	}
+	return fmt.Sprintf("%d", n)
+}
+
+func truncateLeftCwd(cwd string, maxW int) string {
+	if maxW <= 2 || visibleWidth(cwd) <= maxW {
+		return cwd
+	}
+	runes := []rune(cwd)
+	for len(runes) > 1 && visibleWidth("…"+string(runes)) > maxW {
+		runes = runes[1:]
+	}
+	return "…" + string(runes)
+}
+
+// renderStatusRule renders Hermes's single-line StatusRule matching
+// ui-tui/src/components/appChrome.tsx:StatusRule:
 //
-//	─ ☤ Ready │ claude-sonnet-5.5 │ ████░░░░░░ 12% │ ~/project (main)
-//
-// Matches ui-tui/src/components/appChrome.tsx StatusRule.
+//	─ ready │ gpt 6.1 sol │ 13.9k/272k │ [█░░░░░░░░░] 5% │ 20s │ ◎ 27% │ 2 sessions   ─ …/work
 func renderStatusRule(footer *fe.Footer, working *fe.Working, spinFrame int, width int, p palette) string {
+	return renderStatusRuleWithMeta(footer, working, spinFrame, width, p, time.Time{}, 0)
+}
+
+func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame int, width int, p palette, startedAt time.Time, sessionCount int) string {
 	if width < 10 {
 		return ""
 	}
-	sep := fg(p.dim, " │ ")
+	const mutedGold = "#B8860B"
+	sep := fg(mutedGold, " │ ")
 	var leftParts []string
 
-	// 1. Status / busy indicator slot
+	// 1. Status / busy indicator slot (upstream: lowercase "ready" in #4CAF50)
 	if working != nil {
 		frame := "⠋"
 		frames := working.Frames
@@ -174,29 +337,32 @@ func renderStatusRule(footer *fe.Footer, working *fe.Working, spinFrame int, wid
 		frame = frames[spinFrame%len(frames)]
 		msg := strings.TrimSpace(working.Message)
 		if msg == "" {
-			msg = "Working…"
+			msg = "working…"
 		}
 		leftParts = append(leftParts, fg(p.accent, frame+" "+msg))
 	} else {
-		leftParts = append(leftParts, fg(p.ok, "☤ Ready"))
+		leftParts = append(leftParts, fg(p.ok, "ready"))
 	}
 
-	// 2. Model (+ thinking level)
+	// 2. Model (+ thinking level) formatted like upstream `shortModelLabel`
 	var rightLabel string
+	var rightIsTitle bool
 	if footer != nil {
 		model := strings.TrimSpace(footer.Model)
 		if footer.Routed.Model != "" {
 			model = footer.Routed.Model
 		}
 		if model != "" && model != "unknown" {
+			modelDisp := shortHermesModelLabel(model)
 			if tl := strings.TrimSpace(footer.ThinkingLevel); tl != "" && tl != "off" && tl != "medium" {
-				model = model + " " + tl
+				modelDisp = modelDisp + " " + tl
 			}
-			leftParts = append(leftParts, fg(p.text, model))
+			leftParts = append(leftParts, fg(mutedGold, modelDisp))
 		}
 
-		// 3. Context usage bar + %
-		if footer.ContextUsage.ContextWindow > 0 && !footer.ContextUsage.Unknown {
+		// 3. Context tokens + usage bar + % (only when context tokens > 0, matching upstream)
+		if footer.ContextUsage.ContextWindow > 0 && !footer.ContextUsage.Unknown && footer.ContextUsage.Tokens > 0 {
+			leftParts = append(leftParts, fg(mutedGold, fmtCompactCount(footer.ContextUsage.Tokens)+"/"+fmtCompactCount(footer.ContextUsage.ContextWindow)))
 			pct := footer.ContextUsage.Percent
 			if pct < 0 {
 				pct = 0
@@ -204,7 +370,7 @@ func renderStatusRule(footer *fe.Footer, working *fe.Working, spinFrame int, wid
 			if pct > 100 {
 				pct = 100
 			}
-			barColor := p.ok
+			barColor := "#8FBC8F"
 			switch {
 			case pct >= 95:
 				barColor = p.err
@@ -215,13 +381,50 @@ func renderStatusRule(footer *fe.Footer, working *fe.Working, spinFrame int, wid
 			if filled > 10 {
 				filled = 10
 			}
-			bar := fg(barColor, strings.Repeat("█", filled)) + fg(p.dim, strings.Repeat("░", 10-filled))
+			bar := fg(barColor, "["+strings.Repeat("█", filled)+strings.Repeat("░", 10-filled)+"]")
 			leftParts = append(leftParts, fmt.Sprintf("%s %s", bar, fg(barColor, fmt.Sprintf("%.0f%%", pct))))
 		}
 
-		// 4. Right label: session name or cwd (branch)
+		// 4. Session elapsed duration
+		if !startedAt.IsZero() && width >= 76 {
+			leftParts = append(leftParts, fg(mutedGold, fmtHermesDuration(time.Since(startedAt))))
+		}
+
+		// 5. Idle time since last completed turn (`✓ 58s`)
+		if !footer.LastTurnEndedAt.IsZero() && working == nil && width >= 80 {
+			leftParts = append(leftParts, fg(mutedGold, "✓ "+fmtHermesDuration(time.Since(footer.LastTurnEndedAt))))
+		}
+
+		// 6. Latest cache-hit rate (`◎ 27%`)
+		if footer.LatestCacheHitRate != nil && width >= 96 {
+			ch := int(*footer.LatestCacheHitRate + 0.5)
+			chColor := mutedGold
+			if ch >= 70 {
+				chColor = "#8FBC8F"
+			} else if ch >= 40 {
+				chColor = p.primary
+			}
+			leftParts = append(leftParts, fg(chColor, fmt.Sprintf("◎ %d%%", ch)))
+		}
+
+		// 7. Time to first output latency (`◷ 1.9s`)
+		if footer.LastTurnFirstOutput > 0 && width >= 104 {
+			leftParts = append(leftParts, fg(mutedGold, fmt.Sprintf("◷ %.1fs", footer.LastTurnFirstOutput.Seconds())))
+		}
+
+		// 8. Output throughput (`↑ 3 t/s`)
+		if footer.LastTurnTokensPerSec > 0 && width >= 110 {
+			leftParts = append(leftParts, fg(mutedGold, fmt.Sprintf("↑ %.0f t/s", footer.LastTurnTokensPerSec)))
+		}
+
+		// 9. Session count (when > 1, matching upstream `N sessions`)
+		if sessionCount > 1 && width >= 88 {
+			leftParts = append(leftParts, fg(p.accent, fmt.Sprintf("%d sessions", sessionCount)))
+		}
+		// 7. Right label: session name or cwd (branch)
 		if footer.SessionName != "" {
 			rightLabel = footer.SessionName
+			rightIsTitle = true
 		} else if footer.Cwd != "" {
 			rightLabel = footer.Cwd
 			if footer.GitBranch != "" {
@@ -232,38 +435,105 @@ func renderStatusRule(footer *fe.Footer, working *fe.Working, spinFrame int, wid
 
 	left := " " + fg(p.border, "─") + " " + strings.Join(leftParts, sep)
 	if rightLabel == "" {
-		rem := width - visibleWidth(left) - 1
-		if rem > 1 {
-			return left + " " + fg(p.border, strings.Repeat("─", rem))
-		}
 		return truncateANSI(left, width)
 	}
 
-	right := " " + fg(p.border, "─") + " " + fg(p.label, rightLabel) + " "
+	// Upstream left-truncates long cwd paths with `…` to max ~30 chars so the status rule stays balanced.
+	if !rightIsTitle && visibleWidth(rightLabel) > 30 {
+		rightLabel = truncateLeftCwd(rightLabel, 30)
+	}
+	rightStyled := fg(p.label, rightLabel)
+	if rightIsTitle {
+		rightStyled = fgBold(p.accent, rightLabel)
+	}
+	right := " " + fg(p.border, "─") + " " + rightStyled + " "
 	leftW := visibleWidth(left)
 	rightW := visibleWidth(right)
 	gap := width - leftW - rightW
 	if gap >= 2 {
-		return left + " " + fg(p.border, strings.Repeat("─", gap-1)) + right
+		return left + strings.Repeat(" ", gap) + right
 	}
 	// Narrow terminal: truncate right label or drop it
 	availRight := width - leftW - 4
 	if availRight >= 8 {
-		clipped := truncatePlain(rightLabel, availRight)
+		clipped := truncateLeftCwd(rightLabel, availRight)
 		return left + " " + fg(p.border, "─") + " " + fg(p.label, clipped)
 	}
 	return truncateANSI(left, width)
 }
 
+// composerHighlightMask marks leading/inline `/cmd` and `@ref` tokens in text
+// so the composer accents them in `p.accent` (#FFBF00), matching upstream
+// ui-tui/src/domain/composerHighlights.ts.
+func composerHighlightMask(runes []rune) []bool {
+	n := len(runes)
+	mask := make([]bool, n)
+	i := 0
+	for i < n {
+		atBoundary := i == 0 || runes[i-1] == ' ' || runes[i-1] == '\t' || runes[i-1] == '\n'
+		if atBoundary && (runes[i] == '/' || runes[i] == '@') {
+			start := i
+			i++
+			for i < n && runes[i] != ' ' && runes[i] != '\t' && runes[i] != '\n' {
+				i++
+			}
+			// Bare `/` at end or `/alpha...` (not paths like `/usr/local`) or any `@...`
+			tok := string(runes[start:i])
+			highlight := false
+			if runes[start] == '@' {
+				highlight = true
+			} else if tok == "/" && i == n {
+				highlight = true
+			} else if len(tok) > 1 && !strings.Contains(tok[1:], "/") {
+				r1 := runes[start+1]
+				if (r1 >= 'a' && r1 <= 'z') || (r1 >= 'A' && r1 <= 'Z') {
+					highlight = true
+				}
+			}
+			if highlight {
+				for k := start; k < i; k++ {
+					mask[k] = true
+				}
+			}
+			continue
+		}
+		i++
+	}
+	return mask
+}
+
+func renderComposerSegment(runes []rune, mask []bool, start, end int, p palette) string {
+	if start >= end {
+		return ""
+	}
+	var b strings.Builder
+	i := start
+	for i < end {
+		hl := mask[i]
+		j := i + 1
+		for j < end && mask[j] == hl {
+			j++
+		}
+		chunk := string(runes[i:j])
+		if hl {
+			b.WriteString(fg(p.accent, chunk))
+		} else {
+			b.WriteString(fg(p.text, chunk))
+		}
+		i = j
+	}
+	return b.String()
+}
+
 // renderComposer renders Hermes's borderless `❯ ` composer (or `$ ` in bash mode)
-// with an inverse-video synthetic cursor at the UTF-16 cursor offset.
-func renderComposer(ed fe.Editor, width int, p palette) []string {
+// and returns the rendered lines plus the caret's (row, col) offset within those lines.
+func renderComposerWithCursor(ed fe.Editor, width int, p palette, defaultPlaceholder string) ([]string, int, int) {
 	if width < 6 {
 		width = 6
 	}
 	text := ed.Text
 	isShell := strings.HasPrefix(strings.TrimLeft(text, " \t"), "!")
-	promptGlyph := fgBold(p.accent, "❯")
+	promptGlyph := fgBold(p.text, "❯")
 	if isShell {
 		promptGlyph = fgBold(p.shell, "$")
 	}
@@ -271,26 +541,26 @@ func renderComposer(ed fe.Editor, width int, p palette) []string {
 	if text == "" {
 		placeholder := ed.Placeholder
 		if placeholder == "" {
-			placeholder = `Try "explain this codebase"  ·  / commands  ·  @ files  ·  ! shell`
+			placeholder = defaultPlaceholder
 		}
 		avail := width - 4
 		if avail < 1 {
 			avail = 1
 		}
 		ph := truncatePlain(placeholder, avail)
-		// Show cursor on first char of placeholder (bubbles pattern, matching hermes textInput.tsx)
+		// Match upstream textInput.tsx hintCursorCell: #FFFFFF on #B8860B chip + #B8860B rest.
+		// When defaultPlaceholder is "" (session already has turns, matching upstream
+		// appLayout.tsx:composerHint `freshTranscript ? placeholder() : busyHint`),
+		// render bare `❯ ` with no placeholder text.
 		if ph != "" {
 			runes := []rune(ph)
-			first := "\x1b[7m" + string(runes[0]) + "\x1b[27m"
-			rest := fg(p.dim, string(runes[1:]))
-			return []string{" " + promptGlyph + " " + first + rest}
+			first := fgSeq("#FFFFFF") + bgSeq("#B8860B") + string(runes[0]) + "\x1b[49m"
+			rest := fg("#B8860B", string(runes[1:]))
+			return []string{" " + promptGlyph + " " + first + rest}, 0, 3
 		}
-		return []string{" " + promptGlyph + " \x1b[7m \x1b[27m"}
+		return []string{" " + promptGlyph + " "}, 0, 3
 	}
 
-	// Convert UTF-16 cursor offset to rune offset in text and soft-wrap each
-	// logical line to width-3 cells so long prompts wrap across rows with an
-	// accurate inverse-video cursor (matching real hermes textInput.tsx).
 	cursorRune := utf16OffsetToRuneOffset(text, ed.Cursor)
 	contentW := width - 3
 	if contentW < 4 {
@@ -300,8 +570,10 @@ func renderComposer(ed fe.Editor, width int, p palette) []string {
 	out := make([]string, 0, len(lines))
 	runePos := 0
 	visualRow := 0
+	curRow, curCol := 0, 3
 	for _, line := range lines {
 		runes := []rune(line)
+		mask := composerHighlightMask(runes)
 		lineLen := len(runes)
 		hasCursor := cursorRune >= runePos && cursorRune <= runePos+lineLen
 		localCursor := cursorRune - runePos
@@ -333,29 +605,35 @@ func renderComposer(ed fe.Editor, width int, p palette) []string {
 			if visualRow == 0 {
 				prefix = " " + promptGlyph + " "
 			}
-			seg := runes[ch.start:ch.end]
 			isLastChunk := ci == len(chunks)-1
 			var rendered string
 			if hasCursor && localCursor >= ch.start && (localCursor < ch.end || (isLastChunk && localCursor == ch.end)) {
 				col := localCursor - ch.start
-				before := string(seg[:col])
+				before := renderComposerSegment(runes, mask, ch.start, ch.start+col, p)
 				var cur, after string
-				if col < len(seg) {
-					cur = "\x1b[7m" + string(seg[col]) + "\x1b[27m"
-					after = string(seg[col+1:])
+				if ch.start+col < ch.end {
+					cur = "\x1b[7m" + string(runes[ch.start+col]) + "\x1b[27m"
+					after = renderComposerSegment(runes, mask, ch.start+col+1, ch.end, p)
 				} else {
 					cur = "\x1b[7m \x1b[27m"
 				}
-				rendered = fg(p.text, before) + cur + fg(p.text, after)
+				rendered = before + cur + after
+				curRow = visualRow
+				curCol = 3 + visibleWidth(string(runes[ch.start:ch.start+col]))
 			} else {
-				rendered = fg(p.text, string(seg))
+				rendered = renderComposerSegment(runes, mask, ch.start, ch.end, p)
 			}
 			out = append(out, prefix+rendered)
 			visualRow++
 		}
 		runePos += lineLen + 1 // +1 for '\n'
 	}
-	return out
+	return out, curRow, curCol
+}
+
+func renderComposer(ed fe.Editor, width int, p palette) []string {
+	lines, _, _ := renderComposerWithCursor(ed, width, p, "")
+	return lines
 }
 
 func utf16OffsetToRuneOffset(s string, utf16Off int) int {
@@ -651,12 +929,12 @@ func isPigStockBootHeader(lines []string) bool {
 }
 
 func renderAssistantTurnNode(turn fe.AssistantTurn, width int, p palette) []string {
-	contentW := width - 3
+	contentW := width - 4
 	if contentW < 12 {
 		contentW = 12
 	}
 	var out []string
-	badgeEmitted := false
+	gutterEmitted := false
 	for _, part := range turn.Parts {
 		if part.Thinking != nil {
 			out = append(out, renderThinkingNode(*part.Thinking, width, p)...)
@@ -664,10 +942,10 @@ func renderAssistantTurnNode(turn fe.AssistantTurn, width int, p palette) []stri
 		if part.Markdown != nil {
 			mdLines := renderMarkdownLines(part.Markdown.Text, contentW, p)
 			for _, line := range mdLines {
-				prefix := "   "
-				if !badgeEmitted {
-					prefix = " " + fg(p.primary, "☤") + " "
-					badgeEmitted = true
+				prefix := "    "
+				if !gutterEmitted {
+					prefix = " " + fg(p.border, "┊") + "  "
+					gutterEmitted = true
 				}
 				out = append(out, prefix+line)
 			}
@@ -679,22 +957,6 @@ func renderAssistantTurnNode(turn fe.AssistantTurn, width int, p palette) []stri
 			continue
 		}
 		out = append(out, " "+fg(p.err, "✗ "+truncatePlain(clean, contentW-2)))
-	}
-	if !turn.Streaming && turn.TurnUsage != nil {
-		u := turn.TurnUsage
-		var bits []string
-		if total := u.Input + u.Output; total > 0 {
-			bits = append(bits, fmt.Sprintf("%d tok", total))
-		}
-		if u.Cost > 0 {
-			bits = append(bits, fmt.Sprintf("$%.4f", u.Cost))
-		}
-		if u.Duration > 0 {
-			bits = append(bits, fmt.Sprintf("%.1fs", u.Duration.Seconds()))
-		}
-		if len(bits) > 0 && len(out) > 0 {
-			out = append(out, "   "+fg(p.dim, strings.Join(bits, " · ")))
-		}
 	}
 	if !turn.Streaming && len(out) > 0 {
 		out = append(out, "")
@@ -843,7 +1105,7 @@ func (s *session) renderFormCardLocked(card fe.FormCard, width int, p palette) [
 }
 
 func renderMarkdownNode(m fe.MarkdownText, width int, p palette) []string {
-	contentW := width - 3
+	contentW := width - 4
 	if contentW < 12 {
 		contentW = 12
 	}
@@ -856,26 +1118,26 @@ func renderMarkdownNode(m fe.MarkdownText, width int, p palette) []string {
 			for _, w := range wrapped {
 				prefix := "   "
 				if first {
-					prefix = " " + fgBold(p.accent, "❯") + " "
+					prefix = " " + fgBold(p.label, "❯") + " "
 					first = false
 				}
-				out = append(out, prefix+fg(p.text, w))
+				out = append(out, prefix+fg(p.label, w))
 			}
 		}
 		out = append(out, "")
 		return out
 	}
 
-	// Assistant message: full word-wrapped ANSI markdown with Hermes ☤ badge on row 0.
+	// Assistant message: full word-wrapped ANSI markdown with upstream `┊  ` bronze gutter on row 0.
 	mdLines := renderMarkdownLines(m.Text, contentW, p)
 	if len(mdLines) == 0 {
 		return nil
 	}
 	out := make([]string, 0, len(mdLines)+1)
 	for i, line := range mdLines {
-		prefix := "   "
+		prefix := "    "
 		if i == 0 {
-			prefix = " " + fg(p.primary, "☤") + " "
+			prefix = " " + fg(p.border, "┊") + "  "
 		}
 		out = append(out, prefix+line)
 	}
@@ -885,19 +1147,355 @@ func renderMarkdownNode(m fe.MarkdownText, width int, p palette) []string {
 	return out
 }
 
-func renderThinkingNode(th fe.Thinking, width int, p palette) []string {
-	if th.Hidden {
-		return []string{" " + fg(p.dim, "┊ thinking…")}
+func estimateRoughTokens(text string) int {
+	n := len(strings.TrimSpace(text))
+	if n == 0 {
+		return 0
 	}
-	contentW := width - 3
+	return (n + 3) >> 2
+}
+
+func renderThinkingNode(th fe.Thinking, width int, p palette) []string {
+	const mutedGold = "#B8860B"
+	toks := estimateRoughTokens(th.Text)
+	suffix := ""
+	if toks > 0 {
+		suffix = "  " + fg(p.muted, fmt.Sprintf("~%s tokens", fmtCompactCount(toks)))
+	}
+	if th.Hidden || strings.TrimSpace(th.Text) == "" {
+		return []string{truncateANSI(" \x1b[2m"+fgSeq(mutedGold)+"├─ "+fgSeq(p.accent)+"▸ "+fgSeq(mutedGold)+"Thinking"+suffix+resetAll, width)}
+	}
+	out := []string{truncateANSI(" \x1b[2m"+fgSeq(mutedGold)+"├─ "+fgSeq(p.accent)+"▾ "+fgSeq(mutedGold)+"Thinking"+suffix+resetAll, width)}
+	contentW := width - 5
 	if contentW < 12 {
 		contentW = 12
 	}
 	rawLines := strings.Split(strings.TrimSpace(th.Text), "\n")
-	out := make([]string, 0, len(rawLines))
 	for _, l := range rawLines {
 		for _, w := range wrapPlainWords(l, contentW) {
-			out = append(out, " "+fg(p.dim, "┊ "+w))
+			out = append(out, " \x1b[2m"+fgSeq(mutedGold)+"│  "+w+resetAll)
+		}
+	}
+	return out
+}
+
+// hermesToolDisplayName ports upstream ui-tui/src/lib/text.ts:toolTrailLabel.
+func hermesToolDisplayName(name string) string {
+	parts := strings.Split(name, "_")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			continue
+		}
+		out = append(out, strings.ToUpper(part[:1])+part[1:])
+	}
+	if len(out) == 0 {
+		return name
+	}
+	return strings.Join(out, " ")
+}
+
+// hermesToolArgPreview formats concise upstream-style tool argument summaries
+// (e.g. `Terminal("echo HERMES_SHELL_OK")`, `Read File("notes.txt L2")`, `Patch("notes.txt")`).
+func hermesToolArgPreview(tc fe.ToolCard) string {
+	strArg := func(k string) string {
+		if tc.Arguments == nil {
+			return ""
+		}
+		if v, ok := tc.Arguments[k]; ok && v != nil {
+			return strings.TrimSpace(fmt.Sprint(v))
+		}
+		return ""
+	}
+	switch tc.Name {
+	case "terminal", "bash":
+		if cmd := strArg("command"); cmd != "" {
+			return truncatePlain(cmd, 64)
+		}
+	case "read_file", "read":
+		path := strArg("path")
+		if path != "" {
+			// Match upstream agent/display.py:_preview_read_file (basename only).
+			base := filepath.Base(strings.ReplaceAll(path, "\\", "/"))
+			if base == "" || base == "." || base == "/" {
+				base = path
+			}
+			off := strArg("offset")
+			if off != "" && off != "0" && off != "1" {
+				return truncatePlain(base+" L"+off, 64)
+			}
+			return truncatePlain(base, 64)
+		}
+	case "patch", "write_file", "edit", "write":
+		if path := strArg("path"); path != "" {
+			base := filepath.Base(strings.ReplaceAll(path, "\\", "/"))
+			if base == "" || base == "." || base == "/" {
+				base = path
+			}
+			return truncatePlain(base, 64)
+		}
+	case "search_files", "grep", "find":
+		if pat := strArg("pattern"); pat != "" {
+			return truncatePlain(pat, 64)
+		}
+	}
+	for _, k := range []string{"command", "path", "query", "pattern", "url", "name"} {
+		if v := strArg(k); v != "" {
+			return truncatePlain(v, 64)
+		}
+	}
+	if tc.Header != "" && tc.Header != tc.Name {
+		h := strings.TrimSpace(strings.TrimPrefix(tc.Header, tc.Name))
+		return truncatePlain(h, 64)
+	}
+	return ""
+}
+
+// extractToolUnifiedDiff extracts a unified diff from tc.Diff or from patch tool Output.
+func extractToolUnifiedDiff(tc fe.ToolCard) (string, string) {
+	if tc.Diff != nil && strings.TrimSpace(tc.Diff.Text) != "" {
+		return tc.Diff.Path, tc.Diff.Text
+	}
+	if tc.Name != "patch" && tc.Name != "edit" {
+		return "", ""
+	}
+	src := tc.Output
+	if src == "" && len(tc.Result) > 0 {
+		var plain []string
+		for _, r := range tc.Result {
+			plain = append(plain, stripANSI(r))
+		}
+		src = strings.Join(plain, "\n")
+	}
+	idx := strings.Index(src, "--- ")
+	if idx < 0 {
+		idx = strings.Index(src, "@@ ")
+	}
+	if idx < 0 {
+		return "", ""
+	}
+	path := ""
+	if tc.Arguments != nil {
+		if v, ok := tc.Arguments["path"]; ok && v != nil {
+			path = strings.TrimSpace(fmt.Sprint(v))
+		}
+	}
+	return path, src[idx:]
+}
+
+// estimateToolCardTokens estimates rough token count for a tool call's args + output
+// matching upstream `ui-tui/src/lib/text.ts:estimateTokensRough`.
+func estimateToolCardTokens(tc fe.ToolCard) int {
+	total := estimateRoughTokens(tc.Header) + estimateRoughTokens(tc.Output)
+	for _, r := range tc.Result {
+		total += estimateRoughTokens(stripANSI(r))
+	}
+	if tc.Diff != nil {
+		total += estimateRoughTokens(tc.Diff.Text)
+	}
+	return total
+}
+
+// renderToolTrailGroup renders a contiguous run of thinking + tool calls matching
+// upstream `ui-tui/src/components/thinking.tsx:ToolTrail`:
+//   - When both thinking and tool tokens exist: `├─ ▸ Thinking  ~N tokens`,
+//     `├─ ▾ Tool calls (M)  ~K tokens` (with `│ └─ ● ...` children), and `└─ Σ ~T total`.
+//   - When no reasoning was emitted (only tool calls): `└─ ▾ Tool calls (M)  ~K tokens`
+//     (with `  └─ ● ...` children) and no `Thinking` / `Σ` row (matches upstream
+//     `totalTokensLabel = tokenCount > 0 && toolTokenCount > 0`).
+//   - Followed by `└─ Response` + inline diff for patch edits.
+func renderToolTrailGroup(thinking *fe.Thinking, cards []fe.ToolCard, width int, p palette) []string {
+	if thinking == nil && len(cards) == 0 {
+		return nil
+	}
+	const mutedGold = "#B8860B"
+	var out []string
+
+	thinkTokens := 0
+	if thinking != nil && strings.TrimSpace(thinking.Text) != "" {
+		thinkTokens = estimateRoughTokens(thinking.Text)
+	}
+	toolTokens := 0
+	for _, tc := range cards {
+		toolTokens += estimateToolCardTokens(tc)
+	}
+	showTotal := thinkTokens > 0 && toolTokens > 0
+
+	type panelKind int
+	const (
+		panelThinking panelKind = iota
+		panelTools
+	)
+	var panels []panelKind
+	if thinking != nil {
+		panels = append(panels, panelThinking)
+	}
+	if len(cards) > 0 {
+		panels = append(panels, panelTools)
+	}
+	topCount := len(panels)
+	if showTotal {
+		topCount++
+	}
+
+	var diffs [][2]string
+	for pi, pk := range panels {
+		isLastTop := pi == topCount-1
+		topBranch := "├─ "
+		childRail := "│ "
+		if isLastTop {
+			topBranch = "└─ "
+			childRail = "  "
+		}
+
+		switch pk {
+		case panelThinking:
+			suffix := ""
+			if thinkTokens > 0 {
+				suffix = "  " + fgSeq(p.muted) + fmt.Sprintf("~%s tokens", fmtCompactCount(thinkTokens))
+			}
+			if thinking.Hidden || strings.TrimSpace(thinking.Text) == "" {
+				row := " \x1b[2m" + fgSeq(mutedGold) + topBranch + fgSeq(p.accent) + "▸ " + fgSeq(mutedGold) + "Thinking" + suffix + resetAll
+				out = append(out, truncateANSI(row, width))
+			} else {
+				row := " \x1b[2m" + fgSeq(mutedGold) + topBranch + fgSeq(p.accent) + "▾ " + fgSeq(mutedGold) + "Thinking" + suffix + resetAll
+				out = append(out, truncateANSI(row, width))
+				contentW := width - 5
+				if contentW < 12 {
+					contentW = 12
+				}
+				for _, l := range strings.Split(strings.TrimSpace(thinking.Text), "\n") {
+					for _, w := range wrapPlainWords(l, contentW) {
+						out = append(out, " \x1b[2m"+fgSeq(mutedGold)+childRail+"└─ "+w+resetAll)
+					}
+				}
+			}
+
+		case panelTools:
+			toolSuffix := ""
+			if toolTokens > 0 {
+				toolSuffix = "  " + fgSeq(p.muted) + fmt.Sprintf("~%s tokens", fmtCompactCount(toolTokens))
+			}
+			header := fmt.Sprintf(" \x1b[2m%s%s%s▾ %sTool calls (%d)%s%s",
+				fgSeq(mutedGold), topBranch, fgSeq(p.accent), fgSeq(mutedGold), len(cards), toolSuffix, resetAll)
+			out = append(out, truncateANSI(header, width))
+
+			for i, tc := range cards {
+				branch := "├─ "
+				if i == len(cards)-1 {
+					branch = "└─ "
+				}
+				bullet := fg(p.accent, "● ")
+				switch tc.Status {
+				case fe.ToolPending, fe.ToolRunning:
+					bullet = fg(p.accent, "◌ ")
+				case fe.ToolError:
+					bullet = fg(p.err, "✗ ")
+				case fe.ToolCancelled:
+					bullet = fg(p.warn, "⊘ ")
+				}
+				label := hermesToolDisplayName(tc.Name)
+				if arg := hermesToolArgPreview(tc); arg != "" {
+					label = fmt.Sprintf(`%s("%s")`, label, arg)
+				}
+				elapsed := ""
+				if tc.Elapsed > 0 || tc.Status == fe.ToolDone {
+					elapsed = "\x1b[2m" + fg(p.muted, fmt.Sprintf(" (%.1fs)", tc.Elapsed.Seconds())) + "\x1b[22m"
+				}
+				row := " \x1b[2m" + fgSeq(mutedGold) + childRail + branch + resetAll + bullet + fg(p.text, label) + elapsed
+				out = append(out, truncateANSI(row, width))
+
+				if tc.Expanded {
+					if len(tc.Result) > 0 {
+						for _, r := range tc.Result {
+							out = append(out, truncateANSI(" \x1b[2m"+fgSeq(mutedGold)+childRail+"  │ "+resetAll+r, width))
+						}
+					} else if tc.Output != "" {
+						contentW := width - 7
+						if contentW < 12 {
+							contentW = 12
+						}
+						for _, l := range strings.Split(strings.TrimRight(tc.Output, "\n"), "\n") {
+							for _, w := range wrapPlainWords(sanitizePlain(l), contentW) {
+								out = append(out, " \x1b[2m"+fgSeq(mutedGold)+childRail+"  │ "+resetAll+fg(p.muted, w))
+							}
+						}
+					}
+				}
+				if dp, dt := extractToolUnifiedDiff(tc); dt != "" {
+					diffs = append(diffs, [2]string{dp, dt})
+				}
+			}
+		}
+	}
+
+	if showTotal {
+		totalRow := fmt.Sprintf(" \x1b[2m%s└─ %sΣ %s~%s total%s",
+			fgSeq(mutedGold), fgSeq(p.accent), fgSeq(p.muted), fmtCompactCount(thinkTokens+toolTokens), resetAll)
+		out = append(out, truncateANSI(totalRow, width))
+	}
+
+	out = append(out, "")
+	for _, d := range diffs {
+		out = append(out, " "+fg(p.border, "└─ ")+"\x1b[2m"+fgSeq(mutedGold)+"Response"+resetAll)
+		out = append(out, "")
+		out = append(out, renderUpstreamInlineDiff(d[0], d[1], width, p)...)
+		out = append(out, "")
+	}
+	return out
+}
+
+// renderUpstreamInlineDiff formats a unified diff matching upstream Hermes's
+// inline diff segment (`┊    a/<path> → b/<path>`, `@@ ... @@`, red/green diff rows).
+func renderUpstreamInlineDiff(diffPath, diffText string, width int, p palette) []string {
+	rawLines := strings.Split(strings.TrimRight(diffText, "\n"), "\n")
+	var fromPath, toPath string
+	var body []string
+	for _, l := range rawLines {
+		switch {
+		case strings.HasPrefix(l, "--- "):
+			fromPath = strings.TrimSpace(strings.TrimPrefix(l, "--- "))
+		case strings.HasPrefix(l, "+++ "):
+			toPath = strings.TrimSpace(strings.TrimPrefix(l, "+++ "))
+		default:
+			body = append(body, l)
+		}
+	}
+	if fromPath == "" && diffPath != "" {
+		fromPath = "a/" + diffPath
+	}
+	if toPath == "" && diffPath != "" {
+		toPath = "b/" + diffPath
+	}
+	var out []string
+	avail := width - 6
+	if avail < 12 {
+		avail = 12
+	}
+	if fromPath != "" || toPath != "" {
+		hdr := fromPath + " → " + toPath
+		out = append(out, " "+fg(p.border, "┊")+"    "+fg(p.text, truncatePlain(hdr, avail)))
+	}
+	maxLines := len(body)
+	if maxLines > 16 {
+		maxLines = 16
+	}
+	for i := range maxLines {
+		l := sanitizePlain(body[i])
+		clipped := truncatePlain(l, avail)
+		lead := "      "
+		if len(out) == 0 {
+			lead = " " + fg(p.border, "┊") + "    "
+		}
+		switch {
+		case strings.HasPrefix(l, "@@"):
+			out = append(out, lead+fg("#B8860B", clipped))
+		case strings.HasPrefix(l, "-"):
+			out = append(out, lead+fgSeq("#CF222E")+bgSeq("#FFDCDC")+clipped+resetAll)
+		case strings.HasPrefix(l, "+"):
+			out = append(out, lead+fgSeq("#248A3D")+bgSeq("#DCFFDC")+clipped+resetAll)
+		default:
+			out = append(out, lead+fg(p.text, clipped))
 		}
 	}
 	return out
@@ -1008,13 +1606,45 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 
-	// 1. Render main transcript lines.
+	// 1. Render main transcript lines, grouping adjacent Thinking + ToolCard nodes into
+	// upstream-style ToolTrail trees.
 	var transcript []string
-	for _, entry := range s.mainNodes {
-		lines := s.renderMainNodeLocked(entry.node, width, p)
+	hasTranscript := false
+	for i := 0; i < len(s.mainNodes); i++ {
+		if th, ok := s.mainNodes[i].node.(fe.Thinking); ok {
+			hasTranscript = true
+			var cards []fe.ToolCard
+			for i+1 < len(s.mainNodes) {
+				nextTC, ok := s.mainNodes[i+1].node.(fe.ToolCard)
+				if !ok {
+					break
+				}
+				cards = append(cards, nextTC)
+				i++
+			}
+			transcript = append(transcript, renderToolTrailGroup(&th, cards, width, p)...)
+			continue
+		}
+		if tc, ok := s.mainNodes[i].node.(fe.ToolCard); ok {
+			hasTranscript = true
+			cards := []fe.ToolCard{tc}
+			for i+1 < len(s.mainNodes) {
+				nextTC, ok := s.mainNodes[i+1].node.(fe.ToolCard)
+				if !ok {
+					break
+				}
+				cards = append(cards, nextTC)
+				i++
+			}
+			transcript = append(transcript, renderToolTrailGroup(nil, cards, width, p)...)
+			continue
+		}
+		lines := s.renderMainNodeLocked(s.mainNodes[i].node, width, p)
+		if len(lines) > 0 {
+			hasTranscript = true
+		}
 		transcript = append(transcript, lines...)
 	}
-
 	// 2. Extract dock parts.
 	var (
 		aboveLines []string
@@ -1059,9 +1689,55 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 
-	// Parse autocomplete suggestions out of dock.below so they render in a
-	// double-bordered FloatBox ABOVE the composer (matching real hermes --tui).
-	completions, trailingBelow := parseAutocompleteLines(belowLines)
+	// Prefer PiG's structured fe.Editor.Autocomplete node (no line scraping);
+	// fall back to parseAutocompleteLines only for legacy/unit-test frames.
+	var completions []completionItem
+	var trailingBelow []string
+	isSlashCompletion := false
+	if editor != nil && editor.Autocomplete != nil && len(editor.Autocomplete.Items) > 0 {
+		ac := editor.Autocomplete
+		isSlashCompletion = ac.IsSlash
+		maxVis := ac.MaxVisible
+		if maxVis <= 0 || maxVis > 16 {
+			maxVis = 16
+		}
+		start := ac.FirstVisible
+		if start < 0 {
+			start = 0
+		}
+		if start > len(ac.Items) {
+			start = 0
+		}
+		end := start + maxVis
+		if end > len(ac.Items) {
+			end = len(ac.Items)
+		}
+		visible := ac.Items[start:end]
+		completions = make([]completionItem, 0, len(visible))
+		for i, it := range visible {
+			name := it.Label
+			if name == "" {
+				name = it.Value
+			}
+			desc := strings.TrimSpace(it.Description)
+			if desc == name {
+				desc = ""
+			}
+			completions = append(completions, completionItem{
+				selected: start+i == ac.Selected,
+				name:     name,
+				desc:     desc,
+			})
+		}
+		// Discard any SelectList mirror lines from dock.below while keeping trailing widgets.
+		_, trailingBelow = parseAutocompleteLines(belowLines)
+	} else {
+		completions, trailingBelow = parseAutocompleteLines(belowLines)
+		if editor != nil {
+			trimmed := strings.TrimLeft(editor.Text, " \t")
+			isSlashCompletion = strings.HasPrefix(trimmed, "/") && !strings.ContainsAny(trimmed, " \t")
+		}
+	}
 
 	var dock []string
 	// Render any non-empty widgets above the dock.
@@ -1090,18 +1766,10 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 
-	// Render autocomplete FloatBox ABOVE the StatusRule/composer (exact hermes --tui placement!).
+	// Render autocomplete FloatBox ABOVE the composer (exact hermes --tui placement!).
 	if len(completions) > 0 {
-		// Prefix "/" only when completing the slash command name itself (no space
-		// after "/cmd"), never when completing subcommand arguments like "/skin poseidon".
-		isSlash := false
-		if editor != nil {
-			trimmed := strings.TrimLeft(editor.Text, " \t")
-			isSlash = strings.HasPrefix(trimmed, "/") && !strings.ContainsAny(trimmed, " \t")
-		}
-		dock = append(dock, renderCompletionsFloatBox(completions, width, p, isSlash)...)
+		dock = append(dock, renderCompletionsFloatBox(completions, width, p, isSlashCompletion)...)
 	}
-
 	// Hermes `?` Quick HelpHint rounded box above composer (matching ui-tui/src/components/helpHint.tsx).
 	if len(completions) == 0 && selector == nil && settings == nil && editor != nil && editor.Text == "?" {
 		dock = append(dock, renderHelpHintBox(width, p)...)
@@ -1114,29 +1782,41 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			extFooterLines = append(extFooterLines, l)
 		}
 	}
-
 	// Render Hermes StatusRule directly above the composer.
-	if footer != nil || len(extFooterLines) == 0 {
-		statusLine := renderStatusRule(footer, working, s.spinFrame, width, p)
-		if statusLine != "" {
-			dock = append(dock, statusLine)
+	// When structured autocomplete is open (live PiG runtime), upstream floats
+	// the completions FloatBox over the StatusRule directly above `❯ /...`.
+	hideStatusForCompletions := len(completions) > 0 && (editor != nil && editor.Autocomplete != nil)
+	if !hideStatusForCompletions {
+		if footer != nil || len(extFooterLines) == 0 {
+			statusLine := renderStatusRuleWithMeta(footer, working, s.spinFrame, width, p, s.startedAt, s.sessionCount)
+			if statusLine != "" {
+				dock = append(dock, statusLine)
+			}
+		} else {
+			dock = append(dock, renderMergedExtStatusRule(extFooterLines[0], working, s.spinFrame, width, p))
 		}
-	} else {
-		dock = append(dock, renderMergedExtStatusRule(extFooterLines[0], working, s.spinFrame, width, p))
 	}
 
 	// Render composer, selector, or settings.
 	var composerLines []string
+	composerStartInDock := -1
+	composerCurRow, composerCurCol := -1, -1
 	switch {
 	case selector != nil:
 		dock = append(dock, renderSelectorFloatBox(*selector, width, p)...)
 	case settings != nil:
 		dock = append(dock, renderSettingsFloatBox(*settings, width, p)...)
 	case editor != nil:
-		composerLines = renderComposer(*editor, width, p)
+		composerStartInDock = len(dock)
+		// Upstream appLayout.tsx:composerHint only shows the rotating placeholder
+		// on a fresh transcript (before any turn); once a turn exists, show bare `❯ `.
+		ph := s.placeholder
+		if hasTranscript {
+			ph = ""
+		}
+		composerLines, composerCurRow, composerCurCol = renderComposerWithCursor(*editor, width, p, ph)
 		dock = append(dock, composerLines...)
 	}
-
 	// Any extra trailing widgets below the composer (beyond the merged footer line).
 	if footer == nil && len(extFooterLines) > 1 {
 		dock = append(dock, extFooterLines[1:]...)
@@ -1245,9 +1925,24 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			if len(transcript) > transcriptH {
 				start = len(transcript) - transcriptH
 			}
-			visibleTranscript = append(visibleTranscript, transcript[start:]...)
-			for len(visibleTranscript) < transcriptH {
-				visibleTranscript = append(visibleTranscript, "")
+			slice := transcript[start:]
+			if hasTranscript && len(slice) < transcriptH {
+				// Upstream StatusRulePane adds marginTop=1 above the status rule, yielding
+				// 2 blank rows between the assistant reply and the StatusRule (reply row 36,
+				// blank rows 37-38, StatusRule row 39).
+				if len(slice) < transcriptH-1 {
+					slice = append(append([]string(nil), slice...), "")
+				}
+				pad := transcriptH - len(slice)
+				for range pad {
+					visibleTranscript = append(visibleTranscript, "")
+				}
+				visibleTranscript = append(visibleTranscript, slice...)
+			} else {
+				visibleTranscript = append(visibleTranscript, slice...)
+				for len(visibleTranscript) < transcriptH {
+					visibleTranscript = append(visibleTranscript, "")
+				}
 			}
 		}
 	}
@@ -1259,6 +1954,24 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 	for len(out) < rows {
 		out = append(out, "")
+	}
+	if composerStartInDock >= 0 && composerCurRow >= 0 && selector == nil && settings == nil && len(s.overlays) == 0 {
+		r := len(visibleTranscript) + composerStartInDock + composerCurRow
+		if r >= rows {
+			r = rows - 1
+		}
+		c := composerCurCol
+		if c < 0 {
+			c = 0
+		}
+		if c >= width {
+			c = width - 1
+		}
+		s.cursorRow = r
+		s.cursorCol = c
+	} else {
+		s.cursorRow = -1
+		s.cursorCol = -1
 	}
 	return out
 }
@@ -1582,6 +2295,10 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		}
 	}
 
+	if maxRows >= 24 {
+		out = append(out, "")
+	}
+
 	switch {
 	case isOMH && width >= 122 && maxRows >= 9:
 		renderDualBanner(pigBlockPrefix, omhBlockBanner, "  ")
@@ -1600,13 +2317,12 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 	}
 
 	if len(out) < maxRows {
-		subtitle := "⚚ PiG-Hermes · Messenger of the Digital Gods"
+		subtitle := "☤ PiG-Hermes · Messenger of the Digital Gods"
 		if isOMH {
-			subtitle = "⚚ Oh-My-Hermes PiG · Crowned Winged-Pig Orchestration"
+			subtitle = "☤ Oh-My-Hermes PiG · Crowned Winged-Pig Orchestration"
 		}
-		out = append(out, " "+fg(p.dim, truncatePlain(subtitle, width-2)))
+		out = append(out, " "+fg("#B8860B", truncatePlain(subtitle, width-2)))
 	}
-
 	// Full-width bronze-bordered startup box matching real hermes --tui's clean
 	// typography (no embedded border title, no pixel mascot inside the box; the
 	// emerald-green PIG in the banner is the brand touch).
@@ -1785,28 +2501,41 @@ func renderStartupResourcePanel(lines []string, width int, p palette) []string {
 // the composer.
 func renderHelpHintBox(width int, p palette) []string {
 	commands := [][2]string{
-		{"/model", "Switch model / reasoning level"},
-		{"/skills", "Open interactive Skills Hub"},
-		{"/plugins", "Open interactive Plugins Hub"},
-		{"/sessions", "Browse PiG + Hermes sessions"},
-		{"/skin", "Switch Hermes TUI skin (9 built-ins)"},
-		{"/status", "Show session, memory & token gauges"},
-		{"/quit", "Exit session cleanly"},
+		{"/help", "full list of commands + hotkeys"},
+		{"/clear", "start a new session"},
+		{"/resume", "switch live or resume past sessions"},
+		{"/skills", "open interactive Skills Hub"},
+		{"/copy", "copy selection or last assistant message"},
+		{"/quit", "exit pig-hermes"},
 	}
 	hotkeys := [][2]string{
-		{"Ctrl+L", "Open model selector"},
-		{"Ctrl+O", "Expand / collapse tool output & diffs"},
-		{"Ctrl+T", "Toggle thinking blocks"},
-		{"Esc", "Interrupt run / dismiss popup"},
-		{"!cmd", "Run shell command directly"},
-		{"@path", "Attach file with fuzzy completion"},
+		{"Cmd+C", "copy selection"},
+		{"Ctrl+C", "clear draft / interrupt / exit"},
+		{"Cmd+D", "exit"},
+		{"Cmd+G / Alt+G", "open $EDITOR (Alt+G fallback for VSCode/Cursor)"},
+		{"Cmd+L", "redraw / repaint"},
+		{"Cmd+V / /paste", "paste text; /paste attaches clipboard image"},
+		{"Esc Esc", "discard draft (recall with ↑)"},
+		{"Esc Esc", "empty composer, idle: Esc then Esc browses earlier prompts to edit (/rewind)"},
 	}
 
-	const colW = 12
+	labelW := 0
+	for _, kv := range commands {
+		if w := visibleWidth(kv[0]); w > labelW {
+			labelW = w
+		}
+	}
+	for _, kv := range hotkeys {
+		if w := visibleWidth(kv[0]); w > labelW {
+			labelW = w
+		}
+	}
+	colW := labelW + 2
+
 	inner := []string{
-		fgBold(p.primary, "Quick Help") + fg(p.muted, "  (clear `?` or press Esc to close)"),
+		fgBold(p.primary, "? quick help") + fg(p.muted, "  ·  type /help for the full panel  ·  backspace to dismiss"),
 		"",
-		fgBold(p.accent, "Commands"),
+		fgBold(p.accent, "Common commands"),
 	}
 	for _, kv := range commands {
 		pad := colW - visibleWidth(kv[0])
@@ -1823,7 +2552,19 @@ func renderHelpHintBox(width int, p palette) []string {
 		}
 		inner = append(inner, fg(p.label, kv[0])+strings.Repeat(" ", pad)+fg(p.muted, kv[1]))
 	}
-	return renderRoundedBox("☤ Help", inner, width, p.primary, p.primary)
+	// Auto-size box width to fit widest row (matching upstream ui-tui/src/components/helpHint.tsx
+	// alignSelf="flex-start", borderStyle="round", paddingX=1 -> maxContentW + 4 border/pad + 2 outer).
+	maxContentW := 0
+	for _, l := range inner {
+		if w := visibleWidth(l); w > maxContentW {
+			maxContentW = w
+		}
+	}
+	boxW := maxContentW + 6
+	if boxW > width {
+		boxW = width
+	}
+	return renderRoundedBox("", inner, boxW, p.primary, p.primary)
 }
 
 // renderMergedExtStatusRule formats pig-hermes's extension footer line into
@@ -1907,8 +2648,12 @@ func (s *session) paintLocked() error {
 			b.WriteString(line)
 		}
 	}
-
-	b.WriteString("\x1b[?25l\x1b[?2026l") // end sync update
+	if s.cursorRow >= 0 && s.cursorCol >= 0 {
+		fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", s.cursorRow+1, s.cursorCol+1)
+	} else {
+		b.WriteString("\x1b[?25l")
+	}
+	b.WriteString("\x1b[?2026l") // end sync update
 	_, err := io.WriteString(s.env.Out, b.String())
 	if err != nil {
 		return err

@@ -1,0 +1,40 @@
+
+ ██████┐ ██┐ ██████┐   ██┐  ██┐███████┐██████┐ ███┐   ███┐███████┐███████┐
+ ██┌──██┐██│██┌────┘   ██│  ██│██┌────┘██┌──██┐████┐ ████│██┌────┘██┌────┘
+ ██████┌┘██│██│  ███┐  ███████│█████┐  ██████┌┘██┌████┌██│█████┐  ███████┐
+ ██┌───┘ ██│██│   ██│  ██┌──██│██┌──┘  ██┌──██┐██│└██┌┘██│██┌──┘  └────██│
+ ██│     ██│└██████┌┘  ██│  ██│███████┐██│  ██│██│ └─┘ ██│███████┐███████│
+ └─┘     └─┘ └─────┘   └─┘  └─┘└──────┘└─┘  └─┘└─┘     └─┘└──────┘└──────┘
+ ☤ PiG-Hermes · Messenger of the Digital Gods
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                    Welcome                                                     │
+ │                                                                                                                │
+ │ Session ready on gpt-6.1-sol · /private/tmp/fleet-parity/pig-hermes/work                                       │
+ │                                                                                                                │
+ │ Actions                                                                                                        │
+ │ /setup          configure provider, model, skin, or inspect ~/.hermes                                          │
+ │ /skin           switch among Hermes skins and palettes                                                         │
+ │ /memory         inspect or update bounded MEMORY.md & USER.md                                                  │
+ │ /model          pick a model or thinking effort level                                                          │
+ │ /status         inspect session metrics, skills, and context                                                   │
+ │ /help           browse all commands and shortcuts                                                              │
+ │ Ctrl+C          exit the session                                                                               │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+ ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+ ║  /model     Switch model (session-scoped; --global to persist) (usage: /model [model|reset] [--provider name]      ║
+ ║             [--reasoning level] [--global|--session] [--refresh])                                                  ║
+ ║  /memory    Review pending memory writes / toggle the approval gate (usage: /memory                                ║
+ ║             [pending|approve|reject|approval] [id|on|off])                                                         ║
+ ║  /status    Show session, model, token, and context info                                                           ║
+ ║  /yolo      Toggle YOLO mode (skip all dangerous command approvals)                                                ║
+ ║  /setup     Inspect ~/.hermes setup status or set provider, model, and skin in-place (usage: /setup                ║
+ ║             [--provider|--model|--skin])                                                                           ║
+ ║  /llama     Manage llama.cpp router models                                                                         ║
+ ║  /indicator Pick the TUI busy-indicator style (usage: /indicator [kaomoji|emoji|unicode|ascii])                    ║
+ ║  /logout    Remove provider authentication                                                                         ║
+ ║  /quit      Exit the CLI (use --delete to also remove session history) (usage: /quit [--delete])                   ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ❯ /mo

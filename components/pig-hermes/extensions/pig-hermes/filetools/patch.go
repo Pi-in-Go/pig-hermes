@@ -166,7 +166,7 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 		s.recordRead(absPath, info, true)
 	}
 
-	diff := generateUnifiedDiff(rawPath, content, updated)
+	diff := generateUnifiedDiff(absPath, content, updated)
 	return okResult(
 		fmt.Sprintf("Patched %s (%d replacement(s), strategy: %s)\n%s", absPath, count, strategy, diff),
 		map[string]any{

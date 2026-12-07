@@ -56,16 +56,16 @@ func TestParseAutocompleteAndFloatBoxAboveComposer(t *testing.T) {
 	}
 	// Verify FloatBox appears ABOVE the StatusRule and ❯ composer!
 	boxEnd := strings.Index(plain, "╚")
-	statusIdx := strings.Index(plain, "☤ Ready")
+	statusIdx := strings.Index(plain, "ready")
 	promptIdx := strings.Index(plain, "❯ /mo")
 	if boxEnd < 0 || statusIdx < 0 || promptIdx < 0 {
 		t.Fatalf("missing expected regions: boxEnd=%d statusIdx=%d promptIdx=%d\n%s", boxEnd, statusIdx, promptIdx, plain)
 	}
 	if !(boxEnd < statusIdx && statusIdx < promptIdx) {
-		t.Fatalf("expected order FloatBox (╚ at %d) < StatusRule (☤ Ready at %d) < Composer (❯ /mo at %d)", boxEnd, statusIdx, promptIdx)
+		t.Fatalf("expected order FloatBox (╚ at %d) < StatusRule (ready at %d) < Composer (❯ /mo at %d)", boxEnd, statusIdx, promptIdx)
 	}
-	// Verify StatusRule includes model, context %, and cwd (branch)
-	if !strings.Contains(plain, "claude-sonnet-5.5 high") || !strings.Contains(plain, "12%") || !strings.Contains(plain, "~/work/pigpen (feat/pig-hermes)") {
+	// Verify StatusRule includes formatted model, context %, and cwd (branch)
+	if !strings.Contains(plain, "sonnet 5.5 high") || !strings.Contains(plain, "12k/100k") || !strings.Contains(plain, "12%") || !strings.Contains(plain, "feat/pig-hermes") {
 		t.Fatalf("StatusRule missing expected segments:\n%s", plain)
 	}
 }
@@ -284,7 +284,7 @@ func TestHelpHintBoxAndStartupResourcePanel(t *testing.T) {
 	if !strings.Contains(plain, "╭── ☤ Session Context") || !strings.Contains(plain, "AGENTS.md") {
 		t.Fatalf("expected rounded Session Context welcome panel, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "╭── ☤ Help") || !strings.Contains(plain, "Quick Help") || !strings.Contains(plain, "/skills") {
+	if !strings.Contains(plain, "? quick help") || !strings.Contains(plain, "Common commands") || !strings.Contains(plain, "/skills") {
 		t.Fatalf("expected rounded ? HelpHint box above composer, got:\n%s", plain)
 	}
 	if strings.LastIndex(plain, "╰") > strings.LastIndex(plain, "❯ ?") {
@@ -1068,7 +1068,7 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 	if !strings.Contains(plain, "██████┐ ██┐ ██████┐") || !strings.Contains(plain, "██┐  ██┐███████┐██████┐") {
 		t.Fatalf("expected 6-row shadowed PIG HERMES block-art banner on empty startup, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "⚚ PiG-Hermes · Messenger of the Digital Gods") {
+	if !strings.Contains(plain, "☤ PiG-Hermes · Messenger of the Digital Gods") {
 		t.Fatalf("expected Hermes subtitle on empty startup, got:\n%s", plain)
 	}
 	if !strings.Contains(plain, "Welcome") || !strings.Contains(plain, "Actions") || !strings.Contains(plain, "claude-sonnet-4") || !strings.Contains(plain, "~/workspace/demo (main)") {
@@ -1135,7 +1135,7 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 	if strings.Contains(ncRaw, "\x1b[38;") || strings.Contains(ncRaw, "\x1b[48;") || strings.Contains(ncRaw, "\x1b[49m") || strings.Contains(ncRaw, "\x1b[1;") || strings.Contains(ncRaw, "\x1b[0m") {
 		t.Fatalf("NO_COLOR=1 startup banner leaked color SGR escape sequences: %q", ncRaw)
 	}
-	if !strings.Contains(ncRaw, "⚚ PiG-Hermes · Messenger of the Digital Gods") {
+	if !strings.Contains(ncRaw, "☤ PiG-Hermes · Messenger of the Digital Gods") {
 		t.Fatalf("expected plain startup banner text under NO_COLOR=1, got:\n%s", ncRaw)
 	}
 }

@@ -74,7 +74,7 @@ func BuildThemeDocument(sk Skin) ThemeDocument {
 		"userMessageText":    "text",
 		"customMessageBg":    spec.customMessageBg,
 		"customMessageText":  "muted",
-		"customMessageLabel": "accent",
+		"customMessageLabel": spec.syntaxVariable,
 		"toolPendingBg":      spec.toolPendingBg,
 		"toolSuccessBg":      spec.toolSuccessBg,
 		"toolErrorBg":        spec.toolErrorBg,
@@ -272,7 +272,7 @@ func themeSpecForSkin(sk Skin) skinThemeSpec {
 		red:         sk.Color("ui_error", "#EF5350"),
 		yellow:      sk.Color("ui_warn", "#FFA726"),
 		surfaceBg:   sk.Color("status_bar_bg", "#1A1A2E"),
-		selectedBg:  sk.Color("selection_bg", "#3A3A55"),
+		selectedBg:  sk.Color("completion_menu_current_bg", "#333355"),
 		bashMode:    sk.Color("shell_dollar", "#4DABF7"),
 	}
 
