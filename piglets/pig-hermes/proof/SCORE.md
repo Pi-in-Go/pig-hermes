@@ -1,6 +1,6 @@
 # pig-hermes Parity Scoreboard
 
-**Total: 65 / 112 identical**
+**Total: 66 / 112 identical**
 
 | Scenario | Keys / Trigger | Size | Diff lines | Identical |
 |---|---|---|---|---|
@@ -32,25 +32,25 @@
 | `cmd_help_scroll` | `/help` + Enter + 10×Down | 122x40 | 4 | no |
 | `cmd_help_filter` | `/help model` + Enter | 122x40 | 72 | no |
 | `cmd_help_skills` | `/help skills` + Enter | 122x40 | 72 | no |
-| `cmd_status` | `/status` | 122x40 | 32 | no |
+| `cmd_status` | `/status` | 122x40 | 34 | no |
 | `cmd_context` | `/context` | 122x40 | 80 | no |
 | `cmd_config` | `/config` | 122x40 | 0 | yes |
-| `cmd_version` | `/version` | 122x40 | 4 | no |
-| `cmd_profile` | `/profile` | 122x40 | 60 | no |
+| `cmd_version` | `/version` | 122x40 | 2 | no |
+| `cmd_profile` | `/profile` | 122x40 | 6 | no |
 | `cmd_whoami` | `/whoami` | 122x40 | 0 | yes |
 | `cmd_usage` | `/usage` | 122x40 | 64 | no |
 | `cmd_insights` | `/insights` | 122x40 | 4 | no |
 | `cmd_toolsets` | `/toolsets` | 122x40 | 78 | no |
-| `cmd_skills` | `/skills` | 122x40 | 18 | no |
-| `cmd_bundles` | `/bundles` | 122x40 | 24 | no |
+| `cmd_skills` | `/skills` | 122x40 | 0 | yes |
+| `cmd_bundles` | `/bundles` | 122x40 | 26 | no |
 | `cmd_memory` | `/memory` | 122x40 | 68 | no |
 | `cmd_plugins` | `/plugins` | 122x40 | 6 | no |
-| `cmd_platforms` | `/platforms` | 122x40 | 42 | no |
+| `cmd_platforms` | `/platforms` | 122x40 | 50 | no |
 | `cmd_diff` | `/diff` | 122x40 | 0 | yes |
 | `cmd_diff_stat` | `/diff --stat` | 122x40 | 0 | yes |
 | `cmd_reasoning` | `/reasoning` | 122x40 | 0 | yes |
 | `cmd_fast` | `/fast` | 122x40 | 0 | yes |
-| `cmd_personality` | `/personality` | 122x40 | 4 | no |
+| `cmd_personality` | `/personality` | 122x40 | 2 | no |
 | `cmd_yolo` | `/yolo` | 122x40 | 0 | yes |
 | `cmd_verbose` | `/verbose` | 122x40 | 0 | yes |
 | `cmd_statusbar` | `/statusbar` | 122x40 | 0 | yes |
@@ -67,7 +67,7 @@
 | `cmd_history` | `/history` | 122x40 | 0 | yes |
 | `cmd_save` | `/save` | 122x40 | 0 | yes |
 | `cmd_agents` | `/agents` | 122x40 | 75 | no |
-| `cmd_queue` | `/queue` | 122x40 | 60 | no |
+| `cmd_queue` | `/queue` | 122x40 | 6 | no |
 | `cmd_goal` | `/goal` | 122x40 | 0 | yes |
 | `cmd_subgoal` | `/subgoal` | 122x40 | 0 | yes |
 | `cmd_heartbeat` | `/heartbeat` | 122x40 | 0 | yes |
@@ -86,7 +86,7 @@
 | `cmd_egress` | `/egress` | 122x40 | 0 | yes |
 | `cmd_debug` | `/debug` | 122x40 | 26 | no |
 | `cmd_title` | `/title` | 122x40 | 0 | yes |
-| `cmd_compress_preview` | `/compress --preview` | 122x40 | 6 | no |
+| `cmd_compress_preview` | `/compress --preview` | 122x40 | 2 | no |
 | `cmd_rewind` | `/rewind` | 122x40 | 0 | yes |
 | `cmd_undo` | `/undo` | 122x40 | 0 | yes |
 | `cmd_retry` | `/retry` | 122x40 | 0 | yes |
@@ -132,15 +132,15 @@
 | `full_turn_122x40` | 14 | no |  |
 | `full_turn_100x30` | 6 | no |  |
 | `full_turn_80x24` | 4 | no |  |
-| `mid_turn_122x40_mid` | 26 | no |  |
-| `mid_turn_122x40` | 16 | no |  |
+| `mid_turn_122x40_mid` | 10 | no |  |
+| `mid_turn_122x40` | 6 | no |  |
 | `approval_turn_122x40` | 12 | no |  |
-| `clarify_turn_122x40` | 12 | no |  |
+| `clarify_turn_122x40` | 10 | no |  |
 | `failing_cmd_122x40` | 12 | no |  |
-| `long_output_122x40` | 18 | no |  |
+| `long_output_122x40` | 8 | no |  |
 | `multi_patch_122x40` | 26 | no |  |
-| `interrupt_turn_122x40` | 20 | no |  |
-| `second_turn_122x40` | 14 | no |  |
-| `image_turn_122x40` | 24 | no | stub image part received: upstream=True, piglet=True |
+| `interrupt_turn_122x40` | 8 | no |  |
+| `second_turn_122x40` | 12 | no |  |
+| `image_turn_122x40` | 12 | no | stub image part received: upstream=True, piglet=True |
 
 **Scripted Turns Total: 0 / 13 identical**

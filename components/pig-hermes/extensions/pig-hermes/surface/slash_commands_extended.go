@@ -880,8 +880,7 @@ func (s *state) cmdBundles(ctx sdk.Context, _ string) error {
 			"No skill bundles installed.",
 			"Create one on the host with:",
 			"  `hermes bundles create <name> --skill <s1> --skill <s2>`",
-			"Directory:",
-			fmt.Sprintf("`%s`", bDir),
+			fmt.Sprintf("Directory: `%s`", bDir),
 		}
 		if safeHasUI(ctx) {
 			if openHermesPagerOverlay(ctx, "Bundles", lines, 26, 0) {
@@ -1687,17 +1686,20 @@ func (s *state) cmdPlatforms(ctx sdk.Context, _ string) error {
 		"+------------------------------------------------------------+",
 		"|                   (✿◠‿◠) Gateway Status                    |",
 		"+------------------------------------------------------------+",
+		"",
 		"  Messaging Platform Configuration:",
 		"  -------------------------------------------------------",
 		"    ○ Telegram     Not configured (TELEGRAM_BOT_TOKEN)",
 		"    ○ Discord      Not configured (DISCORD_BOT_TOKEN)",
 		"    ○ Slack        Not configured (SLACK_BOT_TOKEN)",
 		"    ○ WhatsApp     Not configured (WHATSAPP_ENABLED)",
+		"",
 		"  Conversations persist until /new or /reset.",
+		"",
 		"  To start the gateway:",
 		"    python cli.py --gateway",
-		"  Configuration file:",
-		cfgPath,
+		"",
+		fmt.Sprintf("  Configuration file: %s", cfgPath),
 	}
 	if safeHasUI(ctx) {
 		if openHermesPagerOverlay(ctx, "Platforms", lines, 26, 0) {

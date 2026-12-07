@@ -478,6 +478,9 @@ func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string
 	}
 	byCat := make(map[string][]discoveredSkill)
 	for _, sk := range skills {
+		if sk.Path != "" && skillRequiresUnavailableToolset(sk.Path) {
+			continue
+		}
 		cat := filepath.Base(filepath.Dir(filepath.Dir(sk.Path)))
 		if cat == "" || cat == "." || cat == "skills" {
 			cat = "general"

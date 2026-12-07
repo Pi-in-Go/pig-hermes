@@ -407,14 +407,13 @@ var tier2DangerousRules = []commandRuleSpec{
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-(?:9|kill|sigkill)\b`), description: "force kill processes (killall -KILL)"},
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-s\s+(?:kill|sigkill|9)\b`), description: "force kill processes (killall -s KILL)"},
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-r\b`), description: "kill processes by regex (killall -r)"},
-	{re: regexp.MustCompile(`(?i)\bsudo\b[^;|&\n]*\s+(?:-s\b|--st[a-z]*\b|-a\b|--a[a-z]*\b|-i\b|--login\b|-l\b|--list\b)`), description: "sudo with privilege flag (stdin/askpass/shell/list)"},
+	{re: regexp.MustCompile(`(?i)\bsudo\b[^;|&\n]*\s+(?:-s\b|--st[a-z]*\b|-a\b|--a[a-z]*\b)`), description: "sudo with privilege flag (stdin/askpass/shell/list)"},
 	{re: regexp.MustCompile(`(?i)\bsudo\b[^;|&\n]*\s+-[a-z]*[sa][a-z]*\b`), description: "sudo with combined-flag privilege escalation"},
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `npm\s+` + rePkgOpts + `(?:uninstall|unlink|remove|rm|r|un)\b`), description: "package manager uninstall"},
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `pnpm\s+` + rePkgOpts + `(?:uninstall|remove|rm|un)\b`), description: "package manager uninstall"},
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `yarn\s+` + rePkgOpts + `(?:global\s+)?(?:uninstall|remove)\b`), description: "package manager uninstall"},
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `pip3?\s+` + rePkgOpts + `uninstall\b`), description: "package manager uninstall"},
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `brew\s+` + rePkgOpts + `(?:uninstall|remove|rm)\b`), description: "package manager uninstall"},
-	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:apt(?:-get)?|dpkg|yum|dnf|rpm|pacman|cargo)\s+` + rePkgOpts + `(?:remove|purge|uninstall|erase|-r\b)`), description: "package manager uninstall"},
 
 	// --- Remote fetch & exec, reverse shells, cloud metadata, decode obfuscation ---
 	// Pipe-to-shell, /dev/tcp reverse shell, and nc/socat are handled structurally below

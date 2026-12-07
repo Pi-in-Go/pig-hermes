@@ -2481,18 +2481,26 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		} else {
 			intro := renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, 40, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
 			if len(intro) > 0 {
-				introShift := len(intro) + 1
+				// Upstream branding.tsx:515 (`marginBottom={1}`) gives 1 blank line
+				// before user prompts (which emit their own leading blank in blockLayout),
+				// and 2 blank lines before bare slash-command system rows (`/profile`, `/queue`, `/version`).
+				leadBlanks := 1
+				if !hasUserTurn {
+					leadBlanks = 2
+				}
+				introShift := len(intro) + leadBlanks
 				shifted := make(map[int]string, len(transcriptToggles))
 				for idx, key := range transcriptToggles {
 					shifted[idx+introShift] = key
 				}
 				transcriptToggles = shifted
-				combined := make([]string, 0, len(intro)+1+len(transcript))
+				combined := make([]string, 0, len(intro)+leadBlanks+len(transcript))
 				combined = append(combined, intro...)
-				// Upstream SessionPanel + 1 blank line before first user prompt (not 2).
-				combined = append(combined, "")
+				for range leadBlanks {
+					combined = append(combined, "")
+				}
 				combined = append(combined, transcript...)
-				for len(combined) > len(intro)+1 && combined[len(combined)-1] == "" {
+				for len(combined) > len(intro)+leadBlanks && combined[len(combined)-1] == "" {
 					combined = combined[:len(combined)-1]
 				}
 				transcript = combined

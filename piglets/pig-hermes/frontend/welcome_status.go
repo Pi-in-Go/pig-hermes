@@ -515,13 +515,14 @@ func renderUpstreamSessionPanel(
 		}
 	}
 	// System Prompt accordion (collapsed by default; matches upstream branding.tsx:448-461).
+	// Upstream renders `<Text />` (one blank line) only between sections; when System Prompt
+	// is absent, summary sits directly below Available Skills (matching row 26 in upstream).
 	if welcome != nil && welcome.SystemPromptChars > 0 {
 		rightCol = append(rightCol, "")
 		sysHdr := fg(goldAccent, "▸ ") + fgBold(goldAccent, "System Prompt") +
 			fg(mutedGold, " — "+fmtCommaInt(welcome.SystemPromptChars)+" chars")
 		rightCol = append(rightCol, sysHdr)
 	}
-
 	// Summary line (matches upstream row 27: `19 tools · 43 skills · /help for commands`).
 	summary := fmt.Sprintf("%d tools · %d skills", toolsTotal, skillsTotal)
 	if mcpConnected > 0 {
@@ -837,8 +838,9 @@ func renderStatusRuleFull(
 			}
 		}
 
-		// 6. Idle since last turn (`✓ 58s`).
-		if segDuration && working == nil && !footer.LastTurnEndedAt.IsZero() {
+		// 6. Idle since last turn (`✓ 58s`): hide immediately at 0s (upstream IdleSince
+		// shows once >=1s elapsed or when budget permits).
+		if segDuration && working == nil && !footer.LastTurnEndedAt.IsZero() && time.Since(footer.LastTurnEndedAt) >= time.Second {
 			idleText := "✓ " + fmtHermesDuration(time.Since(footer.LastTurnEndedAt))
 			if fits(idleText) {
 				leftParts = append(leftParts, fg(mutedGold, idleText))
@@ -859,8 +861,9 @@ func renderStatusRuleFull(
 			}
 		}
 
-		// 8. Cache hit (`◎ 27%`).
-		if segCacheHit && okField("cache_hit") && footer.LatestCacheHitRate != nil {
+		// 8. Cache hit (`◎ 27%`): upstream appChrome.tsx:675 omits cache_hit_pct when
+		// no cache reads occurred (0% with zero CacheRead tokens).
+		if segCacheHit && okField("cache_hit") && footer.LatestCacheHitRate != nil && footer.UsageTotals.CacheRead > 0 {
 			ch := int(*footer.LatestCacheHitRate + 0.5)
 			chText := fmt.Sprintf("◎ %d%%", ch)
 			if fits(chText) {

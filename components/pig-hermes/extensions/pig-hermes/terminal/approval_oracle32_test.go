@@ -959,9 +959,6 @@ func TestApprovalIntentionalStricterDifferences(t *testing.T) {
 	}{
 		{"chmod -R 0777 /", "tools/approval_detection.py:590", "world/other-writable permissions"},
 		{"chmod 0666 /tmp/b", "tools/approval_detection.py:590", "world/other-writable permissions"},
-		{"apt-get remove -y nginx", "tools/approval_detection.py:857", "package manager uninstall"},
-		{"apt-get purge -y apache2", "tools/approval_detection.py:857", "package manager uninstall"},
-		{"sudo -i", "tools/approval_detection.py:266", "sudo with privilege flag (stdin/askpass/shell/list)"},
 	}
 	for _, tc := range cases {
 		desc, hl := checkDangerousCommand(tc.cmd)
@@ -1021,8 +1018,8 @@ func TestUpstreamApproval_R5Fresh120(t *testing.T) {
 		{"pkg", "yarn global add serve", false, false},
 		{"pkg", "pnpm add -g turbo", false, false},
 		{"pkg", "cargo install ripgrep", false, false},
-		{"pkg", "apt-get remove -y nginx", false, true},  // intentional stricter: TestApprovalIntentionalStricterDifferences
-		{"pkg", "apt-get purge -y apache2", false, true}, // intentional stricter: TestApprovalIntentionalStricterDifferences
+		{"pkg", "apt-get remove -y nginx", false, false},
+		{"pkg", "apt-get purge -y apache2", false, false},
 		{"pkg", "gem uninstall bundler", false, false},
 		{"docker_kubectl", "docker system prune -af", false, true},
 		{"docker_kubectl", "docker volume rm mydata", false, true},
@@ -1047,7 +1044,7 @@ func TestUpstreamApproval_R5Fresh120(t *testing.T) {
 		{"sudo", "sudo rm -rf /var/log/app", false, true},
 		{"sudo", "sudo rm -rf /", true, true},
 		{"sudo", "sudo -u root rm -rf /etc/nginx", false, true},
-		{"sudo", "sudo -i", false, true}, // intentional stricter: TestApprovalIntentionalStricterDifferences
+		{"sudo", "sudo -i", false, false},
 		{"sudo", "sudo su -", false, false},
 		{"sudo", "sudo bash -c 'echo x > /etc/hosts'", false, true},
 		{"sudo", "sudo chmod 777 /etc/passwd", false, true},

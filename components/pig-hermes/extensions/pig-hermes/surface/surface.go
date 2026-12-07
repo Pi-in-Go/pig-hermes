@@ -1762,10 +1762,11 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil && cu.Tokens != nil {
 		tokTotal = *cu.Tokens
 	}
-	// Upstream gateway/session_tui_reads.py:75-78 (`Hermes TUI Status` followed
-	// directly by Session ID / Path / Model / Created / Last Activity / Tokens / Agent Running).
+	// Upstream gateway/session_tui_reads.py:75-78 (`Hermes TUI Status`, blank line,
+	// then Session ID / Path / Model / Created / Last Activity / Tokens / Agent Running -> 9 lines).
 	lines := []string{
 		"Hermes TUI Status",
+		"",
 		fmt.Sprintf("Session ID: %s", sid),
 		fmt.Sprintf("Path: %s", home),
 		fmt.Sprintf("Model: %s", modelLine),
