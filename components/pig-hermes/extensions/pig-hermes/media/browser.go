@@ -38,7 +38,7 @@ func registerBrowserExecTool(ext *sdk.Extension, cfg *config.Config) {
 	ext.RegisterTool(sdk.ToolDefinition{
 		Name:          "browser_exec",
 		Label:         "Browser Exec",
-		Description:   "Run a browser-use CLI command (e.g. 'open <url>', 'snapshot', 'click <ref>', 'type <ref> <text>', 'screenshot', 'close') with optional named session and clean timeout/process-group cleanup.",
+		Description:   "Drive a real browser for JS pages, logins, forms and clicks (Browser Use CLI). Run a browser-use CLI command (e.g. 'open <url>', 'snapshot', 'click <ref>', 'type <ref> <text>', 'screenshot', 'close') with optional named session and clean timeout/process-group cleanup.",
 		PromptSnippet: "Drive a browser via the browser-use CLI",
 		Parameters: sdk.Schema{
 			"type": "object",

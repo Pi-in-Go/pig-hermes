@@ -234,6 +234,11 @@ var hermesSlashDescriptions = map[string]string{
 	"reload_skills": "Re-scan ~/.hermes/skills/ for newly installed or removed skills (alias for /reload-skills)",
 	"init":          "Generate or update AGENTS.md project instructions from a repo scan (usage: /init [notes])",
 	"learn":         "Learn a reusable skill from anything you describe (dirs, URLs, this chat, notes) (usage: /learn <what to learn from>)",
+	"journey":       "Open the learning journey timeline (usage: /journey [list|delete <id>|edit <id>])",
+	"learning":      "Open the learning journey timeline (alias for /journey)",
+	"memory-graph":  "Open the learning journey timeline (alias for /journey)",
+	"export":        "Export a profile (config, skills, theme) to a shareable archive (usage: /export [profile] [-o output.tar.gz])",
+	"import":        "Import a shared profile archive as a new profile (usage: /import <archive.tar.gz> [--name <name>])",
 }
 
 // installSlashAutocompleteProvider wraps PiG's base autocomplete provider so

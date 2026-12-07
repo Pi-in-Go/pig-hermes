@@ -200,8 +200,22 @@ func firstSentence(s string) string {
 	if idx := strings.IndexByte(s, '\n'); idx >= 0 {
 		s = strings.TrimSpace(s[:idx])
 	}
-	if idx := strings.Index(s, ". "); idx >= 0 {
-		s = s[:idx+1]
+	// Upstream hermes_cli/cli_info_mixin.py:451 splits on ". " (period+space)
+	// while keeping common abbreviations like "e.g." / "i.e." / "etc." intact.
+	searchFrom := 0
+	for searchFrom < len(s) {
+		rel := strings.Index(s[searchFrom:], ". ")
+		if rel < 0 {
+			break
+		}
+		pos := searchFrom + rel
+		prefix := strings.ToLower(s[:pos+1])
+		if strings.HasSuffix(prefix, "e.g.") || strings.HasSuffix(prefix, "i.e.") || strings.HasSuffix(prefix, "etc.") || strings.HasSuffix(prefix, "vs.") {
+			searchFrom = pos + 2
+			continue
+		}
+		s = s[:pos+1]
+		break
 	}
 	if len(s) > 84 {
 		s = s[:83] + "…"
@@ -673,11 +687,10 @@ func (c *modelPickerComponent) HandleInput(data string) (sdk.RemoteComponentResu
 }
 
 // buildUpstreamModelPickerProviders merges PiG's configured/available models with
-// upstream Hermes's 50-provider canonical catalog, preserving upstream's order
-// and grouping: authenticated providers from PiG's registry that aren't in
-// upstream's catalog appear first as configured rows, and every upstream catalog
-// provider appears in canonical order with authenticated/current status or
-// `(no key)` / `(needs setup)` marks.
+// upstream Hermes's 50-provider canonical catalog, matching upstream
+// hermes_cli/inventory.py:_reorder_canonical: canonical catalog providers appear
+// first in canonical order (with `*`/`●` auth marks or `(no key)`/`(needs setup)`),
+// and any non-canonical PiG/custom providers appear after them.
 func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, curModel string) ([]modelPickerProviderRow, int) {
 	byProv := make(map[string][]map[string]any)
 	for _, m := range available {
@@ -743,7 +756,7 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 	}
 
 	// Include any authenticated PiG providers not in upstream's 50-provider list
-	// (e.g., github-copilot, mainstai) at the top so the user can always select them.
+	// (the ones the user has configured) at the top so the user can always select them.
 	extraKeys := make([]string, 0)
 	for p := range byProv {
 		if !usedProvKeys[p] {
@@ -775,12 +788,11 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 		})
 	}
 
-	// Order: authenticated catalog providers? No — upstream keeps canonical catalog order
-	// for all 50 providers, with authenticated ones marked `*`/`●` and unauthenticated `○`.
-	// Place any PiG-only authenticated providers first, then the 50 upstream catalog rows.
-	all := make([]modelPickerProviderRow, 0, len(authExtra)+len(catalogRows))
-	all = append(all, authExtra...)
+	// Upstream _reorder_canonical: canonical catalog providers first in canonical
+	// order, then non-canonical / custom providers after them.
+	all := make([]modelPickerProviderRow, 0, len(catalogRows)+len(authExtra))
 	all = append(all, catalogRows...)
+	all = append(all, authExtra...)
 
 	initialIdx := 0
 	for i, r := range all {

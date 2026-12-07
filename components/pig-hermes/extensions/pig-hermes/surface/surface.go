@@ -591,6 +591,34 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "List or restore filesystem checkpoints (usage: /rollback [number] [--all])",
 		Handler:     st.cmdRollback,
 	})
+	ext.RegisterCommand("journey", sdk.CommandOptions{
+		Description: "Open the learning journey timeline (usage: /journey [list|delete <id>|edit <id>])",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "list", Description: "List learned skill and memory node ids"},
+				{Value: "delete ", Description: "Delete a learned skill (archived) or memory by node id"},
+				{Value: "edit ", Description: "Inspect or edit a learned skill or memory node"},
+				{Value: "--json", Description: "Print the raw journey graph payload as JSON"},
+			}), nil
+		},
+		Handler: st.cmdJourney,
+	})
+	ext.RegisterCommand("learning", sdk.CommandOptions{
+		Description: "Open the learning journey timeline (alias for /journey)",
+		Handler:     st.cmdJourney,
+	})
+	ext.RegisterCommand("memory-graph", sdk.CommandOptions{
+		Description: "Open the learning journey timeline (alias for /journey)",
+		Handler:     st.cmdJourney,
+	})
+	ext.RegisterCommand("export", sdk.CommandOptions{
+		Description: "Export a profile (config, skills, theme) to a shareable archive (usage: /export [profile] [-o output.tar.gz])",
+		Handler:     st.cmdExport,
+	})
+	ext.RegisterCommand("import", sdk.CommandOptions{
+		Description: "Import a shared profile archive as a new profile (usage: /import <archive.tar.gz> [--name <name>])",
+		Handler:     st.cmdImport,
+	})
 	ext.RegisterCommand("diff", sdk.CommandOptions{
 		Description: "Show git changes in the working directory (usage: /diff [staged|all|session] [--stat] [path...])",
 		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {

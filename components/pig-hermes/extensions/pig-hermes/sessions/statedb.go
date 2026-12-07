@@ -17,13 +17,17 @@ const stateDBQueryTimeout = 5 * time.Second
 
 type stateDBSessionRow struct {
 	ID              string `json:"id"`
+	Source          string `json:"source"`
 	Title           string `json:"title"`
 	Model           string `json:"model"`
 	StartedAt       any    `json:"started_at"`
 	EndedAt         any    `json:"ended_at"`
+	LastActivityAt  any    `json:"last_activity_at"`
+	MessageCount    int    `json:"message_count"`
+	Hidden          int    `json:"hidden"`
+	Archived        int    `json:"archived"`
 	ParentSessionID string `json:"parent_session_id"`
 }
-
 type stateDBMessageRow struct {
 	ID         int64  `json:"id"`
 	SessionID  string `json:"session_id"`
@@ -87,19 +91,44 @@ func loadSessionsFromStateDB(dbPath string) []*ParsedSession {
 		return nil
 	}
 
+	// Try upstream Hermes's full schema first (with source/hidden/archived/last_activity_at/message_count);
+	// fall back to minimal schema for older or synthetic test state.db files.
 	sessionRows, ok := runStateDBQuery[stateDBSessionRow](
 		sqliteBin,
 		dbPath,
 		`SELECT COALESCE(id, '') AS id,
+		        COALESCE(source, '') AS source,
 		        COALESCE(title, '') AS title,
 		        COALESCE(model, '') AS model,
 		        started_at,
 		        ended_at,
+		        last_activity_at,
+		        COALESCE(message_count, 0) AS message_count,
+		        COALESCE(hidden, 0) AS hidden,
+		        COALESCE(archived, 0) AS archived,
 		        COALESCE(parent_session_id, '') AS parent_session_id
 		   FROM sessions
-		  ORDER BY started_at DESC
+		  WHERE COALESCE(hidden, 0) = 0
+		    AND COALESCE(archived, 0) = 0
+		    AND LOWER(COALESCE(source, '')) NOT IN ('kanban', 'tool', 'oneshot', 'cron', 'subagent')
+		  ORDER BY COALESCE(last_activity_at, started_at) DESC, started_at DESC
 		  LIMIT 200`,
 	)
+	if !ok {
+		sessionRows, ok = runStateDBQuery[stateDBSessionRow](
+			sqliteBin,
+			dbPath,
+			`SELECT COALESCE(id, '') AS id,
+			        COALESCE(title, '') AS title,
+			        COALESCE(model, '') AS model,
+			        started_at,
+			        ended_at,
+			        COALESCE(parent_session_id, '') AS parent_session_id
+			   FROM sessions
+			  ORDER BY started_at DESC
+			  LIMIT 200`,
+		)
+	}
 	if !ok || len(sessionRows) == 0 {
 		return nil
 	}
@@ -135,11 +164,13 @@ func loadSessionsFromStateDB(dbPath string) []*ParsedSession {
 			continue
 		}
 		startedAt := parseStateDBTimestamp(row.StartedAt)
-		updatedAt := parseStateDBTimestamp(row.EndedAt)
+		updatedAt := parseStateDBTimestamp(row.LastActivityAt)
+		if updatedAt.IsZero() {
+			updatedAt = parseStateDBTimestamp(row.EndedAt)
+		}
 		if updatedAt.IsZero() {
 			updatedAt = startedAt
 		}
-
 		ps := &ParsedSession{
 			ID:            id,
 			FilePath:      dbPath,
@@ -197,6 +228,23 @@ func loadSessionsFromStateDB(dbPath string) []*ParsedSession {
 		sessions = append(sessions, ps)
 	}
 	return sessions
+}
+
+// LoadStateDBSession reads a single session (with its messages) read-only from
+// the given candidate state.db paths. Nothing is written to the Hermes home.
+func LoadStateDBSession(stateDBPaths []string, sessionID string) *ParsedSession {
+	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == "" {
+		return nil
+	}
+	for _, dbPath := range stateDBPaths {
+		for _, ps := range loadSessionsFromStateDB(dbPath) {
+			if ps != nil && ps.ID == sessionID {
+				return ps
+			}
+		}
+	}
+	return nil
 }
 
 func runStateDBQuery[T any](sqliteBin, dbPath, query string) ([]T, bool) {

@@ -357,7 +357,7 @@ func (s *state) buildWelcomeDataPayload(ctx sdk.Context) WelcomeDataPayload {
 
 	var activeTools []string
 	if names, err := ctx.GetActiveTools(); err == nil && len(names) > 0 {
-		activeTools = names
+		activeTools = filterHermesWelcomeTools(names)
 	}
 	if len(activeTools) == 0 {
 		activeTools = ResolveToolsetTools(toolsetName)
@@ -378,7 +378,6 @@ func (s *state) buildWelcomeDataPayload(ctx sdk.Context) WelcomeDataPayload {
 			Enabled: true,
 		})
 	}
-	sort.Strings(groupOrder)
 	toolsets := make([]WelcomeToolsetEntry, 0, len(groupOrder))
 	for _, g := range groupOrder {
 		tsTools := groups[g]
@@ -515,4 +514,25 @@ func (s *state) persistConfigKey(key, value string) error {
 
 func formatTimeHHMM(t time.Time) string {
 	return t.Format("15:04")
+}
+
+// filterHermesWelcomeTools mirrors upstream tui_gateway/server.py:_session_info,
+// which counts tools belonging to Hermes's active toolsets, configured MCP servers,
+// and Hermes plugins — excluding unrelated ambient PiG user-extension tools (such
+// as `fetch_content` / `get_search_content` from `~/.pig/agent/extensions/*`).
+func filterHermesWelcomeTools(active []string) []string {
+	known := make(map[string]bool, len(hermesCoreTools))
+	for _, name := range hermesCoreTools {
+		known[name] = true
+	}
+	out := make([]string, 0, len(active))
+	for _, name := range active {
+		if known[name] || strings.HasPrefix(name, "mcp__") || strings.HasPrefix(name, "hermes_plugin_") || strings.HasPrefix(name, "omh_") {
+			out = append(out, name)
+		}
+	}
+	if len(out) == 0 {
+		return active
+	}
+	return out
 }

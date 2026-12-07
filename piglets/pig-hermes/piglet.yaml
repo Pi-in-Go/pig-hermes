@@ -33,6 +33,7 @@ strip:
     - /changelog
     - /clone
     - /compact
+    - /export
     - /fork
     - /hotkeys
     - /import

@@ -88,7 +88,9 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 		Sort:  "newest",
 	})
 
-	// Collect upstream ~/.hermes/state.db (or profile state.db) sessions.
+	// Collect upstream Hermes state.db sessions (read-only).
+	// Respect HERMES_HOME / s.paths.Home strictly; only fall back to ~/.hermes
+	// when neither HERMES_HOME nor s.paths.Home is set.
 	var stateDBs []string
 	seenDB := make(map[string]bool)
 	addDB := func(p string) {
@@ -105,16 +107,20 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 			stateDBs = append(stateDBs, clean)
 		}
 	}
+	if envHome := strings.TrimSpace(os.Getenv("HERMES_HOME")); envHome != "" {
+		addDB(filepath.Join(envHome, "state.db"))
+	}
 	if s.paths.Home != "" {
 		addDB(filepath.Join(s.paths.Home, "state.db"))
 	}
 	if s.paths.RootHome != "" {
 		addDB(filepath.Join(s.paths.RootHome, "state.db"))
 	}
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		addDB(filepath.Join(home, ".hermes", "state.db"))
+	if len(stateDBs) == 0 && strings.TrimSpace(os.Getenv("HERMES_HOME")) == "" && s.paths.Home == "" {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			addDB(filepath.Join(home, ".hermes", "state.db"))
+		}
 	}
-
 	var hermesResp sessions.SearchResponse
 	if len(stateDBs) > 0 {
 		hermesResp = sessions.ExecuteSearch(nil, sessions.SearchParams{
@@ -211,13 +217,36 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 		if picked, ok := openSessionsOverlay(ctx, live, items); ok {
 			action, _ := picked["action"].(string)
 			id, _ := picked["id"].(string)
+			if action == "new" {
+				_, _ = ctx.NewSession(nil)
+				if prompt, _ := picked["prompt"].(string); strings.TrimSpace(prompt) != "" {
+					_ = ctx.SendUserMessage(strings.TrimSpace(prompt), "")
+				}
+				return nil
+			}
 			for _, it := range items {
 				if it.ID == id {
 					if action == "delete" {
-						s.show(ctx, fmt.Sprintf("Session %s marked for deletion (use `pig-hermes sessions prune` to remove from disk).", it.ID))
-					} else {
-						s.show(ctx, fmt.Sprintf("Session %s [%s]\n  Title   : %s\n  Messages: %d\n  Updated : %s\n\nResume with `/resume` or `pig-hermes --resume %s`.", it.ID, it.Source, it.Title, it.MessageCount, it.UpdatedAt, it.ID))
+						if it.Source == "hermes" {
+							s.show(ctx, fmt.Sprintf("Session %s is read-only from Hermes state.db (not modified).", it.ID))
+						} else {
+							s.show(ctx, fmt.Sprintf("Session %s marked for deletion (use `pig-hermes sessions prune` to remove from disk).", it.ID))
+						}
+						return nil
 					}
+					if it.Source == "hermes" {
+						if err := s.importAndResumeHermesSession(ctx, stateDBs, it.ID); err == nil {
+							return nil
+						}
+					} else if it.Source == "pig" {
+						if path := findPigSessionFile(pigDirs, it.ID); path != "" {
+							if res, err := ctx.SwitchSession(path, nil); err == nil && !res.Cancelled {
+								s.show(ctx, fmt.Sprintf("Resumed session %s (%s).", it.ID, it.Title))
+								return nil
+							}
+						}
+					}
+					s.show(ctx, fmt.Sprintf("Session %s [%s]\n  Title   : %s\n  Messages: %d\n  Updated : %s\n\nResume with `/resume` or `pig-hermes --resume %s`.", it.ID, it.Source, it.Title, it.MessageCount, it.UpdatedAt, it.ID))
 					return nil
 				}
 			}
@@ -245,6 +274,116 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 	b.WriteString("\nResume with PiG /resume (or `hermes --resume <id>` / `session_search(session_id=...)`).")
 	s.show(ctx, b.String())
 	return nil
+}
+
+// importAndResumeHermesSession reads a stored session from upstream Hermes's
+// state.db (read-only) and imports its messages into a new PiG piglet session
+// via ctx.NewSession setup callback. Nothing is written to the Hermes home.
+func (s *state) importAndResumeHermesSession(ctx sdk.Context, stateDBs []string, sessionID string) error {
+	ps := sessions.LoadStateDBSession(stateDBs, sessionID)
+	if ps == nil {
+		return fmt.Errorf("hermes session %q not found", sessionID)
+	}
+	title := strings.TrimSpace(ps.Title)
+	if title == "" {
+		title = fmt.Sprintf("Resumed %s", ps.ID)
+	}
+	res, err := ctx.NewSession(map[string]any{
+		"setup": sdk.SetupFunc(func(sm sdk.SetupSessionManager) error {
+			if title != "" {
+				_, _ = sm.AppendSessionInfo(title)
+			}
+			_, _ = sm.AppendCustomEntry("hermes:imported_session", map[string]any{
+				"source":            "hermes_state_db",
+				"hermes_session_id": ps.ID,
+				"model":             ps.Model,
+				"message_count":     len(ps.Messages),
+			})
+			for _, m := range ps.Messages {
+				ts := m.Timestamp.UnixMilli()
+				if m.Timestamp.IsZero() {
+					ts = time.Now().UnixMilli()
+				}
+				switch m.Role {
+				case "user":
+					_, _ = sm.AppendMessage(map[string]any{
+						"role":      "user",
+						"content":   m.Content,
+						"timestamp": ts,
+					})
+				case "assistant":
+					content := make([]map[string]any, 0, 1+len(m.ToolCalls))
+					if strings.TrimSpace(m.Content) != "" {
+						content = append(content, map[string]any{
+							"type": "text",
+							"text": m.Content,
+						})
+					}
+					for _, tc := range m.ToolCalls {
+						var args any = map[string]any{}
+						if strings.TrimSpace(tc.Arguments) != "" {
+							var parsed any
+							if json.Unmarshal([]byte(tc.Arguments), &parsed) == nil {
+								args = parsed
+							}
+						}
+						content = append(content, map[string]any{
+							"type":      "toolCall",
+							"id":        tc.ID,
+							"name":      tc.Name,
+							"arguments": args,
+						})
+					}
+					if len(content) == 0 {
+						continue
+					}
+					_, _ = sm.AppendMessage(map[string]any{
+						"role":      "assistant",
+						"content":   content,
+						"timestamp": ts,
+					})
+				case "tool":
+					_, _ = sm.AppendMessage(map[string]any{
+						"role":       "toolResult",
+						"toolCallId": m.ToolCallID,
+						"toolName":   m.ToolName,
+						"content": []map[string]any{
+							{"type": "text", "text": m.Content},
+						},
+						"isError":   m.IsError,
+						"timestamp": ts,
+					})
+				}
+			}
+			return nil
+		}),
+	})
+	if err != nil {
+		return err
+	}
+	if res.Cancelled {
+		return fmt.Errorf("session import cancelled")
+	}
+	s.show(ctx, fmt.Sprintf("Resumed Hermes session %s (%d msgs) into a new piglet session.", ps.ID, len(ps.Messages)))
+	return nil
+}
+
+func findPigSessionFile(dirs []string, sessionID string) string {
+	for _, d := range dirs {
+		entries, err := os.ReadDir(d)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
+				continue
+			}
+			if strings.Contains(e.Name(), sessionID) {
+				return filepath.Join(d, e.Name())
+			}
+		}
+	}
+	return ""
 }
 
 // ── /save <md|json> [path] ───────────────────────────────────────────────────

@@ -25,7 +25,7 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
  │  gpt-5.6-luna · Nous Research        19 tools · 43 skills · /help for commands                                     │
- │  /Users/kinsy/tmp                                                                                                  │
+ │  ~/tmp                                                                                                  │
  │  Session: e9a98c05                                                                                                 │
  ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
  ║  @diff    git diff                                                                                                   ║
