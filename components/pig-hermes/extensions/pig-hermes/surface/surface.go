@@ -281,15 +281,16 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 		}
 		return nil, nil
 	})
+	// Upstream gateway/session_local_inventory.py:148,219 & ui-tui/src/components/branding.tsx:449-461:
+	// `system_prompt` is only surfaced in SessionPanel once the first turn completes (not while
+	// mid-turn or at startup before a turn finishes), so capture the prompt length in before_agent_start
+	// and publish it on agent_end.
+	var pendingSysPromptChars int
 	ext.OnEvent(sdk.EventBeforeAgentStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
 		if sp, err := ctx.GetSystemPrompt(); err == nil && len(sp) > 0 {
 			st.mu.Lock()
-			changed := st.systemPromptChars != len(sp)
-			st.systemPromptChars = len(sp)
+			pendingSysPromptChars = len(sp)
 			st.mu.Unlock()
-			if changed {
-				st.syncWelcomeDataWidget(ctx)
-			}
 		}
 		return nil, nil
 	})
@@ -325,6 +326,15 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 	})
 	ext.OnEvent("agent_end", func(ctx sdk.Context, _ map[string]any) (any, error) {
 		st.stopBusySpinner(ctx)
+		st.mu.Lock()
+		sysChanged := pendingSysPromptChars > 0 && st.systemPromptChars != pendingSysPromptChars
+		if sysChanged {
+			st.systemPromptChars = pendingSysPromptChars
+		}
+		st.mu.Unlock()
+		if sysChanged {
+			st.syncWelcomeDataWidget(ctx)
+		}
 		st.updateContextMetrics(ctx)
 		st.installFooterRenderer(ctx)
 		st.drainNextQueuedPrompt(ctx)

@@ -1422,9 +1422,42 @@ func (s *state) cmdAutoprune(ctx sdk.Context, args string) error {
 			}
 		}
 	}
+	formatAutopruneStatus := func() string {
+		// Upstream hermes_cli/prune_advisor.py:89-98,254-256,370-376.
+		diskStr := ""
+		homeDir := s.paths.Home
+		if homeDir == "" {
+			homeDir = paths.ResolveProfilePaths("").Home
+		}
+		if homeDir != "" {
+			if freeB, totalB, ok := volumeDiskSpace(homeDir); ok && totalB > 0 {
+				var dbBytes int64
+				if st, err := os.Stat(filepath.Join(homeDir, "state.db")); err == nil {
+					dbBytes = st.Size()
+				} else if st, err := os.Stat(filepath.Join(homeDir, "sessions.db")); err == nil {
+					dbBytes = st.Size()
+				}
+				const gib = 1024 * 1024 * 1024
+				const mib = 1024 * 1024
+				fmtSize := func(n uint64) string {
+					if n >= gib {
+						return fmt.Sprintf("%.1f GB", float64(n)/float64(gib))
+					}
+					return fmt.Sprintf("%.0f MB", float64(n)/float64(mib))
+				}
+				freePct := float64(freeB) * 100.0 / float64(totalB)
+				low := freeB < 2*gib || (freePct < 10.0 && freeB < 20*gib)
+				lowSuffix := ""
+				if low {
+					lowSuffix = " (low)"
+				}
+				diskStr = fmt.Sprintf(" state.db %s; %s free of %s%s.", fmtSize(uint64(max(dbBytes, 0))), fmtSize(freeB), fmtSize(totalB), lowSuffix)
+			}
+		}
+		return fmt.Sprintf("Auto-prune is %s (%s), retention %d days.%s Usage: /autoprune on | off | later", stateStr, chosen, retentionDays, diskStr)
+	}
 	if arg == "" || arg == "status" {
-		// Upstream hermes_cli/prune_advisor.py:353-376.
-		s.show(ctx, fmt.Sprintf("Auto-prune is %s (%s), retention %d days. Usage: /autoprune on | off | later", stateStr, chosen, retentionDays))
+		s.show(ctx, formatAutopruneStatus())
 		return nil
 	}
 	switch arg {
@@ -1441,7 +1474,7 @@ func (s *state) cmdAutoprune(ctx sdk.Context, args string) error {
 		s.show(ctx, "OK, I'll ask again in a week if the disk is still low.")
 		return nil
 	default:
-		s.show(ctx, fmt.Sprintf("Auto-prune is %s (%s), retention %d days. Usage: /autoprune on | off | later", stateStr, chosen, retentionDays))
+		s.show(ctx, formatAutopruneStatus())
 		return nil
 	}
 }

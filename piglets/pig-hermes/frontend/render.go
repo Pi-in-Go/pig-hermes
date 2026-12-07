@@ -2018,7 +2018,10 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		nodeID := s.mainNodes[i].id
 		if md, ok := s.mainNodes[i].node.(fe.MarkdownText); ok && md.Role == fe.RoleUser {
 			if hasUserTurn {
-				transcript = append(transcript, " "+fg(p.border, "───"), "")
+				for len(transcript) > 0 && transcript[len(transcript)-1] == "" {
+					transcript = transcript[:len(transcript)-1]
+				}
+				transcript = append(transcript, "", " "+fg(p.border, "───"), "")
 			}
 			hasUserTurn = true
 		}

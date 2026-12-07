@@ -1,6 +1,6 @@
 # pig-hermes Parity Scoreboard
 
-**Total: 66 / 112 identical**
+**Total: 67 / 120 identical**
 
 | Scenario | Keys / Trigger | Size | Diff lines | Identical |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@
 | `cmd_insights` | `/insights` | 122x40 | 4 | no |
 | `cmd_toolsets` | `/toolsets` | 122x40 | 78 | no |
 | `cmd_skills` | `/skills` | 122x40 | 0 | yes |
-| `cmd_bundles` | `/bundles` | 122x40 | 26 | no |
+| `cmd_bundles` | `/bundles` | 122x40 | 0 | yes |
 | `cmd_memory` | `/memory` | 122x40 | 68 | no |
 | `cmd_plugins` | `/plugins` | 122x40 | 6 | no |
 | `cmd_platforms` | `/platforms` | 122x40 | 50 | no |
@@ -59,7 +59,7 @@
 | `cmd_focus` | `/focus` | 122x40 | 0 | yes |
 | `cmd_footer` | `/footer` | 122x40 | 0 | yes |
 | `cmd_busy` | `/busy` | 122x40 | 0 | yes |
-| `cmd_autoprune` | `/autoprune` | 122x40 | 60 | no |
+| `cmd_autoprune` | `/autoprune` | 122x40 | 6 | no |
 | `cmd_indicator` | `/indicator` | 122x40 | 0 | yes |
 | `cmd_voice` | `/voice` | 122x40 | 68 | no |
 | `cmd_wake` | `/wake` | 122x40 | 4 | no |
@@ -116,14 +116,23 @@
 | `cmd_indicator_status` | `/indicator status` | 122x40 | 0 | yes |
 | `picker_model_closed` | `/model` + Enter + Esc | 122x40 | 4 | no |
 | `picker_sessions_closed` | `/sessions` + Enter + Esc | 122x40 | 0 | yes |
+| `cmd_battery_status` | `/battery status` | 122x40 | 2 | no |
+| `cmd_reasoning_status` | `/reasoning status` | 122x40 | 12 | no |
+| `cmd_statusbar_status` | `/statusbar status` | 122x40 | 64 | no |
+| `cmd_verbose_status` | `/verbose status` | 122x40 | 68 | no |
+| `cmd_yolo_status` | `/yolo status` | 122x40 | 70 | no |
+| `cmd_autoprune_status` | `/autoprune status` | 122x40 | 40 | no |
+| `cmd_queue_list` | `/queue list` | 122x40 | 46 | no |
+| `cmd_skin_status` | `/skin status` | 122x40 | 72 | no |
 
-## Intended Differences (Implemented in pig-hermes; Upstream Shared Gateway Returns 'not available on the shared gateway yet')
+## Intended Differences
 
-- `/worktree`: creates, lists, switches, and removes isolated git worktrees for the session (`surface/slash_commands_parity.go`).
-- `/snapshot`: saves, lists, and restores named workspace/session snapshots (`surface/slash_commands_extended.go`).
-- `/import`: imports an exported Hermes session JSON/Markdown transcript into the active session (`surface/journey_export_import.go`).
-- `/export`: exports the current session transcript to JSON or Markdown (`surface/journey_export_import.go`).
-- `/pet`: toggles and selects the Hermes Petdex companion in the status chrome (`surface/slash_commands_extended.go`).
+- `/worktree`: creates, lists, switches, and removes isolated git worktrees for the session (`surface/slash_commands_parity.go`); upstream shared gateway returns 'not available on the shared gateway yet'.
+- `/snapshot`: saves, lists, and restores named workspace/session snapshots (`surface/slash_commands_extended.go`); upstream shared gateway returns 'not available on the shared gateway yet'.
+- `/import`: imports an exported Hermes session JSON/Markdown transcript into the active session (`surface/journey_export_import.go`); upstream shared gateway returns 'not available on the shared gateway yet'.
+- `/export`: exports the current session transcript to JSON or Markdown (`surface/journey_export_import.go`); upstream shared gateway returns 'not available on the shared gateway yet'.
+- `/pet`: toggles and selects the Hermes Petdex companion in the status chrome (`surface/slash_commands_extended.go`); upstream shared gateway returns 'not available on the shared gateway yet'.
+- `picker_tools` (`/tools`): groups and labels pig-hermes's own live tool catalogue using upstream's layout (`overlays_native.go`); differs only because the piglet's real tool catalogue differs from upstream's.
 
 ## Scripted Model Turns (Clean Synthetic HOME + Local OpenAI SSE Stub)
 
@@ -132,15 +141,22 @@
 | `full_turn_122x40` | 14 | no |  |
 | `full_turn_100x30` | 6 | no |  |
 | `full_turn_80x24` | 4 | no |  |
-| `mid_turn_122x40_mid` | 10 | no |  |
+| `mid_turn_122x40_mid` | 6 | no |  |
 | `mid_turn_122x40` | 6 | no |  |
-| `approval_turn_122x40` | 12 | no |  |
-| `clarify_turn_122x40` | 10 | no |  |
-| `failing_cmd_122x40` | 12 | no |  |
+| `approval_turn_122x40` | 8 | no |  |
+| `clarify_turn_122x40` | 6 | no |  |
+| `failing_cmd_122x40` | 8 | no |  |
 | `long_output_122x40` | 8 | no |  |
 | `multi_patch_122x40` | 26 | no |  |
 | `interrupt_turn_122x40` | 8 | no |  |
-| `second_turn_122x40` | 12 | no |  |
+| `second_turn_122x40` | 8 | no |  |
 | `image_turn_122x40` | 12 | no | stub image part received: upstream=True, piglet=True |
+| `approval_once_122x40` | 6 | no |  |
+| `approval_session_122x40` | 6 | no |  |
+| `approval_deny_122x40` | 8 | no |  |
+| `approval_tell_122x40` | 16 | no |  |
+| `approval_multi_tool_122x40` | 12 | no |  |
+| `clarify_select_122x40` | 40 | no |  |
+| `clarify_cancel_122x40` | 24 | no |  |
 
-**Scripted Turns Total: 0 / 13 identical**
+**Scripted Turns Total: 0 / 20 identical**
