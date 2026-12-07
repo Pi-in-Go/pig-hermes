@@ -1716,8 +1716,18 @@ func renderUpstreamInlineDiff(diffPath, diffText string, width int, p palette) [
 	if fromPath != "" || toPath != "" {
 		hdr := fromPath + " → " + toPath
 		if visibleWidth(hdr) > avail && fromPath != "" && toPath != "" {
-			out = append(out, " "+fg(p.border, "┊")+"    "+fg(p.text, truncatePlain(fromPath+" →", avail)))
-			out = append(out, "      "+fg(p.text, truncatePlain(toPath, avail)))
+			// Upstream markdown.tsx:837 renders `<Text>{l}</Text>` which wraps long
+			// diff header lines across rows instead of clipping mid-path.
+			for i, wl := range wrapPlainWords(fromPath+" →", avail) {
+				if i == 0 {
+					out = append(out, " "+fg(p.border, "┊")+"    "+fg(p.text, wl))
+				} else {
+					out = append(out, "      "+fg(p.text, wl))
+				}
+			}
+			for _, wl := range wrapPlainWords(toPath, avail) {
+				out = append(out, "      "+fg(p.text, wl))
+			}
 		} else {
 			out = append(out, " "+fg(p.border, "┊")+"    "+fg(p.text, truncatePlain(hdr, avail)))
 		}

@@ -721,6 +721,8 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 			if instruction == "" {
 				return guardOutcome{}, fmt.Errorf("BLOCKED by user: do not run this command (%s)", reason)
 			}
+			// Upstream ui-tui/src/i18n/en/slashCmd/core.ts:161 (`steer queued — arrives after next tool call: "<preview>"`).
+			_ = ctx.SendMessage("hermes-surface", fmt.Sprintf("steer queued — arrives after next tool call: %q", instruction), true, sdk.SendMessageOptions{})
 			return guardOutcome{}, fmt.Errorf("BLOCKED by user: %s", instruction)
 		default:
 			return guardOutcome{}, fmt.Errorf("dangerous command (%s) denied by user", reason)

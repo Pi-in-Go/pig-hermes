@@ -126,6 +126,24 @@ var caduceusBrailleArt = []string{
 	"⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀",
 }
 
+// Upstream ares skin hero art (hermes_cli/skin_engine.py:126-139).
+var aresHeroArt = []string{
+	"⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣤⣤⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣿⠟⠻⣿⣦⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⠀⣠⣾⡿⠋⠀⠀⠀⠙⢿⣷⣄⠀⠀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⢀⣾⡿⠋⠀⠀⢠⡄⠀⠀⠙⢿⣷⡀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⣰⣿⠟⠀⠀⠀⣰⣿⣿⣆⠀⠀⠀⠻⣿⣆⠀⠀⠀⠀",
+	"⠀⠀⠀⢰⣿⠏⠀⠀⢀⣾⡿⠉⢿⣷⡀⠀⠀⠹⣿⡆⠀⠀⠀",
+	"⠀⠀⠀⣿⡟⠀⠀⣠⣿⠟⠀⠀⠀⠻⣿⣄⠀⠀⢻⣿⠀⠀⠀",
+	"⠀⠀⠀⣿⡇⠀⠀⠙⠋⠀⠀⚔⠀⠀⠙⠋⠀⠀⢸⣿⠀⠀⠀",
+	"⠀⠀⠀⢿⣧⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⡿⠀⠀⠀",
+	"⠀⠀⠀⠘⢿⣷⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣾⡿⠃⠀⠀⠀",
+	"⠀⠀⠀⠀⠈⠻⣿⣷⣦⣤⣀⣀⣤⣤⣶⣿⠿⠋⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⠀⠉⠛⠿⠿⠿⠿⠛⠉⠀⠀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⚔⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀",
+	"⠀⠀⠀⠀⠀⠀⠀⠀war god online⠀⠀⠀⠀⠀⠀⠀⠀",
+}
+
 // Upstream CADUC_GRADIENT: 0=primary, 1=accent, 2=border, 3=muted.
 var caduceusGradient = [15]int{2, 2, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3}
 
@@ -403,8 +421,15 @@ func renderUpstreamSessionPanel(
 	// w = wide ? cols - leftW - 14 : cols - 12
 	// Box has borderStyle="round" paddingX={2} paddingY={1}:
 	// outer box width = (wide ? leftW + 2 + w : w) + 6 = cols - 2 (at 120 cols -> 118, matching upstream's 118!).
+	skinName := ""
+	if welcome != nil {
+		skinName = strings.ToLower(strings.TrimSpace(welcome.Skin))
+	}
 	cols := max(20, width)
 	artW := 30
+	if skinName == "ares" {
+		artW = 28
+	}
 	leftW := min(artW+4, cols*4/10)
 	wide := cols >= 90 && leftW+40 < cols
 	rightW := max(20, cols-10)
@@ -416,6 +441,8 @@ func renderUpstreamSessionPanel(
 	brandTitle := "PiG-Hermes"
 	if isOMH {
 		brandTitle = "Oh-My-Hermes PiG"
+	} else if skinName == "ares" {
+		brandTitle = "Ares Agent"
 	}
 	ver := strings.TrimSpace(appVersion)
 	if welcome != nil && strings.TrimSpace(welcome.Version) != "" {
@@ -535,9 +562,16 @@ func renderUpstreamSessionPanel(
 	if wide {
 		gradPalette := [4]string{goldPrimary, goldAccent, bronzeEdge, mutedGold}
 		var leftCol []string
-		for i, artLine := range caduceusBrailleArt {
-			c := gradPalette[caduceusGradient[i]]
-			leftCol = append(leftCol, fg(c, artLine))
+		if skinName == "ares" {
+			aresColors := [14]string{"#9F1C1C", "#9F1C1C", "#C7A96B", "#C7A96B", "#DD4A3A", "#DD4A3A", "#9F1C1C", "#9F1C1C", "#6B1717", "#6B1717", "#C7A96B", "#C7A96B", "#DD4A3A", "#6B1717"}
+			for i, artLine := range aresHeroArt {
+				leftCol = append(leftCol, fg(aresColors[i], artLine))
+			}
+		} else {
+			for i, artLine := range caduceusBrailleArt {
+				c := gradPalette[caduceusGradient[i]]
+				leftCol = append(leftCol, fg(c, artLine))
+			}
 		}
 		modelDisp := model
 		if isModelUnconfigured(modelDisp) {

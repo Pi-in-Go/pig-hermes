@@ -130,10 +130,7 @@ func (s *state) cmdReasoning(ctx sdk.Context, args string) error {
 		arg = "medium"
 	}
 	if !isValidEffortWord(arg) {
-		s.show(ctx, fmt.Sprintf(
-			"Unknown argument: %s\nValid effort levels: %s\nValid display toggles: show, hide, on, off, full, clamp\nScope flags: --session (default), --global",
-			arg, strings.Join(canonicalEffortLadder, ", "),
-		))
+		s.show(ctx, "error: invalid_params")
 		return nil
 	}
 
