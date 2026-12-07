@@ -593,13 +593,17 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops := host.ApplyOps(fe.Op{
 		Kind:   fe.Insert,
 		Region: fe.RegionOverlay,
-		ID:     "ov.pager",
+		ID:     "overlay.pager",
 		Index:  0,
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("pager", pager), Anchor: "center"},
 	})
 	assertNoHermesMarkers(t, ops)
-	if len(terntest.NodesByKind(ops, tern.KindButton)) != 0 {
-		t.Fatalf("pager overlay must not emit inert buttons")
+	if len(terntest.NodesByRole(ops, "hermes.overlay.confirm")) != 0 {
+		t.Fatalf("pager overlay must not emit Confirm button (Enter pages down, not confirm)")
+	}
+	pagerClose := terntest.NodesByRole(ops, "hermes.overlay.close")
+	if len(pagerClose) != 1 {
+		t.Fatalf("expected 1 Close button on pager overlay, got %d", len(pagerClose))
 	}
 	if d := terntest.NodesByRole(ops, "hermes.overlay.pager.diff"); len(d) != 1 || d[0]["k"] != tern.KindDiff {
 		t.Fatalf("expected diff[hermes.overlay.pager.diff], got %#v", d)
@@ -609,7 +613,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Update,
 		Region: fe.RegionOverlay,
-		ID:     "ov.pager",
+		ID:     "overlay.pager",
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("pager", pager), Anchor: "center"},
 	})
 	assertNoHermesMarkers(t, ops)
@@ -617,8 +621,15 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	if !strings.Contains(string(rawPager), "lines 3-6 of 8") || !strings.Contains(string(rawPager), "+new1") {
 		t.Fatalf("expected updated pager slice lines 3-6, got %s", string(rawPager))
 	}
+	closeID, _ := pagerClose[0]["id"].(string)
+	host.Event(`{"ev":"action","sf":"pig","id":"` + closeID + `","act":"click"}`)
+	host.Sync()
+	acts := host.Actions()
+	if len(acts) != 1 || acts[0].Node != "overlay.pager" || acts[0].Kind != fe.Dismiss || acts[0].Item != "" {
+		t.Fatalf("pager Close Actions = %#v, want Dismiss on overlay.pager", acts)
+	}
 	assertKeyPassesThrough("\x1b")
-	ops = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "ov.pager"})
+	ops = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "overlay.pager"})
 	hasEditorFocus := false
 	for _, op := range ops {
 		if arr, ok := op.([]any); ok && len(arr) >= 2 && arr[0] == "focus" && arr[1] == "dock.editor" {
@@ -642,20 +653,28 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Insert,
 		Region: fe.RegionOverlay,
-		ID:     "ov.model",
+		ID:     "overlay.model",
 		Index:  0,
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("model_picker", mp), Anchor: "center"},
 	})
 	assertNoHermesMarkers(t, ops)
-	if len(terntest.NodesByKind(ops, tern.KindButton)) != 0 {
-		t.Fatalf("model picker overlay must not emit inert buttons")
+	mpConfirm := terntest.NodesByRole(ops, "hermes.overlay.confirm")
+	if len(mpConfirm) != 1 || len(terntest.NodesByRole(ops, "hermes.overlay.close")) != 1 {
+		t.Fatalf("model picker step 1 should have Confirm + Close buttons")
+	}
+	mpConfirmID, _ := mpConfirm[0]["id"].(string)
+	host.Event(`{"ev":"action","sf":"pig","id":"` + mpConfirmID + `","act":"click"}`)
+	host.Sync()
+	acts = host.Actions()
+	if len(acts) != 2 || acts[1].Node != "overlay.model" || acts[1].Kind != fe.Choose || acts[1].Item != "" {
+		t.Fatalf("model picker Confirm Actions = %#v, want empty-item Choose on overlay.model", acts)
 	}
 	assertKeyPassesThrough("\x1b[B") // Down arrow
 	mp.ProviderIdx = 1
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Update,
 		Region: fe.RegionOverlay,
-		ID:     "ov.model",
+		ID:     "overlay.model",
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("model_picker", mp), Anchor: "center"},
 	})
 	assertNoHermesMarkers(t, ops)
@@ -671,7 +690,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Update,
 		Region: fe.RegionOverlay,
-		ID:     "ov.model",
+		ID:     "overlay.model",
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("model_picker", mp), Anchor: "center"},
 	})
 	assertNoHermesMarkers(t, ops)
@@ -680,7 +699,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 		t.Fatalf("expected step 2/3 head and gpt-5.3, got %s", string(rawMP2))
 	}
 	assertKeyPassesThrough("\x1b")
-	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "ov.model"})
+	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "overlay.model"})
 
 	// 3. Sessions overlay: ↓ moves Selected, 'd' marks ConfirmDel, Esc closes.
 	sess := hermesSessionsOverlayData{
@@ -695,7 +714,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Insert,
 		Region: fe.RegionOverlay,
-		ID:     "ov.sessions",
+		ID:     "overlay.sessions",
 		Index:  0,
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("sessions", sess), Anchor: "center"},
 	})
@@ -707,7 +726,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Update,
 		Region: fe.RegionOverlay,
-		ID:     "ov.sessions",
+		ID:     "overlay.sessions",
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("sessions", sess), Anchor: "center"},
 	})
 	assertNoHermesMarkers(t, ops)
@@ -716,7 +735,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 		t.Fatalf("expected delete confirmation in sessions mirror, got %s", string(rawSess))
 	}
 	assertKeyPassesThrough("\x1b")
-	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "ov.sessions"})
+	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "overlay.sessions"})
 
 	// 4. Skills Hub overlay: Enter advances category -> skill, Esc closes.
 	sk := hermesSkillsHubOverlayData{
@@ -728,7 +747,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Insert,
 		Region: fe.RegionOverlay,
-		ID:     "ov.skills",
+		ID:     "overlay.skills",
 		Index:  0,
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("skills_hub", sk), Anchor: "center"},
 	})
@@ -741,7 +760,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Update,
 		Region: fe.RegionOverlay,
-		ID:     "ov.skills",
+		ID:     "overlay.skills",
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("skills_hub", sk), Anchor: "center"},
 	})
 	assertNoHermesMarkers(t, ops)
@@ -749,14 +768,27 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	if !strings.Contains(string(rawSK), `"selected":"1"`) || !strings.Contains(string(rawSK), "▸ 2. refactor") {
 		t.Fatalf("expected skills list selected=1 and ▸ 2. refactor, got %s", string(rawSK))
 	}
+	// In skills actions stage, Enter goes back (not confirm), so Confirm button is omitted.
+	sk.Stage = "actions"
+	sk.SkillName = "refactor"
+	ops = host.ApplyOps(fe.Op{
+		Kind:   fe.Update,
+		Region: fe.RegionOverlay,
+		ID:     "overlay.skills",
+		Node:   fe.Overlay{Lines: encodeTestOverlayB64("skills_hub", sk), Anchor: "center"},
+	})
+	assertNoHermesMarkers(t, ops)
+	if len(terntest.NodesByRole(ops, "hermes.overlay.confirm")) != 0 {
+		t.Fatalf("skills actions stage must omit Confirm button")
+	}
 	assertKeyPassesThrough("\x1b")
-	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "ov.skills"})
+	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "overlay.skills"})
 
 	// 5. Unknown __HERMES_OVERLAY__ kind renders decoded read-only overlay with Esc hint (no raw markers).
 	ops = host.ApplyOps(fe.Op{
 		Kind:   fe.Insert,
 		Region: fe.RegionOverlay,
-		ID:     "ov.unknown",
+		ID:     "overlay.unknown",
 		Index:  0,
 		Node:   fe.Overlay{Lines: encodeTestOverlayB64("future_panel", map[string]string{"note": "hello"}), Anchor: "center"},
 	})
@@ -764,7 +796,7 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 	if dec := terntest.NodesByRole(ops, "hermes.overlay.decoded"); len(dec) != 1 || dec[0]["k"] != tern.KindOverlay {
 		t.Fatalf("expected overlay[hermes.overlay.decoded], got %#v", dec)
 	}
-	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "ov.unknown"})
+	_ = host.ApplyOps(fe.Op{Kind: fe.Remove, Region: fe.RegionOverlay, ID: "overlay.unknown"})
 
 	// No inert Env.Act calls may have been ignored by the host.
 	if ignored := host.IgnoredActions(); len(ignored) != 0 {

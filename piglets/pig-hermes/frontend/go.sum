@@ -6,6 +6,8 @@ github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend v0.0.0-20261207113700-2
 github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend v0.0.0-20261207113700-2d9bf2591c55/go.mod h1:w83NugnlJrkUHlAzYfl/InNUMnfbG4xMT1+nGiikReI=
 github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend v0.0.0-20261207115307-757f3c72686f h1:OhHG6/9tFo6HJgs67gtcDS/yBEVY4H7FCJxOQU9QSvQ=
 github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend v0.0.0-20261207115307-757f3c72686f/go.mod h1:w83NugnlJrkUHlAzYfl/InNUMnfbG4xMT1+nGiikReI=
+github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend v0.0.0-20261207131459-4613f950066d h1:zuHUoaJ6B+6ALwOq2+Esxs8P91plLQ53pKwB5Viqw7Q=
+github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend v0.0.0-20261207131459-4613f950066d/go.mod h1:TvBSz2a3yMpd2iLhFKcWL1ygRwkGmNaJT36/zzKUZBA=
 github.com/stencil-hq/tern-sdk/go/tern v0.2.1-0.20261123044329-25444b122bfb h1:qJojsxqQN3lmGaVrUR1i/sfkxOgE2NpSK+V2hVGsrSc=
 github.com/stencil-hq/tern-sdk/go/tern v0.2.1-0.20261123044329-25444b122bfb/go.mod h1:A/gAtHLX+wy4UO7jMTOvmo6HrviXmCoYav0P9q+tFro=
 golang.org/x/sys v0.48.0 h1:bbX/i/6MgT9BVLM9RT1thmxL04yeTAhbEz4SyadbXoo=

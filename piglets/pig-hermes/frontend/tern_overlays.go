@@ -251,10 +251,57 @@ func hermesOverlayMapper(ctx ternfe.OverlayContext) (tern.Element, bool) {
 	}
 }
 
-func hermesOverlayHintFoot(hint string) tern.Element {
-	return ui.Text{
+func hermesOverlayFoot(ctx ternfe.OverlayContext, hint, confirmLabel, dismissLabel string) tern.Element {
+	var btns []tern.Element
+	if confirmLabel != "" && ctx.Confirm != nil && !ctx.Overlay.NonCapturing {
+		confirm := ctx.Confirm
+		btns = append(btns, ui.Button{
+			Common: ui.Common{
+				Key:     "confirm",
+				Role:    "hermes.overlay.confirm",
+				OnClick: func(*tern.Action) { confirm() },
+			},
+			Text: confirmLabel,
+			Keys: []string{"enter"},
+			Size: ui.SizeSM,
+		})
+	}
+	if ctx.Dismiss != nil && !ctx.Overlay.NonCapturing {
+		if dismissLabel == "" {
+			dismissLabel = "Close"
+		}
+		dismiss := ctx.Dismiss
+		btns = append(btns, ui.Button{
+			Common: ui.Common{
+				Key:     "close",
+				Role:    "hermes.overlay.close",
+				OnClick: func(*tern.Action) { dismiss() },
+			},
+			Text:    dismissLabel,
+			Keys:    []string{"escape"},
+			Variant: ui.ButtonQuiet,
+			Size:    ui.SizeSM,
+		})
+	}
+	hintEl := ui.Text{
 		Common: ui.Common{Key: "hint", Role: "hermes.overlay.hint"},
 		Spans:  []ui.Span{{T: hint, S: "dim"}},
+	}
+	if len(btns) == 0 {
+		return hintEl
+	}
+	return ui.Row{
+		Common:  ui.Common{Key: "foot"},
+		Align:   ui.AlignCenter,
+		Justify: ui.JustifyBetween,
+		Children: []tern.Element{
+			hintEl,
+			ui.Row{
+				Common:   ui.Common{Key: "btns"},
+				Gap:      ui.GapSM,
+				Children: btns,
+			},
+		},
 	}
 }
 
@@ -332,18 +379,20 @@ func buildHermesPagerOverlay(ctx ternfe.OverlayContext, d hermesPagerOverlayData
 				Bar:      ui.BarAuto,
 				Children: []tern.Element{content},
 			},
+			hermesOverlayFoot(ctx, hint, "", "Close"),
 		},
-		Foot: hermesOverlayHintFoot(hint),
 	}
 }
 
 func buildHermesModelPickerOverlay(ctx ternfe.OverlayContext, d hermesModelPickerOverlayData) tern.Element {
 	var (
-		head  string
-		meta  string
-		items []tern.Element
-		selID string
-		hint  string
+		head         string
+		meta         string
+		items        []tern.Element
+		selID        string
+		hint         string
+		confirmLabel string
+		dismissLabel string
 	)
 	appendMeta := func(part string) {
 		if part == "" {
@@ -363,6 +412,8 @@ func buildHermesModelPickerOverlay(ctx ternfe.OverlayContext, d hermesModelPicke
 			appendMeta("scope: global")
 		}
 		hint = "↑↓/jk select · Enter confirm · Ctrl+G global · Esc back · q close"
+		confirmLabel = "Confirm"
+		dismissLabel = "Back"
 		for i, label := range d.ReasoningRows {
 			key := strconv.Itoa(i)
 			prefix := "  "
@@ -385,6 +436,8 @@ func buildHermesModelPickerOverlay(ctx ternfe.OverlayContext, d hermesModelPicke
 			appendMeta("filter: " + d.Filter)
 		}
 		hint = "type filter · ↑↓ select · Enter next · Ctrl+G global · Esc back · q close"
+		confirmLabel = "Next"
+		dismissLabel = "Back"
 		for i, m := range d.Models {
 			key := strconv.Itoa(i)
 			prefix := "  "
@@ -414,6 +467,8 @@ func buildHermesModelPickerOverlay(ctx ternfe.OverlayContext, d hermesModelPicke
 			appendMeta("filter: " + d.Filter)
 		}
 		hint = "type filter · ↑↓ select · Enter open · Ctrl+G global · Esc/q close"
+		confirmLabel = "Open"
+		dismissLabel = "Close"
 		for i, p := range d.Providers {
 			key := strconv.Itoa(i)
 			prefix := "  "
@@ -472,8 +527,7 @@ func buildHermesModelPickerOverlay(ctx ternfe.OverlayContext, d hermesModelPicke
 		Size:     ui.SizeMD,
 		Head:     ui.T(head),
 		Meta:     ui.T(meta),
-		Children: body,
-		Foot:     hermesOverlayHintFoot(hint),
+		Children: append(body, hermesOverlayFoot(ctx, hint, confirmLabel, dismissLabel)),
 	}
 }
 
@@ -524,8 +578,10 @@ func buildHermesSessionsOverlay(ctx ternfe.OverlayContext, d hermesSessionsOverl
 	}
 
 	hint := "↑↓/jk select · Enter open · Ctrl+N new · d delete · Esc/q close"
+	confirmLabel := "Open"
 	if d.Selected == 0 {
 		hint = "type prompt · Enter start new · ↓ list · Esc close"
+		confirmLabel = "New session"
 	}
 
 	var body []tern.Element
@@ -549,18 +605,19 @@ func buildHermesSessionsOverlay(ctx ternfe.OverlayContext, d hermesSessionsOverl
 		Size:     ui.SizeLG,
 		Head:     ui.T("Sessions"),
 		Meta:     ui.T(fmt.Sprintf("%d live · %d resumable", d.LiveCount, d.ResumableCount)),
-		Children: body,
-		Foot:     hermesOverlayHintFoot(hint),
+		Children: append(body, hermesOverlayFoot(ctx, hint, confirmLabel, "Close")),
 	}
 }
 
 func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOverlayData) tern.Element {
 	var (
-		head  string
-		meta  string
-		body  []tern.Element
-		selID string
-		hint  string
+		head         string
+		meta         string
+		body         []tern.Element
+		selID        string
+		hint         string
+		confirmLabel string
+		dismissLabel string
 	)
 	if d.Err != "" {
 		body = append(body, ui.Text{
@@ -574,6 +631,7 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 		head = "Skill: " + d.SkillName
 		meta = d.SkillPath
 		hint = "i read SKILL.md · x inspect · Esc/Enter back · q close"
+		dismissLabel = "Back"
 		if d.SkillDesc != "" {
 			body = append(body, ui.Text{
 				Common: ui.Common{Key: "desc"},
@@ -597,6 +655,8 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 		head = "Skills Hub · " + d.SelectedCat
 		meta = fmt.Sprintf("%d skills", len(d.Skills))
 		hint = "↑↓/jk select · Enter open · Esc/Backspace back · q close"
+		confirmLabel = "Open"
+		dismissLabel = "Back"
 		items := make([]tern.Element, 0, len(d.Skills))
 		for i, sk := range d.Skills {
 			key := strconv.Itoa(i)
@@ -620,6 +680,8 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 		head = "Skills Hub"
 		meta = "select a category"
 		hint = "↑↓/jk select · Enter open · Esc/q close"
+		confirmLabel = "Open"
+		dismissLabel = "Close"
 		items := make([]tern.Element, 0, len(d.Categories))
 		for i, cat := range d.Categories {
 			key := strconv.Itoa(i)
@@ -653,8 +715,7 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 		Size:     ui.SizeMD,
 		Head:     ui.T(head),
 		Meta:     ui.T(meta),
-		Children: body,
-		Foot:     hermesOverlayHintFoot(hint),
+		Children: append(body, hermesOverlayFoot(ctx, hint, confirmLabel, dismissLabel)),
 	}
 }
 
@@ -681,7 +742,7 @@ func buildHermesFallbackDecodedOverlay(ctx ternfe.OverlayContext, kind, raw stri
 					},
 				},
 			},
+			hermesOverlayFoot(ctx, "Esc close", "", "Close"),
 		},
-		Foot: hermesOverlayHintFoot("Esc close"),
 	}
 }
