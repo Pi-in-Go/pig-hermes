@@ -367,7 +367,11 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 		if backend != "local" {
 			return errResult(fmt.Sprintf("terminal: background execution is not supported on %q backend (refusing silent local fallback)", backend)), nil
 		}
-		mp, err := s.registry.startWithOptions(command, workdir, scrubbedTerminalEnv(os.Environ()), startProcOptions{
+		bgEnv := scrubbedTerminalEnv(os.Environ())
+		for k, v := range plugins.ResolvePluginSessionEnv(context.Background(), safeSessionID(ctx), workdir) {
+			bgEnv = append(bgEnv, k+"="+v)
+		}
+		mp, err := s.registry.startWithOptions(command, workdir, bgEnv, startProcOptions{
 			pty:            ptyMode,
 			notifyComplete: notifyComplete,
 			watchPatterns:  watchPatterns,
@@ -925,7 +929,11 @@ func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfi
 	}
 
 	cmd := buildBackendExecCommand(execCtx, backend, bcfg, runCmd, workdir)
-	cmd.Env = scrubbedTerminalEnv(os.Environ())
+	fgEnv := scrubbedTerminalEnv(os.Environ())
+	for k, v := range plugins.ResolvePluginSessionEnv(execCtx, safeSessionID(ctx), workdir) {
+		fgEnv = append(fgEnv, k+"="+v)
+	}
+	cmd.Env = fgEnv
 	cmd.WaitDelay = 2 * time.Second
 	setProcGroup(cmd)
 	combined := newSyncBuffer(maxBufferedBytes)

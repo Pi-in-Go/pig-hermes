@@ -17,6 +17,7 @@ import (
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/pig-hermes/plugins"
 )
 
 const (
@@ -307,6 +308,24 @@ func DiscoverSkills(cwd string, p paths.ProfilePaths, cfg *config.Config) []Skil
 				byName[key] = sm
 				order = append(order, key)
 			}
+		}
+	}
+	// Merge skills dynamically registered by Python plugins (register_skill).
+	for _, psk := range plugins.RegisteredPluginSkills() {
+		key := strings.ToLower(psk.Name)
+		if key == "" {
+			continue
+		}
+		if _, exists := byName[key]; !exists {
+			byName[key] = SkillMeta{
+				Name:        psk.Name,
+				Description: psk.Description,
+				Category:    "plugin:" + psk.PluginKey,
+				Source:      "plugin",
+				FilePath:    psk.Path,
+				Dir:         filepath.Dir(psk.Path),
+			}
+			order = append(order, key)
 		}
 	}
 

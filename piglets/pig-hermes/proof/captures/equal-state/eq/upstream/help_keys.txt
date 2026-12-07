@@ -1,0 +1,40 @@
+
+ ██╗  ██╗███████╗██████╗ ███╗   ███╗███████╗███████╗       █████╗  ██████╗ ███████╗███╗   ██╗████████╗
+ ██║  ██║██╔════╝██╔══██╗████╗ ████║██╔════╝██╔════╝      ██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝
+ ███████║█████╗  ██████╔╝██╔████╔██║█████╗  ███████╗█████╗███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║
+ ██╔══██║██╔══╝  ██╔══██╗██║╚██╔╝██║██╔══╝  ╚════██║╚════╝██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║
+ ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║███████╗███████║      ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║
+ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝      ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝
+ ☤ Nous Research · Messenger of the Digital Gods
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                         Hermes Agent vunknown (2026.9.24)                          │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮                     │
+ │ ? quick help  ·  type /help for the full panel  ·  backspace to dismiss                      │                     │
+ │                                                                                              │                     │
+ │ Common commands                                                                              │                     │
+ │ /help           full list of commands + hotkeys                                              │                     │
+ │ /clear          start a new session                                                          │                     │
+ │ /resume         switch live or resume past sessions                                          │                     │
+ │ /details        control transcript detail level                                              │                     │
+ │ /copy           copy selection or last assistant message                                     │                     │
+ │ /quit           exit hermes                                                                  │                     │
+ │                                                                                              │                     │
+ │ Hotkeys                                                                                      │                     │
+ │ Cmd+C           copy selection                                                               │                     │
+ │ Ctrl+C          clear draft / interrupt / exit                                               │─────────────────────╯
+ │ Cmd+D           exit                                                                         │
+ │ Cmd+G / Alt+G   open $EDITOR (Alt+G fallback for VSCode/Cursor)                              │
+ │ Cmd+L           redraw / repaint                                                             │
+ │ Cmd+V / /paste  paste text; /paste attaches clipboard image                                  │
+ │ Esc Esc         discard draft (recall with ↑)                                                │
+ │ Esc Esc         empty composer, idle: Esc then Esc browses earlier prompts to edit (/rewind) │
+ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ ─ ready │ gpt 5.6 luna │ 21s │ voice off │ 1 session                                                             ─ ~/tmp
+ ❯ ?

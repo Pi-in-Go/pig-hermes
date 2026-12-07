@@ -56,3 +56,4 @@ settings:
   autocompleteStyle: modern
   autocompleteMaxVisible: 16
   clearOnStart: true
+  theme: hermes-default

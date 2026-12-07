@@ -284,7 +284,7 @@ func TestHelpHintBoxAndStartupResourcePanel(t *testing.T) {
 	if !strings.Contains(plain, "╭── ☤ Session Context") || !strings.Contains(plain, "AGENTS.md") {
 		t.Fatalf("expected rounded Session Context welcome panel, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "? quick help") || !strings.Contains(plain, "Common commands") || !strings.Contains(plain, "/skills") {
+	if !strings.Contains(plain, "? quick help") || !strings.Contains(plain, "Common commands") || !strings.Contains(plain, "/details") {
 		t.Fatalf("expected rounded ? HelpHint box above composer, got:\n%s", plain)
 	}
 	if strings.LastIndex(plain, "╰") > strings.LastIndex(plain, "❯ ?") {

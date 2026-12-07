@@ -19,9 +19,12 @@ import (
 	"time"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/binutil"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 const (
@@ -61,12 +64,51 @@ type wirePromptSectionDef struct {
 	Content  string `json:"content"`
 }
 
+type wireApprovalTransportDef struct {
+	Name string `json:"name"`
+}
+
+type wireSkillDef struct {
+	Name        string         `json:"name"`
+	Path        string         `json:"path"`
+	Description string         `json:"description"`
+	Frontmatter map[string]any `json:"frontmatter"`
+}
+
+type wireRPCDef struct {
+	Name string `json:"name"`
+}
+
+type wireSessionEnvDef struct {
+	RefID string   `json:"ref_id"`
+	Names []string `json:"names"`
+}
+
+type wireIdleTaskDef struct {
+	Name          string  `json:"name"`
+	IntervalHours float64 `json:"interval_hours"`
+	MinIdleHours  float64 `json:"min_idle_hours"`
+}
+
+type wireCLICommandDef struct {
+	Name        string `json:"name"`
+	Help        string `json:"help"`
+	Description string `json:"description"`
+}
+
 type wireLoadResult struct {
-	Key            string                 `json:"key"`
-	Tools          []wireToolDef          `json:"tools"`
-	Hooks          []wireHookDef          `json:"hooks"`
-	Commands       []wireCommandDef       `json:"commands"`
-	PromptSections []wirePromptSectionDef `json:"prompt_sections"`
+	Key                string                     `json:"key"`
+	Tools              []wireToolDef              `json:"tools"`
+	Hooks              []wireHookDef              `json:"hooks"`
+	Commands           []wireCommandDef           `json:"commands"`
+	PromptSections     []wirePromptSectionDef     `json:"prompt_sections"`
+	ApprovalTransports []wireApprovalTransportDef `json:"approval_transports"`
+	Skills             []wireSkillDef             `json:"skills"`
+	RPCs               []wireRPCDef               `json:"rpcs"`
+	RedactionPatterns  []string                   `json:"redaction_patterns"`
+	SessionEnvs        []wireSessionEnvDef        `json:"session_envs"`
+	IdleTasks          []wireIdleTaskDef          `json:"idle_tasks"`
+	CLICommands        []wireCLICommandDef        `json:"cli_commands"`
 }
 
 type rpcRequest struct {
@@ -399,8 +441,30 @@ func RegisterWithManager(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.C
 	mgr := NewManager(p, cfg, cwd)
 	mgr.loadAndRegister(ext)
 	registerSlashCommand(ext, mgr)
-
+	RegisterShellHooks(ext, p, cfg)
+	ext.OnEvent(sdk.EventAgentEnd, func(_ sdk.Context, _ map[string]any) (any, error) {
+		TouchActivity()
+		return nil, nil
+	})
+	idleStop := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-idleStop:
+				return
+			case now := <-ticker.C:
+				RunDueIdleTasks(context.Background(), now)
+			}
+		}
+	}()
 	ext.OnSessionShutdown(func(_ sdk.Context, _ map[string]any) (any, error) {
+		select {
+		case <-idleStop:
+		default:
+			close(idleStop)
+		}
 		mgr.Shutdown()
 		return nil, nil
 	})
@@ -609,6 +673,135 @@ func (m *Manager) loadPythonPlugin(ext *sdk.Extension, pythonBin string, info Pl
 				}
 				return nil
 			},
+		})
+	}
+
+	// 1. Plugin approval transports -> RegisterApprovalTransport.
+	for _, at := range loaded.ApprovalTransports {
+		tname := strings.TrimSpace(at.Name)
+		if tname == "" {
+			continue
+		}
+		worker := w
+		RegisterApprovalTransport(tname, func(callCtx context.Context, req ApprovalRequest) (string, error) {
+			if callCtx == nil {
+				callCtx = context.Background()
+			}
+			tctx, cancel := context.WithTimeout(callCtx, defaultCallTimeout)
+			defer cancel()
+			raw, err := worker.Call(tctx, "call_approval_transport", map[string]any{
+				"name":    tname,
+				"request": req,
+			})
+			if err != nil {
+				return "", err
+			}
+			var res struct {
+				Choice string `json:"choice"`
+			}
+			if err := json.Unmarshal(raw, &res); err != nil {
+				return "", err
+			}
+			return strings.TrimSpace(res.Choice), nil
+		})
+	}
+
+	// 2. Plugin skills -> global registry + system prompt section.
+	if len(loaded.Skills) > 0 {
+		var regSkills []RegisteredSkill
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "Plugin %s skills:\n", key)
+		for _, sk := range loaded.Skills {
+			if strings.TrimSpace(sk.Name) == "" {
+				continue
+			}
+			regSkills = append(regSkills, RegisteredSkill{
+				PluginKey:   key,
+				Name:        sk.Name,
+				Path:        sk.Path,
+				Description: sk.Description,
+			})
+			if sk.Description != "" {
+				fmt.Fprintf(&sb, "- %s (%s): %s\n", sk.Name, sk.Path, sk.Description)
+			} else {
+				fmt.Fprintf(&sb, "- %s (%s)\n", sk.Name, sk.Path)
+			}
+		}
+		registerPluginSkills(key, regSkills)
+		secName := SanitizeSectionName(key + "_registered_skills")
+		content := strings.TrimSpace(sb.String())
+		if content != "" {
+			ext.OnEvent(sdk.EventBeforeAgentStart, func(_ sdk.Context, data map[string]any) (any, error) {
+				if sections := extractPromptSections(data); sections != nil {
+					sections.Set(secName, content)
+				}
+				return nil, nil
+			})
+		}
+	}
+
+	// 3. Plugin RPCs -> global RPC registry + dispatchable via CallPluginRPC.
+	for _, r := range loaded.RPCs {
+		rname := strings.TrimSpace(r.Name)
+		if rname == "" {
+			continue
+		}
+		registerPluginRPC(rname, key, w)
+	}
+
+	// 4. Plugin redaction patterns -> safety.RegisterRedactionPatterns.
+	if len(loaded.RedactionPatterns) > 0 {
+		safety.RegisterRedactionPatterns("plugin:"+key, loaded.RedactionPatterns)
+	}
+
+	// 5. Plugin session env resolvers -> invoked by terminal/env via ResolvePluginSessionEnv.
+	for _, se := range loaded.SessionEnvs {
+		if strings.TrimSpace(se.RefID) == "" {
+			continue
+		}
+		registerPluginSessionEnv(key, w, se.RefID, se.Names)
+	}
+
+	// 6. Plugin idle tasks -> scheduled via RunDueIdleTasks & background idle ticker.
+	for _, it := range loaded.IdleTasks {
+		tname := strings.TrimSpace(it.Name)
+		if tname == "" {
+			continue
+		}
+		registerPluginIdleTask(key, w, tname, it.IntervalHours, it.MinIdleHours)
+	}
+
+	// 7. Plugin CLI commands -> cli.RegisterSubcommand.
+	for _, cc := range loaded.CLICommands {
+		cname := strings.TrimSpace(cc.Name)
+		if cname == "" {
+			continue
+		}
+		desc := strings.TrimSpace(cc.Description)
+		if desc == "" {
+			desc = strings.TrimSpace(cc.Help)
+		}
+		if desc == "" {
+			desc = fmt.Sprintf("Plugin %s CLI command", key)
+		}
+		worker := w
+		cli.RegisterSubcommand(cname, desc, func(env clihook.Env, args []string) int {
+			callCtx, cancel := context.WithTimeout(context.Background(), defaultCallTimeout)
+			defer cancel()
+			raw, err := worker.Call(callCtx, "call_cli_command", map[string]any{
+				"name": cname,
+				"args": args,
+			})
+			if err != nil {
+				if env.Stderr != nil {
+					fmt.Fprintf(env.Stderr, "plugin command %s failed: %v\n", cname, err)
+				}
+				return 1
+			}
+			if text := extractRPCResultString(raw); text != "" && env.Stdout != nil {
+				fmt.Fprintln(env.Stdout, text)
+			}
+			return 0
 		})
 	}
 

@@ -1,0 +1,40 @@
+ ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║███████╗███████║      ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║                      │
+ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝      ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝                      │
+ ☤ Nous Research · Messenger of the Digital Gods                                                                         │
+                                                                                                                         │
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮  ┃
+ │                                                                                                                    │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                         Hermes Agent vunknown (2026.9.24)                          │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │  ┃
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  ┃
+ │  gpt-5.6-luna · Nous Research        19 tools · 43 skills · /help for commands                                     │  ┃
+ │  /Users/kinsy/tmp                                                                                                  │  ┃
+ │  Session: e9a98c05                                                                                                 │  ┃
+ ╔══════════════════════════════════════════════════════════════════════════════════════╗                             │  ┃
+ ║                                                                                      ║─────────────────────────────╯  ┃
+ ║                                        Status                                        ║                                ┃
+ ║                                                                                      ║                                ┃
+ ║  Hermes TUI Status                                                                   ║                                ┃
+ ║  Session ID: local-e9a98c05edfdc1cf84147f5af7ad976c89ea10d491f5cad0d30f5e1e30bd85e6  ║                                ┃
+ ║  Path: /private/tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/hermes-up            ║                                ┃
+ ║  Model: gpt-5.6-luna (openai-codex)                                                  ║                                ┃
+ ║  Created: 2026-12-06 20:16                                                           ║                                ┃
+ ║  Last Activity: 2026-12-06 20:16                                                     ║                                ┃
+ ║  Tokens: 0                                                                           ║                                ┃
+ ║  Agent Running: No                                                                   ║                                ┃
+ ║                                                                                      ║                                ┃
+ ║  end · ↑↓/jk · b/PgUp back · g top · Esc/q close (9 lines)                           ║
+ ║                                                                                      ║
+ ╚══════════════════════════════════════════════════════════════════════════════════════╝                         ─ ~/tmp

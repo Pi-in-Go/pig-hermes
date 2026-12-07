@@ -1,0 +1,40 @@
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
+ │  gpt-6.1-sol · PiG-Hermes            21 tools · 43 skills · /help for commands                                     │
+ │  /Users/kinsy/tmp                                                                                                  │
+ │  Session: 01a24e80                                                                                                 │
+ │                                                                                                                    │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Extension issues
+   auto (user) /tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search
+     skipped tool "web_search" (conflicts with builtin:pig-hermes)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ │ ⚠ Extension "/tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search": skipped tool
+ │   "web_search" (conflicts with builtin:pig-hermes)
+
+ ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+ ║  /skills       Search, install, inspect, or manage skills                                                            ║
+ ║  /pet          Toggle or adopt a petdex mascot (/pet, /pet list, /pet <slug>) (usage: /pet [toggle|list|scale        ║
+ ║                <n>|<slug>])                                                                                          ║
+ ║  /hatch        Generate a new petdex pet from a description (usage: /hatch [description])                            ║
+ ║  /generate-pet Generate a new petdex pet from a description (alias for /hatch)                                       ║
+ ║  /cron         Manage scheduled tasks (usage: /cron [subcommand])                                                    ║
+ ║  /reload       Reload .env variables into the running session                                                        ║
+ ║  /browser      Connect browser tools to your live Chromium-family browser via CDP (usage: /browser                   ║
+ ║                [connect|disconnect|status])                                                                          ║
+ ║  /plugins      List installed plugins and their status (usage: /plugins [update|auto-update [on|off]])               ║
+ ║  /todos        Display current session todo checklist                                                                ║
+ ║  /setup        Inspect ~/.hermes setup status or set provider, model, and skin in-place (usage: /setup               ║
+ ║                [--provider|--model|--skin])                                                                          ║
+ ║  /dropin       Show or toggle native Hermes discovery (usage: /dropin [status|on|off] [--project])                   ║
+ ║  /copy         Copy the last assistant response to clipboard (usage: /copy [number])                                 ║
+ ║  /tree         Navigate session tree (switch branches)                                                               ║
+ ║  /name         Set session display name                                                                              ║
+ ║  /session      Context: 1% (15,403/1,050,000)                                                                        ║
+ ║  /settings     Open settings menu                                                                                    ║
+ ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ❯ /

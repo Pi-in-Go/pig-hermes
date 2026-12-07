@@ -380,21 +380,32 @@ func RunToolsCommand(ctx sdk.Context, st *state, args string) error {
 		sort.Strings(enabledList)
 		sort.Strings(disabledList)
 
-		var b strings.Builder
-		fmt.Fprintf(&b, "Tools (%d active / %d total)\n", len(enabledList), len(allTools))
+		var lines []string
+		lines = append(lines, fmt.Sprintf("Tools (%d active / %d total)", len(enabledList), len(allTools)))
 		if len(enabledList) > 0 {
-			fmt.Fprintf(&b, "  Active:\n")
+			lines = append(lines, "  Active:")
 			for _, name := range enabledList {
-				fmt.Fprintf(&b, "    * %s\n", name)
+				lines = append(lines, "    * "+name)
 			}
 		}
 		if len(disabledList) > 0 {
-			fmt.Fprintf(&b, "  Disabled:\n")
+			lines = append(lines, "  Disabled:")
 			for _, name := range disabledList {
-				fmt.Fprintf(&b, "    - %s\n", name)
+				lines = append(lines, "    - "+name)
 			}
 		}
-		show(strings.TrimRight(b.String(), "\n"))
+		if ctx.HasUI() {
+			if resp, err := ctx.ShowDialog(sdk.ModalDialogRequest{
+				Title:      "Tools",
+				Lines:      lines,
+				FooterHint: "↑↓/jk line · Enter/Space/PgDn page · b/PgUp back · g/G top/bottom · Esc/q close",
+				Backdrop:   "dim",
+				Width:      112,
+			}); err == nil && resp.Dismissed {
+				return nil
+			}
+		}
+		show(strings.Join(lines, "\n"))
 		return nil
 	}
 

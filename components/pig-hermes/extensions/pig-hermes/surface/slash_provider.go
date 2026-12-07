@@ -279,6 +279,15 @@ func WrapHermesAutocompleteProvider(base *sdk.AutocompleteProvider) *sdk.Autocom
 		if base.GetSuggestions == nil {
 			return nil, nil
 		}
+		// Bare `@` mention directives matching upstream tui_gateway/methods_complete.py:_AT_DIRECTIVE_HINTS.
+		if atPrefix, fullAt, isBareAt := parseBareAtToken(lines, cursorLine, cursorCol); isBareAt && atPrefix == "" {
+			items := buildHermesAtDirectiveItems()
+			return &sdk.AutocompleteSuggestions{
+				Items:  items,
+				Prefix: fullAt,
+			}, nil
+		}
+
 		slashPrefix, fullPrefix, isSlashName := parseLeadingSlashToken(lines, cursorLine, cursorCol)
 		if !isSlashName {
 			return base.GetSuggestions(ctx, lines, cursorLine, cursorCol, force)
@@ -347,6 +356,48 @@ func parseLeadingSlashToken(lines []string, cursorLine, cursorCol int) (slashPre
 	return before[1:], before, true
 }
 
+// parseBareAtToken detects a `@` token at the cursor with no trailing query
+// (bare `@`), matching upstream tui_gateway/methods_complete.py where bare `@`
+// shows built-in directives (@diff, @staged, @file:, @folder:, @url:, @git:)
+// and agent profiles (@default, @hermes), while `@<fileprefix>` falls through
+// to file mention completion.
+func parseBareAtToken(lines []string, cursorLine, cursorCol int) (atPrefix, fullToken string, ok bool) {
+	if cursorLine < 0 || cursorLine >= len(lines) {
+		return "", "", false
+	}
+	line := lines[cursorLine]
+	if cursorCol < 0 {
+		cursorCol = 0
+	}
+	if cursorCol > len(line) {
+		cursorCol = len(line)
+	}
+	before := line[:cursorCol]
+	if !strings.HasSuffix(before, "@") {
+		return "", "", false
+	}
+	if len(before) >= 2 {
+		prev := before[len(before)-2]
+		if prev != ' ' && prev != '\t' {
+			return "", "", false
+		}
+	}
+	return "", "@", true
+}
+
+func buildHermesAtDirectiveItems() []sdk.AutocompleteItem {
+	return []sdk.AutocompleteItem{
+		{Value: "@diff", Label: "@diff", Description: "git diff"},
+		{Value: "@staged", Label: "@staged", Description: "staged diff"},
+		{Value: "@file:", Label: "@file:", Description: "attach file"},
+		{Value: "@folder:", Label: "@folder:", Description: "attach folder"},
+		{Value: "@url:", Label: "@url:", Description: "fetch url"},
+		{Value: "@git:", Label: "@git:", Description: "git log"},
+		{Value: "@default", Label: "@default", Description: "agent profile"},
+		{Value: "@hermes", Label: "@hermes", Description: "agent profile (primary)"},
+	}
+}
+
 func cleanSlashDescription(name, desc string) string {
 	if override, ok := hermesSlashDescriptions[name]; ok {
 		return override
@@ -394,14 +445,21 @@ func scoreSlashFields(fields []string, query string, offset float64) float64 {
 }
 
 // scoreHermesSlashItem ports upstream tui_gateway/slash_fuzzy.py:score_slash_completion_item.
-// Tiers: name exact (0), name prefix (1), name substring (2),
+// Tiers: full-name exact (0), token exact (0.5), name prefix (1), name substring (2),
 // description exact (3), description prefix (4), description substring (5), miss (+Inf).
 func scoreHermesSlashItem(name, desc, query string) float64 {
 	q := strings.ToLower(strings.TrimLeft(strings.TrimSpace(query), "/"))
 	if q == "" {
 		return 0
 	}
+	normName := strings.ToLower(strings.TrimSpace(name))
+	if normName == q || "/"+normName == q {
+		return 0
+	}
 	sName := scoreSlashFields(tokenizeSlashSearchText(name), q, 0)
+	if sName == 0 {
+		sName = 0.5
+	}
 	sDesc := scoreSlashFields(tokenizeSlashSearchText(desc), q, 3)
 	if sName < sDesc {
 		return sName

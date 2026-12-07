@@ -1,0 +1,40 @@
+ ███████║█████╗  ██████╔╝██╔████╔██║█████╗  ███████╗█████╗███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║                      │
+ ██╔══██║██╔══╝  ██╔══██╗██║╚██╔╝██║██╔══╝  ╚════██║╚════╝██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║                      │
+ ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║███████╗███████║      ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║                      │
+ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝      ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝                      ┃
+ ☤ Nous Research · Messenger of the Digital Gods                                                                         ┃
+                                                                                                                         ┃
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮  ┃
+ │                                                                                                                    │  ┃
+ ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗   │  ┃
+ ║                                                                                                                ║   │  ┃
+ ║                                                     Tools                                                      ║   │  ┃
+ ║                                                                                                                ║   │  ┃
+ ║  +------------------------------------------------------------------------------+                              ║   │  ┃
+ ║  |                            (^_^)/ Available Tools                            |                              ║   │  ┃
+ ║  +------------------------------------------------------------------------------+                              ║   │  ┃
+ ║    [browser]                                                                                                   ║   │  ┃
+ ║      * browser_vault        - Fill saved logins, 2FA codes, cards and addresses on the CURRENT browser page.   ║   │  ┃
+ ║    [browser-use]                                                                                               ║   │  ┃
+ ║      * browser_exec         - Drive a real browser for JS pages, logins, forms and clicks (Browser Use CLI).   ║   │  ┃
+ ║    [clarify]                                                                                                   ║   │  ┃
+ ║      * clarify              - Ask the user one or more questions when you need a decision or feedback.         ║   │  ┃
+ ║    [code_execution]                                                                                            ║   │  ┃
+ ║      * execute_code         - Run Python that calls Hermes tools programmatically.                             ║   │  ┃
+ ║    [connections]                                                                                               ║   │  ┃
+ ║      * manage_connections   - Connect the user's app accounts and install MCP servers.                         ║   │  ┃
+ ║    [cronjob]                                                                                                   ║   │  ┃
+ ║      * cronjob_manage       - Schedule recurring or one-off agent tasks (cron jobs): create, list, edit, run.  ║   │  ┃
+ ║    [delegation]                                                                                                ║───╯  ┃
+ ║      * delegate_task        - Spawn isolated subagents.                                                        ║      ┃
+ ║    [file]                                                                                                      ║      ┃
+ ║      * patch                - Targeted find-and-replace edits in files.                                        ║      ┃
+ ║      * read_file            - Read a text file with line numbers and pagination, or list a directory.          ║      ┃
+ ║      * search_files         - Search file contents or find files by name.                                      ║      ┃
+ ║      * write_file           - Write content to a file, completely replacing existing content.                  ║      ┃
+ ║    [memory]                                                                                                    ║      ┃
+ ║      * memory               - Save durable facts to persistent memory that survive across sessions.            ║      ┃
+ ║                                                                                                                ║      ┃
+ ║  ↑↓/jk line · Enter/Space/PgDn page · b/PgUp back · g/G top/bottom · Esc/q close (34/63)                       ║
+ ║                                                                                                                ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ ~/tmp

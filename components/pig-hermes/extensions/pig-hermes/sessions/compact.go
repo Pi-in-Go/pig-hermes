@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 const (
@@ -49,11 +50,10 @@ func handleBeforeCompact(ctx sdk.Context, data map[string]any) (any, error) {
 		return nil, nil
 	}
 
-	summary := buildHermesCompactionSummary(rawMessages)
+	summary := safety.RedactDerivedText(buildHermesCompactionSummary(rawMessages))
 	if strings.TrimSpace(summary) == "" {
 		return nil, nil
 	}
-
 	compaction := map[string]any{
 		"summary": summary,
 	}

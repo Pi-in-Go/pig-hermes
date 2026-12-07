@@ -1,0 +1,40 @@
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: fetch_content, get_search_content, tool_call, tool_describe, …+1       │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
+ │  gpt-6.1-sol · PiG-Hermes            21 tools · 43 skills · /help for commands                                     │
+ │  /Users/kinsy/tmp                                                                                                  │
+ │  Session: 01a24e80                                                                                                 │
+ │                                                                                                                    │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Extension issues
+   auto (user) /tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search
+     skipped tool "web_search" (conflicts with builtin:pig-hermes)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ │ ⚠ Extension "/tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search": skipped tool
+ │   "web_search" (conflicts with builtin:pig-hermes)
+
+ ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+ ║  @diff    git diff                                                                                                   ║
+ ║  @staged  staged diff                                                                                                ║
+ ║  @file:   attach file                                                                                                ║
+ ║  @folder: attach folder                                                                                              ║
+ ║  @url:    fetch url                                                                                                  ║
+ ║  @git:    git log                                                                                                    ║
+ ║  @default agent profile                                                                                              ║
+ ║  @hermes  agent profile (primary)                                                                                    ║
+ ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ❯ @

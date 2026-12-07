@@ -49,6 +49,7 @@ func registerCLI() {
 	cli.RegisterSubcommand("import", "Restore a Hermes backup archive into HERMES_HOME (--force, --keep-host)", runImportSubcommand)
 	cli.RegisterSubcommand("goals", "Inspect or clear the active standing goal (status, clear)", runGoalsSubcommand)
 	cli.RegisterSubcommand("auth", "Inspect provider API credentials and credential pool (status, pool)", runAuthSubcommand)
+	cli.RegisterSubcommand("hooks", "Inspect, test, diagnose, and manage configured shell hooks (list, test, revoke, doctor)", runHooksSubcommand)
 }
 
 func envOut(env clihook.Env) io.Writer {

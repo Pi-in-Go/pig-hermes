@@ -133,9 +133,12 @@ class _PluginContext:
         self.rpcs = {}
         self.rpc_defs = []
         self.redaction_patterns = []
-        self.session_env_resolvers = []
-        self.idle_tasks = []
-        self.cli_commands = []
+        self.session_env_resolvers = {}
+        self.session_env_defs = []
+        self.idle_tasks = {}
+        self.idle_task_defs = []
+        self.cli_commands = {}
+        self.cli_command_defs = []
         self._event_subs = {}
 
     def get_setting(self, key, default=None):
@@ -258,23 +261,35 @@ class _PluginContext:
 
     def register_session_env(self, names, resolver):
         if callable(resolver):
-            self.session_env_resolvers.append((list(names or []), resolver))
+            ref_id = f"env_{len(self.session_env_defs) + 1}"
+            norm_names = [str(n) for n in (names or []) if str(n)]
+            self.session_env_resolvers[ref_id] = resolver
+            self.session_env_defs.append({
+                "ref_id": ref_id,
+                "names": norm_names,
+            })
 
     def register_idle_task(self, name, fn, *, interval_hours=24.0, min_idle_hours=2.0):
         if callable(fn):
-            self.idle_tasks.append({
-                "name": str(name),
+            tname = str(name)
+            self.idle_tasks[tname] = fn
+            self.idle_task_defs.append({
+                "name": tname,
                 "interval_hours": float(interval_hours),
                 "min_idle_hours": float(min_idle_hours),
             })
 
     def register_cli_command(self, name, help="", setup_fn=None, handler_fn=None, description=""):
-        self.cli_commands.append({
-            "name": str(name),
+        cname = str(name).strip()
+        if not cname:
+            return
+        if callable(handler_fn):
+            self.cli_commands[cname] = handler_fn
+        self.cli_command_defs.append({
+            "name": cname,
             "help": str(help or ""),
             "description": str(description or ""),
         })
-
     def register_middleware(self, kind, callback):
         if callable(callback):
             self.register_hook(f"middleware:{kind}", callback)
@@ -344,8 +359,14 @@ def _load_plugin(params):
         "hooks": ctx.hook_defs,
         "commands": ctx.command_defs,
         "prompt_sections": ctx.prompt_section_defs,
+        "approval_transports": ctx.approval_transport_defs,
+        "skills": ctx.skills,
+        "rpcs": ctx.rpc_defs,
+        "redaction_patterns": ctx.redaction_patterns,
+        "session_envs": ctx.session_env_defs,
+        "idle_tasks": ctx.idle_task_defs,
+        "cli_commands": ctx.cli_command_defs,
     }
-
 
 def _call_tool(params):
     if _ctx is None:
@@ -413,6 +434,82 @@ def _render_prompt_section(params):
     return {"content": str(item)}
 
 
+
+def _call_approval_transport(params):
+    if _ctx is None:
+        raise RuntimeError("plugin not loaded")
+    name = params.get("name")
+    request = params.get("request") or {}
+    fn = _ctx.approval_transports.get(name)
+    if fn is None:
+        raise KeyError(f"unknown approval transport: {name}")
+    res = _run_callable(fn, request)
+    return {"choice": "" if res is None else str(res)}
+
+
+def _call_rpc(params):
+    if _ctx is None:
+        raise RuntimeError("plugin not loaded")
+    name = params.get("name")
+    rpc_params = params.get("params") or {}
+    fn = _ctx.rpcs.get(name)
+    if fn is None:
+        raise KeyError(f"unknown plugin rpc: {name}")
+    sig = inspect.signature(fn)
+    if len(sig.parameters) == 0:
+        res = _run_callable(fn)
+    else:
+        res = _run_callable(fn, rpc_params)
+    return {"result": res}
+
+
+def _call_session_env(params):
+    if _ctx is None:
+        raise RuntimeError("plugin not loaded")
+    ref_id = params.get("ref_id")
+    context = params.get("context") or {}
+    fn = _ctx.session_env_resolvers.get(ref_id)
+    if fn is None:
+        raise KeyError(f"unknown session env resolver: {ref_id}")
+    sig = inspect.signature(fn)
+    if len(sig.parameters) == 0:
+        res = _run_callable(fn)
+    else:
+        res = _run_callable(fn, context)
+    out = {}
+    if isinstance(res, dict):
+        for k, v in res.items():
+            if v is not None:
+                out[str(k)] = str(v)
+    return {"env": out}
+
+
+def _call_idle_task(params):
+    if _ctx is None:
+        raise RuntimeError("plugin not loaded")
+    name = params.get("name")
+    fn = _ctx.idle_tasks.get(name)
+    if fn is None:
+        raise KeyError(f"unknown idle task: {name}")
+    res = _run_callable(fn)
+    return {"result": res}
+
+
+def _call_cli_command(params):
+    if _ctx is None:
+        raise RuntimeError("plugin not loaded")
+    name = params.get("name")
+    args = params.get("args") or []
+    fn = _ctx.cli_commands.get(name)
+    if fn is None:
+        raise KeyError(f"unknown cli command: {name}")
+    sig = inspect.signature(fn)
+    if len(sig.parameters) == 0:
+        res = _run_callable(fn)
+    else:
+        res = _run_callable(fn, args)
+    return {"result": res}
+
 def _unload(_params):
     if _ctx is not None:
         for cb in list(_ctx.unload_callbacks):
@@ -429,9 +526,13 @@ _DISPATCH = {
     "call_hook": _call_hook,
     "call_command": _call_command,
     "render_prompt_section": _render_prompt_section,
+    "call_approval_transport": _call_approval_transport,
+    "call_rpc": _call_rpc,
+    "call_session_env": _call_session_env,
+    "call_idle_task": _call_idle_task,
+    "call_cli_command": _call_cli_command,
     "unload": _unload,
 }
-
 
 def main():
     for raw_line in _wire_in:

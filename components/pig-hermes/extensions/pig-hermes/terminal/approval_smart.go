@@ -146,12 +146,24 @@ type smartApproveFunc func(ctx sdk.Context, command, description, policy string)
 
 // parseSmartVerdict normalizes an LLM response to "approve", "deny", or "escalate".
 func parseSmartVerdict(raw string) string {
-	switch strings.ToUpper(strings.TrimSpace(raw)) {
+	s := strings.ToUpper(strings.TrimSpace(raw))
+	s = strings.Trim(s, " \t\r\n.,!?:;\"'`*")
+	switch s {
 	case "APPROVE":
 		return "approve"
 	case "DENY":
 		return "deny"
 	default:
+		// Handle first-token verdicts when a model appends a brief rationale.
+		if fields := strings.Fields(s); len(fields) > 0 {
+			tok := strings.Trim(fields[0], ".,!?:;\"'`*")
+			if tok == "APPROVE" {
+				return "approve"
+			}
+			if tok == "DENY" {
+				return "deny"
+			}
+		}
 		return "escalate"
 	}
 }
@@ -187,7 +199,12 @@ func defaultSmartApprove(ctx sdk.Context, command, description, operatorPolicy s
 	modelID := strings.TrimSpace(ctx.Model())
 	providerID := strings.TrimSpace(ctx.ModelProvider())
 	var modelObj map[string]any
-	if modelID != "" {
+	if providerID != "" && modelID != "" {
+		if found, err := ctx.ModelRegistry().Find(providerID, modelID); err == nil && len(found) > 0 {
+			modelObj = found
+		}
+	}
+	if modelObj == nil && modelID != "" {
 		modelObj = map[string]any{"id": modelID}
 		if providerID != "" {
 			modelObj["provider"] = providerID
@@ -200,10 +217,13 @@ func defaultSmartApprove(ctx sdk.Context, command, description, operatorPolicy s
 		}
 	}
 
+	// Upstream tools/approval_smart.py:_verdict_reasoning disables thinking for the
+	// one-word verdict so reasoning models do not exhaust maxTokens on hidden thinking.
+	// Omit temperature (some reasoning models reject temperature=0) and use a generous
+	// maxTokens budget in case a provider ignores reasoning=off.
 	req := map[string]any{
 		"systemPrompt": systemPrompt,
-		"temperature":  0,
-		"maxTokens":    16,
+		"maxTokens":    256,
 		"messages": []map[string]any{
 			{"role": "user", "content": userPrompt},
 		},
@@ -214,7 +234,6 @@ func defaultSmartApprove(ctx sdk.Context, command, description, operatorPolicy s
 	}
 	return parseSmartVerdict(extractCompletionText(raw))
 }
-
 func extractCompletionText(raw json.RawMessage) string {
 	var obj map[string]any
 	if err := json.Unmarshal(raw, &obj); err != nil {

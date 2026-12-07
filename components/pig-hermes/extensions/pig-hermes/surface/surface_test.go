@@ -781,7 +781,7 @@ func TestSlashCommandsAndSessionLifecycle(t *testing.T) {
 
 	// /status
 	host.runCommand("status", "")
-	if got := lastMsg(); !strings.Contains(got, "Hermes Session Status") || !strings.Contains(got, "poseidon") {
+	if got := lastMsg(); !strings.Contains(got, "Hermes TUI Status") || !strings.Contains(got, "poseidon") {
 		t.Errorf("/status unexpected output: %q", got)
 	}
 

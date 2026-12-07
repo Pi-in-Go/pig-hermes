@@ -170,6 +170,8 @@ type session struct {
 	spinFrame   int
 	spinRunning bool
 	spinCancel  chan struct{}
+	// Last terminal title emitted via OSC 0/2 (matching upstream useTerminalTitle).
+	lastWindowTitle string
 }
 
 // Compile-time checks for D91 ScreenSession and StructuredTranscriptSession.

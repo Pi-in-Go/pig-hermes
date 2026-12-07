@@ -1,0 +1,40 @@
+
+ ██╗  ██╗███████╗██████╗ ███╗   ███╗███████╗███████╗       █████╗  ██████╗ ███████╗███╗   ██╗████████╗
+ ██║  ██║██╔════╝██╔══██╗████╗ ████║██╔════╝██╔════╝      ██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝
+ ███████║█████╗  ██████╔╝██╔████╔██║█████╗  ███████╗█████╗███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║
+ ██╔══██║██╔══╝  ██╔══██╗██║╚██╔╝██║██╔══╝  ╚════██║╚════╝██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║
+ ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║███████╗███████║      ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║
+ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝      ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝
+ ☤ Nous Research · Messenger of the Digital Gods
+
+ ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                    │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                         Hermes Agent vunknown (2026.9.24)                          │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │
+ ╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+ ║  /handoff      Hand off this session to a messaging platform (Telegram, Discord, etc.) (usage: /handoff <platform>)  ║
+ ║  /worktree     Show, list, create, or prune isolated git worktrees (usage: /worktree [new [name]|list|prune          ║
+ ║                [--dry-run]])                                                                                         ║
+ ║  /snapshot     Create or restore state snapshots of Hermes config/state (usage: /snapshot [create|restore            ║
+ ║                <id>|prune])                                                                                          ║
+ ║  /snap         Create or restore state snapshots of Hermes config/state (alias for /snapshot)                        ║
+ ║  /journey      Open the learning journey timeline (usage: /journey [list|delete <id>|edit <id>])                     ║
+ ║  /learning     Open the learning journey timeline (alias for /journey)                                               ║
+ ║  /memory-graph Open the learning journey timeline (alias for /journey)                                               ║
+ ║  /export       Export a profile (config, skills, theme) to a shareable archive (usage: /export [profile] [-o         ║
+ ║                output.tar.gz])                                                                                       ║
+ ║  /import       Import a shared profile archive as a new profile (usage: /import <archive.tar.gz> [--name <name>])    ║
+ ║  /config       Show current configuration                                                                            ║
+ ║  /statusbar    Toggle the context/model status bar                                                                   ║
+ ║  /sb           Toggle the context/model status bar (alias for /statusbar)                                            ║
+ ║  /battery      Toggle a color-coded battery indicator in the status bar (usage: /battery [on|off|status])            ║
+ ║  /timestamps   Toggle [HH:MM] timestamps on messages and /history (usage: /timestamps [on|off|status])               ║
+ ║  /ts           Toggle [HH:MM] timestamps on messages and /history (alias for /timestamps)                            ║
+ ║  /focus        Toggle focus view — show only your prompt and the final response (usage: /focus [on|off|status])      ║
+ ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ❯ /

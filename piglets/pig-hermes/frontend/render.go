@@ -1898,17 +1898,19 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 
 	// Render non-fullscreen overlays above the composer.
-	// Only wrap in FloatBox when the overlay lines fit inside the box's inner width
-	// (width-6) without clipping; otherwise render directly to avoid 6-cell border overhead.
+	// Skip FloatBox wrapping when the overlay already draws its own box frame
+	// (e.g. PiG's host-rendered ModalDialog or Custom overlay box with ┌/╭/╔ borders).
 	for _, ovEntry := range s.overlays {
 		if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
+			firstPlain := strings.TrimSpace(stripANSI(ov.Lines[0]))
+			alreadyFramed := strings.HasPrefix(firstPlain, "┌") || strings.HasPrefix(firstPlain, "╭") || strings.HasPrefix(firstPlain, "╔")
 			maxLineW := 0
 			for _, l := range ov.Lines {
 				if lw := visibleWidth(l); lw > maxLineW {
 					maxLineW = lw
 				}
 			}
-			if width >= 12 && maxLineW <= width-6 {
+			if !alreadyFramed && width >= 12 && maxLineW <= width-6 {
 				dock = append(dock, renderFloatBox(ov.Lines, width, p.border)...)
 			} else {
 				dock = append(dock, ov.Lines...)
@@ -2052,18 +2054,36 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	// 4. Slice scrollable transcript into remaining viewport rows above dock.
-	// When the transcript is empty (before first user turn), render the iconic
-	// golden HERMES-AGENT block-art banner + welcome box matching hermes --tui.
+	// Upstream appLayout.tsx renders the intro (Banner + SessionPanel) as the first
+	// item inside the transcript ScrollBox, so it stays above the conversation in
+	// scrollback after the first turn (and scrolls off the top as turns grow).
 	transcriptH := rows - len(dock)
 	if transcriptH < 0 {
 		transcriptH = 0
 	}
-	if len(transcript) == 0 && transcriptH > 0 {
+	if transcriptH > 0 {
 		extFooter := ""
 		if len(extFooterLines) > 0 {
 			extFooter = stripANSI(extFooterLines[0])
 		}
-		transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, transcriptH, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
+		if !hasTranscript {
+			transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, transcriptH, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
+		} else {
+			intro := renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, 40, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
+			if len(intro) > 0 {
+				introShift := len(intro) + 2
+				shifted := make(map[int]string, len(transcriptToggles))
+				for idx, key := range transcriptToggles {
+					shifted[idx+introShift] = key
+				}
+				transcriptToggles = shifted
+				combined := make([]string, 0, len(intro)+2+len(transcript))
+				combined = append(combined, intro...)
+				combined = append(combined, "", "")
+				combined = append(combined, transcript...)
+				transcript = combined
+			}
+		}
 	}
 	if len(transcript) > transcriptH {
 		s.maxScroll = len(transcript) - transcriptH
@@ -2104,30 +2124,17 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			}
 			visibleTranscript = append(visibleTranscript, strings.Repeat(" ", pad)+bgSeq(p.selectedBg)+fgBold(p.primary, badge)+resetAll)
 		} else {
+			// StickyScroll: show the tail of transcript (top-aligned when shorter than viewport,
+			// matching upstream ScrollBox stickyScroll).
 			start := 0
 			if len(transcript) > transcriptH {
 				start = len(transcript) - transcriptH
 			}
 			transcriptSliceStart = start
 			slice := transcript[start:]
-			if hasTranscript && len(slice) < transcriptH {
-				// Upstream StatusRulePane adds marginTop=1 above the status rule, yielding
-				// 2 blank rows between the assistant reply and the StatusRule (reply row 36,
-				// blank rows 37-38, StatusRule row 39).
-				if len(slice) < transcriptH-1 {
-					slice = append(append([]string(nil), slice...), "")
-				}
-				pad := transcriptH - len(slice)
-				transcriptTopPad = pad
-				for range pad {
-					visibleTranscript = append(visibleTranscript, "")
-				}
-				visibleTranscript = append(visibleTranscript, slice...)
-			} else {
-				visibleTranscript = append(visibleTranscript, slice...)
-				for len(visibleTranscript) < transcriptH {
-					visibleTranscript = append(visibleTranscript, "")
-				}
+			visibleTranscript = append(visibleTranscript, slice...)
+			for len(visibleTranscript) < transcriptH {
+				visibleTranscript = append(visibleTranscript, "")
 			}
 		}
 	}
@@ -2640,7 +2647,7 @@ func renderHelpHintBox(width int, p palette) []string {
 		{"/help", "full list of commands + hotkeys"},
 		{"/clear", "start a new session"},
 		{"/resume", "switch live or resume past sessions"},
-		{"/skills", "open interactive Skills Hub"},
+		{"/details", "control transcript detail level"},
 		{"/copy", "copy selection or last assistant message"},
 		{"/quit", "exit pig-hermes"},
 	}
@@ -2796,6 +2803,10 @@ func (s *session) paintLocked() error {
 	} else {
 		b.WriteString("\x1b[?25l")
 	}
+	if title := s.composeWindowTitleLocked(); title != "" && title != s.lastWindowTitle {
+		s.lastWindowTitle = title
+		fmt.Fprintf(&b, "\x1b]2;%s\x07", title)
+	}
 	if s.syncOutput {
 		b.WriteString(decESU) // end sync update
 	}
@@ -2819,4 +2830,70 @@ func slicesEqual(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// composeWindowTitleLocked formats the terminal window title matching upstream
+// ui-tui/src/app/useMainApp.ts + domain/paths.ts:composeTabTitle:
+//
+//	`<marker> <session name> · <model> · <cwd>` (omitting empty segments).
+func (s *session) composeWindowTitleLocked() string {
+	var footer *fe.Footer
+	var working *fe.Working
+	for _, entry := range s.dockNodes {
+		switch v := entry.node.(type) {
+		case fe.Footer:
+			cp := v
+			footer = &cp
+		case fe.Working:
+			cp := v
+			working = &cp
+		}
+	}
+	model := ""
+	cwd := ""
+	sessionName := ""
+	if footer != nil {
+		model = strings.TrimSpace(footer.Model)
+		if idx := strings.LastIndex(model, "/"); idx >= 0 {
+			model = model[idx+1:]
+		}
+		cwd = strings.TrimSpace(footer.Cwd)
+		sessionName = strings.TrimSpace(footer.SessionName)
+	}
+	if cwd == "" && s.welcomeData != nil {
+		cwd = strings.TrimSpace(s.welcomeData.Cwd)
+	}
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	if model == "" {
+		return "Hermes"
+	}
+	marker := "✓"
+	if len(s.overlays) > 0 {
+		marker = "⚠"
+	} else if working != nil {
+		marker = "⏳"
+	}
+	var segs []string
+	if sessionName != "" {
+		rs := []rune(sessionName)
+		if len(rs) > 28 {
+			sessionName = string(rs[:27]) + "…"
+		}
+		segs = append(segs, sessionName)
+	}
+	segs = append(segs, model)
+	if cwd != "" {
+		short := cwd
+		if home, err := os.UserHomeDir(); err == nil && home != "" && strings.HasPrefix(short, home) {
+			short = "~" + short[len(home):]
+		}
+		rs := []rune(short)
+		if len(rs) > 24 {
+			short = "…" + string(rs[len(rs)-23:])
+		}
+		segs = append(segs, short)
+	}
+	return marker + " " + strings.Join(segs, " · ")
 }

@@ -1,0 +1,40 @@
+ No saved sessions found.
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+~/tmp
+$0.000 (sub) 0.0%/1.1M                                                               (github-copilot) gpt-6.1-sol • medium
+☤ default · default · mem 0% kubectl-guard: on (use mctl/API)
+┌ Status ──────────────────────────────────────────────────────────────────────────────┐
+│Hermes TUI Status                                                                     │
+│  Profile:   default (/tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/hermes-pg)     │
+│  Model:     gpt-6.1-sol                                                              │
+│  Skin:      default                                                                  │
+│  MEMORY.md: 0/2200 (0%) | USER.md: 0/1375 (0%)                                       │
+│  Toolset:   hermes-cli                                                               │
+│  Turns:     0 / 150                                                                  │
+│  YOLO:      false                                                                    │
+│  Context:   841 / 1050000 tokens (0.1%)                                              │
+│                                                                                      │
+│↑↓/jk · b/PgUp back · g top · Esc/q close                                             │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+│                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+ ─ ready

@@ -1,0 +1,40 @@
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │
+ │  gpt-6.1-sol · PiG-Hermes            21 tools · 43 skills · /help for commands                                     │
+ │  /Users/kinsy/tmp                                                                                                  │
+ │  Session: 01a24e80                                                                                                 │
+ │                                                                                                                    │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Extension issues
+   auto (user) /tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search
+     skipped tool "web_search" (conflicts with builtin:pig-hermes)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ │ ⚠ Extension "/tmp/fleet-parity/pig-hermes/eq-state-HermesFix3/pig-agent/extensions/web-search": skipped tool
+ │   "web_search" (conflicts with builtin:pig-hermes)
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+ │ ? quick help  ·  type /help for the full panel  ·  backspace to dismiss                      │
+ │                                                                                              │
+ │ Common commands                                                                              │
+ │ /help           full list of commands + hotkeys                                              │
+ │ /clear          start a new session                                                          │
+ │ /resume         switch live or resume past sessions                                          │
+ │ /details        control transcript detail level                                              │
+ │ /copy           copy selection or last assistant message                                     │
+ │ /quit           exit pig-hermes                                                              │
+ │                                                                                              │
+ │ Hotkeys                                                                                      │
+ │ Cmd+C           copy selection                                                               │
+ │ Ctrl+C          clear draft / interrupt / exit                                               │
+ │ Cmd+D           exit                                                                         │
+ │ Cmd+G / Alt+G   open $EDITOR (Alt+G fallback for VSCode/Cursor)                              │
+ │ Cmd+L           redraw / repaint                                                             │
+ │ Cmd+V / /paste  paste text; /paste attaches clipboard image                                  │
+ │ Esc Esc         discard draft (recall with ↑)                                                │
+ │ Esc Esc         empty composer, idle: Esc then Esc browses earlier prompts to edit (/rewind) │
+ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ ─ ready │ gpt 6.1 sol │ 17s │ 14 sessions                                                                        ─ ~/tmp
+ ❯ ?

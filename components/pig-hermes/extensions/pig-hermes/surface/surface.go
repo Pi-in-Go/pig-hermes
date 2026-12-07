@@ -1453,24 +1453,37 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 	_, memChars, memLimit, _ := s.memStore.ReadLive(memory.TargetMemory)
 	_, userChars, userLimit, _ := s.memStore.ReadLive(memory.TargetUser)
 
-	var b strings.Builder
-	fmt.Fprintf(&b, "Hermes Session Status (upstream %s)\n", config.UpstreamVersion)
-	fmt.Fprintf(&b, "  Profile:   %s (%s)\n", profile, home)
-	fmt.Fprintf(&b, "  Skin:      %s\n", skin)
-	fmt.Fprintf(&b, "  MEMORY.md: %d/%d (%d%%) | USER.md: %d/%d (%d%%)\n",
-		memChars, memLimit, calcPercent(memChars, memLimit),
-		userChars, userLimit, calcPercent(userChars, userLimit))
-	fmt.Fprintf(&b, "  Toolset:   %s\n", toolset)
+	lines := []string{
+		"Hermes TUI Status",
+		fmt.Sprintf("  Profile:   %s (%s)", profile, home),
+		fmt.Sprintf("  Model:     %s", nonEmptyOr(safeContextModel(ctx), s.cfg.Model)),
+		fmt.Sprintf("  Skin:      %s", skin),
+		fmt.Sprintf("  MEMORY.md: %d/%d (%d%%) | USER.md: %d/%d (%d%%)",
+			memChars, memLimit, calcPercent(memChars, memLimit),
+			userChars, userLimit, calcPercent(userChars, userLimit)),
+		fmt.Sprintf("  Toolset:   %s", toolset),
+	}
 	if maxTurns > 0 {
-		fmt.Fprintf(&b, "  Turns:     %d / %d\n", turns, maxTurns)
+		lines = append(lines, fmt.Sprintf("  Turns:     %d / %d", turns, maxTurns))
 	} else {
-		fmt.Fprintf(&b, "  Turns:     %d\n", turns)
+		lines = append(lines, fmt.Sprintf("  Turns:     %d", turns))
 	}
-	fmt.Fprintf(&b, "  YOLO:      %v\n", yolo)
+	lines = append(lines, fmt.Sprintf("  YOLO:      %v", yolo))
 	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil && cu.Tokens != nil && cu.Percent != nil {
-		fmt.Fprintf(&b, "  Context:   %d / %d tokens (%.1f%%)\n", *cu.Tokens, cu.ContextWindow, *cu.Percent)
+		lines = append(lines, fmt.Sprintf("  Context:   %d / %d tokens (%.1f%%)", *cu.Tokens, cu.ContextWindow, *cu.Percent))
 	}
-	s.show(ctx, strings.TrimRight(b.String(), "\n"))
+	if ctx.HasUI() {
+		if resp, err := ctx.ShowDialog(sdk.ModalDialogRequest{
+			Title:      "Status",
+			Lines:      lines,
+			FooterHint: "↑↓/jk · b/PgUp back · g top · Esc/q close",
+			Backdrop:   "dim",
+			Width:      88,
+		}); err == nil && resp.Dismissed {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 

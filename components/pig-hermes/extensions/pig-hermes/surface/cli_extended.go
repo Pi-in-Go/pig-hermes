@@ -24,6 +24,7 @@ import (
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/sessions"
 )
 
@@ -3111,7 +3112,7 @@ func runLogsSubcommand(env clihook.Env, args []string) int {
 
 	fmt.Fprintf(out, "--- %s (last %d lines) ---\n", targetPath, len(matched))
 	for _, line := range matched {
-		fmt.Fprintln(out, line)
+		fmt.Fprintln(out, safety.FormatLogRecord(logName, line, ""))
 	}
 	return 0
 }

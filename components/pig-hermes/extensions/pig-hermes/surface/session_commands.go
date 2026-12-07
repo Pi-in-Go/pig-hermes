@@ -12,6 +12,7 @@ import (
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/memoryskills"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/sessions"
 )
@@ -196,21 +197,14 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 		items = items[:20]
 	}
 
-	if len(items) == 0 {
-		if query != "" {
-			s.show(ctx, fmt.Sprintf("No sessions matched %q.", query))
-		} else {
-			s.show(ctx, "No saved sessions found.")
-		}
-		return nil
-	}
-	// Interactive Live/Stored Sessions Overlay when invoked bare (`/sessions`) with UI.
+	// Interactive Live/Stored Sessions Overlay when invoked bare (`/sessions`) with UI,
+	// matching upstream where `/sessions` always shows the live session even with 0 stored sessions.
 	if strings.TrimSpace(args) == "" && safeHasUI(ctx) {
 		var live []sessionListItem
 		if curID, err := ctx.GetSessionID(); err == nil && strings.TrimSpace(curID) != "" {
 			live = append(live, sessionListItem{
 				ID:     curID,
-				Title:  nonEmptyOr(strings.TrimSpace(ctx.SessionName()), "(current session)"),
+				Title:  nonEmptyOr(strings.TrimSpace(ctx.SessionName()), "(untitled)"),
 				Source: "live",
 			})
 		}
@@ -231,6 +225,14 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 		}
 	}
 
+	if len(items) == 0 {
+		if query != "" {
+			s.show(ctx, fmt.Sprintf("No sessions matched %q.", query))
+		} else {
+			s.show(ctx, "No saved sessions found.")
+		}
+		return nil
+	}
 	var b strings.Builder
 	if query != "" {
 		fmt.Fprintf(&b, "Sessions matching %q (%d):\n", query, len(items))
@@ -303,12 +305,19 @@ func (s *state) cmdSave(ctx sdk.Context, args string) error {
 
 	var payload []byte
 	if format == "json" {
-		doc := map[string]any{
+		rawDoc := map[string]any{
 			"session_id":  sessionID,
 			"exported_at": time.Now().UTC().Format(time.RFC3339),
 			"count":       len(parsed),
 			"entries":     parsed,
 		}
+		// Round-trip through JSON into generic maps/slices so safety.RedactStructured
+		// scrubs every string leaf fail-closed before writing to disk.
+		var generic any
+		if b, merr := json.Marshal(rawDoc); merr == nil {
+			_ = json.Unmarshal(b, &generic)
+		}
+		doc := safety.RedactStructured(generic)
 		payload, err = json.MarshalIndent(doc, "", "  ")
 		if err != nil {
 			s.show(ctx, fmt.Sprintf("Failed to encode JSON export: %v", err))
@@ -316,9 +325,8 @@ func (s *state) cmdSave(ctx sdk.Context, args string) error {
 		}
 		payload = append(payload, '\n')
 	} else {
-		payload = []byte(renderEntriesMarkdown(sessionID, parsed))
+		payload = []byte(safety.RedactForEgress(renderEntriesMarkdown(sessionID, parsed), false, true))
 	}
-
 	if err := os.WriteFile(outPath, payload, 0o600); err != nil {
 		s.show(ctx, fmt.Sprintf("Failed to write export %s: %v", outPath, err))
 		return nil

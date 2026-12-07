@@ -24,6 +24,7 @@ import (
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/agents"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/sessions"
 )
@@ -227,6 +228,10 @@ func writeDashboardJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
+	var generic any
+	if b, err := json.Marshal(v); err == nil && json.Unmarshal(b, &generic) == nil {
+		v = safety.RedactStructured(generic)
+	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(v)
