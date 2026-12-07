@@ -61,6 +61,9 @@ jobs:
           	$GITHUB_WORKSPACE/components/oh-my-hermes/extensions/oh-my-hermes
           	$GITHUB_WORKSPACE/piglets/pig-hermes/frontend
           )
+          # The frontend module has external dependencies, so Go loads the whole
+          # workspace graph, where sibling modules require the core at v0.0.0.
+          replace github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core v0.0.0 => $GITHUB_WORKSPACE/components/pig-hermes-core
           EOF
           export GOWORK="$GOWORK_FILE"
 
