@@ -1711,10 +1711,8 @@ func (s *state) cmdReloadSkills(ctx sdk.Context, _ string) error {
 }
 
 func (s *state) cmdPlatforms(ctx sdk.Context, _ string) error {
-	cfgPath := s.paths.ConfigFile
-	if cfgPath == "" {
-		cfgPath = filepath.Join(s.paths.Home, "config.yaml")
-	}
+	// Upstream hermes_cli/cli_info_lines.py:37 uses display_hermes_home()/config.yaml.
+	cfgDisp := paths.DisplayHermesHome(s.paths.Home) + "/config.yaml"
 	lines := []string{
 		"+------------------------------------------------------------+",
 		"|                   (✿◠‿◠) Gateway Status                    |",
@@ -1732,7 +1730,7 @@ func (s *state) cmdPlatforms(ctx sdk.Context, _ string) error {
 		"  To start the gateway:",
 		"    python cli.py --gateway",
 		"",
-		fmt.Sprintf("  Configuration file: %s", cfgPath),
+		fmt.Sprintf("  Configuration file: %s", cfgDisp),
 	}
 	if safeHasUI(ctx) {
 		if openHermesPagerOverlay(ctx, "Platforms", lines, 26, 0) {

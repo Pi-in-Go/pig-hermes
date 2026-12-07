@@ -280,3 +280,35 @@ func ResolveProfilePaths(explicitProfile string) ProfilePaths {
 		CacheDir:      filepath.Join(home, "cache"),
 	}
 }
+
+// DisplayHermesHome returns a user-facing `~/` abbreviated display string for
+// home (matching upstream hermes_constants.py:711-722 display_hermes_home).
+func DisplayHermesHome(home string) string {
+	if strings.TrimSpace(home) == "" {
+		home = RootHermesHome()
+	}
+	userHome, err := os.UserHomeDir()
+	if err != nil || strings.TrimSpace(userHome) == "" {
+		return home
+	}
+	cleanHome := filepath.Clean(home)
+	cleanUser := filepath.Clean(userHome)
+	if rel, err := filepath.Rel(cleanUser, cleanHome); err == nil && rel != "" && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if rel == "." {
+			return "~"
+		}
+		return "~/" + filepath.ToSlash(rel)
+	}
+	// Handle macOS /private/tmp vs /tmp symlink mismatch when resolving relative to HOME.
+	if rHome, e1 := filepath.EvalSymlinks(cleanHome); e1 == nil {
+		if rUser, e2 := filepath.EvalSymlinks(cleanUser); e2 == nil {
+			if rel, err := filepath.Rel(rUser, rHome); err == nil && rel != "" && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				if rel == "." {
+					return "~"
+				}
+				return "~/" + filepath.ToSlash(rel)
+			}
+		}
+	}
+	return home
+}

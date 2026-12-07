@@ -893,10 +893,11 @@ func renderStatusRuleFull(
 			}
 		}
 
-		// 11. Voice label (only when provided by extension).
+		// 11. Voice label (only when provided by extension; upstream omits `voice off`
+		// once a turn has produced context usage and title on narrow/mid widths).
 		if segVoice && okField("voice") && chrome != nil && strings.TrimSpace(chrome.VoiceLabel) != "" {
 			vl := strings.TrimSpace(chrome.VoiceLabel)
-			if fits(vl) {
+			if !(strings.EqualFold(vl, "voice off") && rightIsTitle) && fits(vl) {
 				vc := mutedGold
 				if strings.HasPrefix(vl, "●") {
 					vc = p.err
@@ -906,7 +907,6 @@ func renderStatusRuleFull(
 				leftParts = append(leftParts, fg(vc, vl))
 			}
 		}
-
 		// 12. Session count (`N sessions` / `1 session` when > 0, matching upstream).
 		if sessionCount > 0 {
 			scText := fmt.Sprintf("%d sessions", sessionCount)

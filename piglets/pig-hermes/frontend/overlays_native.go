@@ -276,8 +276,15 @@ func renderHermesPagerOverlay(d hermesPagerOverlayData, termWidth, termRows int,
 	if end > len(d.Lines) {
 		end = len(d.Lines)
 	}
-	visible := d.Lines[offset:end]
-
+	// Upstream appOverlays.tsx:426 renders `<Text>{line}</Text>` for each line in
+	// `pager.lines.slice(...)`; Ink collapses empty `<Text>{""}</Text>` to 0 rows
+	// while keeping `pager.lines.length` in the footer count.
+	visible := make([]string, 0, end-offset)
+	for _, l := range d.Lines[offset:end] {
+		if l != "" {
+			visible = append(visible, l)
+		}
+	}
 	var hint string
 	if offset+pageSize < len(d.Lines) {
 		shown := offset + pageSize

@@ -1233,7 +1233,7 @@ func (s *state) cmdSkills(ctx sdk.Context, args string) error {
 	switch sub {
 	case "list", "ls", "":
 		if len(skills) == 0 {
-			s.show(ctx, fmt.Sprintf("No skills found in %s", s.paths.SkillsDir))
+			s.show(ctx, fmt.Sprintf("No skills found in %s/skills", paths.DisplayHermesHome(s.paths.Home)))
 			return nil
 		}
 		// Interactive 3-stage Skills Hub overlay when invoked bare (`/skills`) with UI.
@@ -1312,7 +1312,7 @@ func (s *state) cmdProfile(ctx sdk.Context, _ string) error {
 	// Upstream gateway/slash_commands.py:310-332: show active profile and home.
 	var b strings.Builder
 	fmt.Fprintf(&b, "👤 **Profile:** `%s`\n", s.paths.ProfileName)
-	fmt.Fprintf(&b, "📂 **Home:** `%s`", s.paths.Home)
+	fmt.Fprintf(&b, "📂 **Home:** `%s`", paths.DisplayHermesHome(s.paths.Home))
 	s.show(ctx, b.String())
 	return nil
 }
@@ -1344,7 +1344,7 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 				marker, sk.Name, sk.Description, sk.Color("banner_title", ""), sk.Color("banner_accent", ""))
 		}
 		if len(userSkins) > 0 {
-			fmt.Fprintf(&b, "Custom Skins (%d in %s/skins):\n", len(userSkins), s.paths.Home)
+			fmt.Fprintf(&b, "Custom Skins (%d in %s/skins):\n", len(userSkins), paths.DisplayHermesHome(s.paths.Home))
 			for _, sk := range userSkins {
 				marker := " "
 				if strings.EqualFold(sk.Name, cur.Name) {
@@ -1778,7 +1778,7 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 		"Hermes TUI Status",
 		"",
 		fmt.Sprintf("Session ID: %s", sid),
-		fmt.Sprintf("Path: %s", home),
+		fmt.Sprintf("Path: %s", paths.DisplayHermesHome(home)),
 		fmt.Sprintf("Model: %s", modelLine),
 		fmt.Sprintf("Created: %s", nowStr),
 		fmt.Sprintf("Last Activity: %s", nowStr),
@@ -1792,7 +1792,7 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 	}
 	textLines := []string{
 		"Hermes TUI Status",
-		fmt.Sprintf("  Profile:   %s (%s)", profile, home),
+		fmt.Sprintf("  Profile:   %s (%s)", profile, paths.DisplayHermesHome(home)),
 		fmt.Sprintf("  Model:     %s", modelName),
 		fmt.Sprintf("  Skin:      %s", skin),
 		fmt.Sprintf("  MEMORY.md: %d/%d (%d%%) | USER.md: %d/%d (%d%%)",
