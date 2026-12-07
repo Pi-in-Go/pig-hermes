@@ -1151,19 +1151,24 @@ func (s *state) cmdMemory(ctx sdk.Context, args string) error {
 	case "show", "status", "":
 		memEntries, memChars, memLimit, _ := s.memStore.ReadLive(memory.TargetMemory)
 		userEntries, userChars, userLimit, _ := s.memStore.ReadLive(memory.TargetUser)
-		var b strings.Builder
-		fmt.Fprintf(&b, "Hermes Memory\n")
-		fmt.Fprintf(&b, "  MEMORY.md: %d/%d chars (%d%%, %d entries)\n", memChars, memLimit, calcPercent(memChars, memLimit), len(memEntries))
+		lines := []string{
+			"Hermes Memory",
+			fmt.Sprintf("  MEMORY.md: %d/%d chars (%d%%, %d entries)", memChars, memLimit, calcPercent(memChars, memLimit), len(memEntries)),
+		}
 		for i, e := range memEntries {
-			fmt.Fprintf(&b, "    %d. %s\n", i+1, e)
+			lines = append(lines, fmt.Sprintf("    %d. %s", i+1, e))
 		}
-		fmt.Fprintf(&b, "  USER.md:   %d/%d chars (%d%%, %d entries)\n", userChars, userLimit, calcPercent(userChars, userLimit), len(userEntries))
+		lines = append(lines, fmt.Sprintf("  USER.md:   %d/%d chars (%d%%, %d entries)", userChars, userLimit, calcPercent(userChars, userLimit), len(userEntries)))
 		for i, e := range userEntries {
-			fmt.Fprintf(&b, "    %d. %s\n", i+1, e)
+			lines = append(lines, fmt.Sprintf("    %d. %s", i+1, e))
 		}
-		s.show(ctx, strings.TrimRight(b.String(), "\n"))
+		// Upstream ui-tui/src/app/createSlashHandler.ts:159-163 opens the pager
+		// overlay for multi-line slash command output (>2 non-empty lines).
+		if openHermesPagerOverlay(ctx, "Memory", lines, 0, 0) {
+			return nil
+		}
+		s.show(ctx, strings.Join(lines, "\n"))
 		return nil
-
 	case "add":
 		rest := strings.TrimSpace(strings.TrimPrefix(trimmed, fields[0]))
 		if rest == "" {
@@ -1385,8 +1390,9 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 	return nil
 }
 
-func (s *state) cmdHelp(ctx sdk.Context, args string) error {
-	q := strings.ToLower(strings.TrimSpace(args))
+func (s *state) cmdHelp(ctx sdk.Context, _ string) error {
+	// Upstream ui-tui/src/app/slash/commands/core.ts:129-156 ignores any arg
+	// passed to /help and renders the full categorized command + hotkey panel.
 	var b strings.Builder
 	b.WriteString("HERMES:HELP_PANEL\n")
 	type helpSection struct {
@@ -1535,22 +1541,14 @@ func (s *state) cmdHelp(ctx sdk.Context, args string) error {
 	}
 	for _, sec := range sections {
 		if sec.text != "" {
-			if q == "" || strings.Contains(strings.ToLower(sec.text), q) {
-				b.WriteString("TEXT:" + sec.text + "\n")
-			}
+			b.WriteString("TEXT:" + sec.text + "\n")
 			continue
 		}
-		var matched [][2]string
-		for _, row := range sec.rows {
-			if q == "" || strings.Contains(strings.ToLower(row[0]), q) || strings.Contains(strings.ToLower(row[1]), q) {
-				matched = append(matched, row)
-			}
-		}
-		if len(matched) == 0 {
+		if len(sec.rows) == 0 {
 			continue
 		}
 		b.WriteString("TITLE:" + sec.title + "\n")
-		for _, row := range matched {
+		for _, row := range sec.rows {
 			b.WriteString("ROW:" + row[0] + "§§" + row[1] + "\n")
 		}
 	}
@@ -1577,20 +1575,47 @@ func (s *state) cmdToolsets(ctx sdk.Context, args string) error {
 	s.mu.RLock()
 	active := s.toolset
 	s.mu.RUnlock()
-	enabled := ResolveToolsetTools(active)
-
-	var b strings.Builder
-	fmt.Fprintf(&b, "Active Toolset: %s (%d tools)\n", active, len(enabled))
-	fmt.Fprintf(&b, "Enabled Tools:  %s\n", strings.Join(enabled, ", "))
-	fmt.Fprintf(&b, "Available Toolsets:\n")
-	for _, ts := range BuiltinToolsets() {
-		marker := " "
-		if strings.EqualFold(ts.Name, active) {
-			marker = "*"
-		}
-		fmt.Fprintf(&b, "  %s %-16s %s\n", marker, ts.Name, ts.Description)
+	enabledTools := make(map[string]bool)
+	for _, t := range ResolveToolsetTools(active) {
+		enabledTools[t] = true
 	}
-	s.show(ctx, strings.TrimRight(b.String(), "\n"))
+
+	// Upstream locales/en.yaml:3470-3474 + createSlashHandler.ts:159-163:
+	// bordered `(+---+) (^_^)b Available Toolsets` header + toolset rows in pager overlay.
+	lines := []string{
+		"+----------------------------------------------------------+",
+		"|                (^_^)b Available Toolsets                 |",
+		"+----------------------------------------------------------+",
+	}
+	for _, ts := range BuiltinToolsets() {
+		tsTools := ResolveToolsetTools(ts.Name)
+		isActive := strings.EqualFold(ts.Name, active)
+		if !isActive && len(tsTools) > 0 {
+			allEnabled := true
+			for _, tn := range tsTools {
+				if !enabledTools[tn] {
+					allEnabled = false
+					break
+				}
+			}
+			isActive = allEnabled
+		}
+		mark := "   "
+		if isActive {
+			mark = "(*)"
+		}
+		lines = append(lines, fmt.Sprintf("  %s %-18s [%2d tools] - %s", mark, ts.Name, len(tsTools), ts.Description))
+	}
+	lines = append(lines,
+		"",
+		"(*) = currently enabled",
+		"Tip: Use 'all' or '*' to enable all toolsets",
+		"Example: python cli.py --toolsets web,terminal",
+	)
+	if openHermesPagerOverlay(ctx, "Toolsets", lines, 0, 0) {
+		return nil
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 

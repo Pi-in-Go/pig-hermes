@@ -75,14 +75,15 @@ type agentsOverlayRow struct {
 }
 
 type agentsOverlayComponent struct {
-	title     string
-	rows      []agentsOverlayRow
-	selected  int
-	tab       int // 0=all, 1=subagents, 2=processes, 3=cron
-	tailLines []string
-	tailTitle string
-	steerMode bool
-	steerBuf  string
+	title         string
+	rows          []agentsOverlayRow
+	selected      int
+	tab           int // 0=all, 1=subagents, 2=processes, 3=cron
+	tailLines     []string
+	tailTitle     string
+	steerMode     bool
+	steerBuf      string
+	nativeOverlay bool
 }
 
 func (c *agentsOverlayComponent) filtered() []agentsOverlayRow {
@@ -110,6 +111,34 @@ func (c *agentsOverlayComponent) filtered() []agentsOverlayRow {
 func (c *agentsOverlayComponent) Render(width int) []string {
 	if width < 40 {
 		width = 40
+	}
+	if c.nativeOverlay {
+		type wireRow struct {
+			Kind   string `json:"kind"`
+			ID     string `json:"id"`
+			Status string `json:"status"`
+			Label  string `json:"label"`
+			Detail string `json:"detail"`
+		}
+		vis := c.filtered()
+		outRows := make([]wireRow, 0, len(vis))
+		for _, r := range vis {
+			outRows = append(outRows, wireRow{
+				Kind:   r.kind,
+				ID:     r.id,
+				Status: r.status,
+				Label:  r.label,
+				Detail: r.detail,
+			})
+		}
+		return encodeHermesOverlay("agents", map[string]any{
+			"rows":       outRows,
+			"selected":   c.selected,
+			"steer_mode": c.steerMode,
+			"steer_buf":  c.steerBuf,
+			"tail_title": c.tailTitle,
+			"tail_lines": c.tailLines,
+		}, width)
 	}
 	tabs := []string{"All", "Subagents", "Processes", "Cron"}
 	var tabParts []string
@@ -294,8 +323,9 @@ func (s *state) cmdAgents(ctx sdk.Context, _ string) error {
 	}
 
 	comp := &agentsOverlayComponent{
-		title: fmt.Sprintf("Hermes Agents (%d)", len(rows)),
-		rows:  rows,
+		title:         fmt.Sprintf("Hermes Agents (%d)", len(rows)),
+		rows:          rows,
+		nativeOverlay: ctx.HasCustomFrontend(),
 	}
 	res, err := ctx.Custom(comp, sdk.RemoteOverlayOptions{
 		Title:          "Agents",

@@ -805,9 +805,13 @@ func (s *state) cmdReview(ctx sdk.Context, args string) error {
 }
 
 func (s *state) cmdPlan(ctx sdk.Context, args string) error {
+	// Upstream locales/en.yaml:837 (`Planning from this conversation's context…`):
+	// bare `/plan` plans from conversation context; `/plan <task>` plans that task.
 	task := strings.TrimSpace(args)
 	if task == "" {
-		s.show(ctx, "Usage: /plan <task>\nWrite a markdown implementation plan to .hermes/plans/ without executing anything.")
+		prompt := "Write a detailed markdown implementation plan based on this conversation's context and save it under .hermes/plans/. Do NOT execute any code changes yet."
+		s.show(ctx, "Planning from this conversation's context…")
+		_ = ctx.SendUserMessage(prompt, "followUp")
 		return nil
 	}
 	prompt := fmt.Sprintf("Write a detailed markdown implementation plan for the following task and save it under .hermes/plans/. Do NOT execute any code changes yet.\n\nTask: %s", task)
@@ -1354,10 +1358,12 @@ func (s *state) cmdVerbose(ctx sdk.Context, _ string) error {
 }
 
 func (s *state) cmdVoice(ctx sdk.Context, args string) error {
+	// Upstream ui-tui/src/app/slash/commands/session.ts:389-437 + gateway/slash_commands.py:722-734:
+	// bare `/voice` or `/voice status` prints `Voice mode: Off (text only)`.
 	arg := strings.ToLower(strings.TrimSpace(args))
 	switch arg {
 	case "", "status":
-		s.show(ctx, "Voice Mode Status\n  Mode:       OFF\n  TTS:        OFF\n  Record key: Ctrl+B\n  /voice off  to disable voice mode\n  /voice tts  to toggle speech output")
+		s.show(ctx, "Voice mode: Off (text only)")
 	case "off":
 		s.show(ctx, "Voice mode disabled.")
 	case "on":

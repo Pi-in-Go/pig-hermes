@@ -1388,14 +1388,14 @@ func TestWave3SessionAndContextSlashCommands(t *testing.T) {
 		return msgs[len(msgs)-1]
 	}
 
-	// 1. /context and /ctx
+	// 1. /context and /ctx (upstream gateway/session_tui_reads.py:81-120)
 	host.runCommand("context", "")
-	if got := lastMsg(); !strings.Contains(got, "Hermes Context Manifest") || !strings.Contains(got, "SOUL.md") || !strings.Contains(got, "MEMORY.md") {
+	if got := lastMsg(); !strings.Contains(got, "Conversation: 3 messages") || !strings.Contains(got, "user: 2, assistant: 1") || !strings.Contains(got, "Provider: auto") {
 		t.Errorf("/context unexpected output: %q", got)
 	}
-	host.runCommand("ctx", "")
-	if got := lastMsg(); !strings.Contains(got, "Hermes Context Manifest") {
-		t.Errorf("/ctx alias unexpected output: %q", got)
+	host.runCommand("ctx", "all")
+	if got := lastMsg(); !strings.Contains(got, "SOUL.md") || !strings.Contains(got, "MEMORY.md") {
+		t.Errorf("/ctx all unexpected output: %q", got)
 	}
 
 	// 2. /sessions

@@ -205,20 +205,22 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 					// Upstream ui-tui/src/app/useMainApp.ts:852-858 (`formatAbandonedClarify`):
 					// persist the cancelled prompt as a system line.
 					if msgUI, ok := ui.(interface {
-						SendMessage(customType string, content any, display bool, opts sdk.SendMessageOptions) error
+						SendMessage(customType, content string, display bool, opts sdk.SendMessageOptions) error
 					}); ok {
-						_ = msgUI.SendMessage("hermes-surface", fmt.Sprintf("ask (1 questions)\n  · %s (no answer)\n  (cancelled)", question), true, sdk.SendMessageOptions{})
+						no := false
+						_ = msgUI.SendMessage("hermes-surface", fmt.Sprintf("HERMES:CLARIFY_CANCELLED\nask (1 questions)\n  · %s (no answer)\n  (cancelled)", question), true, sdk.SendMessageOptions{TriggerTurn: &no})
 					}
 					return clarifyCancelledResult(question, choices, defaultVal)
 				}
 				if ans, ok := m["answer"].(string); ok {
 					cleanAns := stripRecommended(ans)
-					// Upstream ui-tui/src/app/useMainApp.ts:912-918 (`clarifySettledRows`):
-					// persist `question → answer` summary in the transcript.
+					// Upstream ui-tui/src/app/useMainApp.ts:912-918, clarifyTranscript.ts:16-29 (`clarifySettledRows`):
+					// persist the collapsed `Clarify("1 question")` trail and `question → answer` user bubble.
 					if msgUI, ok := ui.(interface {
-						SendMessage(customType string, content any, display bool, opts sdk.SendMessageOptions) error
+						SendMessage(customType, content string, display bool, opts sdk.SendMessageOptions) error
 					}); ok {
-						_ = msgUI.SendMessage("hermes-surface", fmt.Sprintf("%s → %s", question, ans), true, sdk.SendMessageOptions{})
+						no := false
+						_ = msgUI.SendMessage("hermes-surface", fmt.Sprintf("HERMES:CLARIFY_SETTLED\n1\n%s → %s", question, ans), true, sdk.SendMessageOptions{TriggerTurn: &no})
 					}
 					resp := map[string]any{
 						"question":      question,

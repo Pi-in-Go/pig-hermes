@@ -73,7 +73,7 @@ func TestExplicitProjectTrustGate(t *testing.T) {
 			t.Fatalf("empty trust store leaked project skill: %q", skSec)
 		}
 		notice := untrustedProjectNotice(ctx, repo, p, cfg)
-		if !strings.Contains(notice, ".hermes.md") || !strings.Contains(notice, "skill:repo-skill") || !strings.Contains(notice, "trust.json") {
+		if !strings.Contains(notice, ".hermes.md") || !strings.Contains(notice, "skill:repo-skill") || !strings.Contains(notice, "/trust") {
 			t.Fatalf("unexpected startup notice: %q", notice)
 		}
 	})

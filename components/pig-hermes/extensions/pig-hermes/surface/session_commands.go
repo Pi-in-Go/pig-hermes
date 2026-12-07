@@ -19,42 +19,111 @@ import (
 
 // ── /context & /ctx ──────────────────────────────────────────────────────────
 
-func (s *state) cmdContext(ctx sdk.Context, _ string) error {
-	cwd := ""
-	if c := strings.TrimSpace(ctx.Cwd()); c != "" {
-		cwd = c
-	}
-
-	entries := memoryskills.BuildContextManifest(cwd, s.paths)
-	_, memChars, memLimit, _ := s.memStore.ReadLive(memory.TargetMemory)
-	_, userChars, userLimit, _ := s.memStore.ReadLive(memory.TargetUser)
-
-	loadedCount := 0
-	totalEstTok := 0
-	for _, e := range entries {
-		if e.Loaded {
-			loadedCount++
-			totalEstTok += e.EstTokens
+func (s *state) cmdContext(ctx sdk.Context, arg string) error {
+	// Upstream gateway/session_tui_reads.py:81-120 (`_context`):
+	// counts by role, Model, Provider: auto, optional Context usage / Compressions,
+	// rendered in the pager overlay (createSlashHandler.ts:159-163).
+	rawEntries, _ := ctx.GetEntries()
+	parsed := parseRawSessionEntries(rawEntries)
+	var userCnt, asstCnt, toolCnt, sysCnt, total int
+	for _, e := range parsed {
+		switch e.Role {
+		case "user":
+			userCnt++
+			total++
+		case "assistant":
+			asstCnt++
+			total++
+		case "tool", "toolResult":
+			toolCnt++
+			total++
+		case "system":
+			sysCnt++
+			total++
 		}
 	}
 
-	var b strings.Builder
-	fmt.Fprintf(&b, "Hermes Context Manifest (%d loaded, ~%d est. tokens)\n", loadedCount, totalEstTok)
-	b.WriteString(memoryskills.RenderContextManifest(entries))
-	fmt.Fprintf(&b, "\n\nMemory\n")
-	fmt.Fprintf(&b, "  MEMORY.md: %d/%d chars (%d%%)\n", memChars, memLimit, calcPercent(memChars, memLimit))
-	fmt.Fprintf(&b, "  USER.md:   %d/%d chars (%d%%)", userChars, userLimit, calcPercent(userChars, userLimit))
-
-	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil {
-		if cu.Tokens != nil && cu.Percent != nil {
-			fmt.Fprintf(&b, "\n\nActive Context Window\n  %d / %d tokens (%.1f%%)", *cu.Tokens, cu.ContextWindow, *cu.Percent)
-		} else if cu.ContextWindow > 0 {
-			fmt.Fprintf(&b, "\n\nActive Context Window\n  %d tokens max (usage unknown)", cu.ContextWindow)
+	var lines []string
+	if total == 0 {
+		lines = append(lines, "Conversation is empty (no messages yet).")
+	} else {
+		lines = append(lines, fmt.Sprintf("Conversation: %d messages", total))
+	}
+	lines = append(lines, fmt.Sprintf("  user: %d, assistant: %d, tool: %d, system: %d", userCnt, asstCnt, toolCnt, sysCnt))
+	model := ""
+	if info, err := ctx.GetModelInfo(); err == nil && info != nil {
+		model = strings.TrimSpace(info.ID)
+	}
+	if model == "" && s.cfg != nil {
+		model = strings.TrimSpace(s.cfg.Model)
+	}
+	if model != "" {
+		lines = append(lines, "Model: "+model)
+	}
+	lines = append(lines, "Provider: auto")
+	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil && cu.Tokens != nil && *cu.Tokens > 0 {
+		if cu.ContextWindow > 0 {
+			pct := float64(*cu.Tokens) / float64(cu.ContextWindow) * 100.0
+			lines = append(lines, fmt.Sprintf("Context usage: %s / %s tokens (%.1f%%)",
+				formatCommaInt(*cu.Tokens), formatCommaInt(cu.ContextWindow), pct))
+		} else {
+			lines = append(lines, fmt.Sprintf("Context usage: %s tokens", formatCommaInt(*cu.Tokens)))
 		}
 	}
-
-	s.show(ctx, b.String())
+	s.mu.RLock()
+	cmp := s.compressions
+	s.mu.RUnlock()
+	if cmp > 0 {
+		lines = append(lines, fmt.Sprintf("Compressions: %s", formatCommaInt(cmp)))
+	}
+	if strings.EqualFold(strings.TrimSpace(arg), "all") || strings.EqualFold(strings.TrimSpace(arg), "full") || strings.EqualFold(strings.TrimSpace(arg), "details") {
+		cwd := strings.TrimSpace(ctx.Cwd())
+		entries := memoryskills.BuildContextManifest(cwd, s.paths)
+		_, memChars, memLimit, _ := s.memStore.ReadLive(memory.TargetMemory)
+		_, userChars, userLimit, _ := s.memStore.ReadLive(memory.TargetUser)
+		lines = append(lines, "", "Context files:")
+		for _, l := range strings.Split(memoryskills.RenderContextManifest(entries), "\n") {
+			lines = append(lines, "  "+l)
+		}
+		lines = append(lines, "",
+			fmt.Sprintf("Memory: MEMORY.md %d/%d chars (%d%%), USER.md %d/%d chars (%d%%)",
+				memChars, memLimit, calcPercent(memChars, memLimit),
+				userChars, userLimit, calcPercent(userChars, userLimit)))
+	}
+	if openHermesPagerOverlay(ctx, "Context", lines, 0, 0) {
+		return nil
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
+}
+
+func formatCommaInt(n int) string {
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	s := strconv.Itoa(n)
+	if len(s) <= 3 {
+		if neg {
+			return "-" + s
+		}
+		return s
+	}
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	rem := len(s) % 3
+	if rem > 0 {
+		b.WriteString(s[:rem])
+	}
+	for i := rem; i < len(s); i += 3 {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(s[i : i+3])
+	}
+	return b.String()
 }
 
 // ── /sessions [query] ────────────────────────────────────────────────────────

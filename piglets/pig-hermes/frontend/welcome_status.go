@@ -866,10 +866,12 @@ func renderStatusRuleFull(
 			}
 		}
 
-		// 5. Session duration.
+		// 5. Session duration (upstream appChrome.tsx:658 reserves MAX_DURATION_WIDTH = 7
+		// for `"59m 59s"` so lower-priority tail segments like `1 session` drop cleanly on narrow terminals).
 		if segDuration && okField("duration") && !startedAt.IsZero() {
 			durText := fmtHermesDuration(time.Since(startedAt))
-			if fits(durText) {
+			const maxDurReserve = "59m 59s"
+			if fits(maxDurReserve) {
 				leftParts = append(leftParts, fg(mutedGold, durText))
 			}
 		}

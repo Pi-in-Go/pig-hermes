@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -1640,7 +1641,7 @@ func renderToolTrailGroupToggleable(groupID string, thinking *fe.Thinking, cards
 					label = fmt.Sprintf(`%s("%s")`, label, arg)
 				}
 				elapsed := ""
-				if tc.Elapsed > 0 || tc.Status == fe.ToolDone {
+				if tc.Elapsed > 0 || tc.Status == fe.ToolDone || tc.Status == fe.ToolRunning || tc.Status == fe.ToolPending {
 					elapsed = "\x1b[2m" + fg(p.muted, fmt.Sprintf(" (%.1fs)", tc.Elapsed.Seconds())) + "\x1b[22m"
 				}
 				row := " \x1b[2m" + fgSeq(mutedGold) + childRail + branch + resetAll + bullet + fg(p.text, label) + elapsed
@@ -1943,6 +1944,9 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 					// the collapsed tool-calls block without the preceding thinking row or error mark.
 					if i+1 < len(s.mainNodes) && isSteerQueuedSystemNode(s.mainNodes[i+1].node) {
 						steerLines := s.renderMainNodeLocked(s.mainNodes[i+1].node, width, p)
+						for len(steerLines) > 0 && steerLines[len(steerLines)-1] == "" {
+							steerLines = steerLines[:len(steerLines)-1]
+						}
 						transcript = append(transcript, steerLines...)
 						transcript = append(transcript, "")
 						i++
@@ -1950,6 +1954,15 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 						for k := range cards {
 							cards[k].Status = fe.ToolDone
 						}
+					}
+					// Upstream ui-tui/src/app/useMainApp.ts:852-858,912-918 & clarifyTranscript.ts:16-29:
+					// when a clarify prompt settles (or cancels), upstream appends the settled
+					// Clarify("N question(s)") trail + `question → answer` bubble (or cancelled
+					// system line) ahead of the tool-call block.
+					if i+1 < len(s.mainNodes) && isClarifyTranscriptSystemNode(s.mainNodes[i+1].node) {
+						clarifyLines := s.renderMainNodeLocked(s.mainNodes[i+1].node, width, p)
+						transcript = append(transcript, clarifyLines...)
+						i++
 					}
 					base := len(transcript)
 					glines, gtoggles := renderToolTrailGroupToggleable(groupID, groupThink, cards, width, p, s.sectionExpanded)
@@ -2624,7 +2637,11 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		out = append(out, "")
 	}
 	if hasHermesOverlay && len(nativeOverlayLines) > 0 {
-		compositeLeftOverlay(out, nativeOverlayLines, width)
+		if len(nativeOverlayLines) == rows {
+			out = append([]string(nil), nativeOverlayLines...)
+		} else {
+			compositeLeftOverlay(out, nativeOverlayLines, width)
+		}
 	}
 	// Record viewport geometry, plain text rows, and apply active transcript selection highlight.
 	s.lastTranscriptH = len(visibleTranscript)
@@ -3454,6 +3471,12 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 	if len(bodyLines) > 0 && strings.TrimSpace(bodyLines[0]) == "HERMES:HELP_PANEL" {
 		return renderHermesHelpPanel(bodyLines[1:], width, p), true
 	}
+	if len(bodyLines) > 0 && strings.TrimSpace(bodyLines[0]) == "HERMES:CLARIFY_SETTLED" {
+		return renderHermesClarifySettled(bodyLines[1:], width, p), true
+	}
+	if len(bodyLines) > 0 && strings.TrimSpace(bodyLines[0]) == "HERMES:CLARIFY_CANCELLED" {
+		return renderHermesClarifyCancelled(lines[firstIdx+1:], width, p), true
+	}
 	// Upstream ui-tui/src/components/messageLine.tsx:27,88,197-208:
 	// system messages longer than SYSTEM_COLLAPSE_CHARS (400) collapse by default
 	// to ` ·  ▸ <firstLine> — <N> chars`.
@@ -3710,4 +3733,87 @@ func isSteerQueuedSystemNode(n fe.Node) bool {
 		}
 	}
 	return false
+}
+
+func isClarifyTranscriptSystemNode(n fe.Node) bool {
+	v, ok := n.(fe.Lines)
+	if !ok {
+		return false
+	}
+	for _, l := range v.Lines {
+		plain := strings.TrimSpace(stripANSI(l))
+		if plain == "HERMES:CLARIFY_SETTLED" || plain == "HERMES:CLARIFY_CANCELLED" {
+			return true
+		}
+	}
+	return false
+}
+
+// renderHermesClarifySettled renders upstream ui-tui/src/app/useMainApp.ts:912-918
+// and clarifyTranscript.ts:16-29: collapsed `Clarify("N question(s)")` trail,
+// turn divider `───`, and `❯ question → answer` user bubble.
+func renderHermesClarifySettled(bodyLines []string, width int, p palette) []string {
+	const mutedGold = "#B8860B"
+	qCount := 1
+	answerLines := bodyLines
+	if len(bodyLines) >= 2 {
+		if n, err := strconv.Atoi(strings.TrimSpace(bodyLines[0])); err == nil && n > 0 {
+			qCount = n
+			answerLines = bodyLines[1:]
+		}
+	}
+	qLabel := fmt.Sprintf("%d question", qCount)
+	if qCount != 1 {
+		qLabel = fmt.Sprintf("%d questions", qCount)
+	}
+	var out []string
+	header := fmt.Sprintf(" \x1b[2m%s└─ %s▾ %sTool calls (1)%s",
+		fgSeq(mutedGold), fgSeq(p.accent), fgSeq(mutedGold), resetAll)
+	row := fmt.Sprintf(" \x1b[2m%s  └─ %s%s%s",
+		fgSeq(mutedGold), resetAll, fg(p.accent, "● "), fg(p.text, fmt.Sprintf(`Clarify("%s")`, qLabel)))
+	out = append(out, truncateANSI(header, width), truncateANSI(row, width), "")
+	out = append(out, " "+fg(p.border, "───"), "")
+	userText := strings.TrimSpace(strings.Join(answerLines, "\n"))
+	if userText != "" {
+		out = append(out, renderMarkdownNode(fe.MarkdownText{Role: fe.RoleUser, Text: userText}, width, p)...)
+	}
+	return out
+}
+
+// renderHermesClarifyCancelled renders upstream ui-tui/src/app/useMainApp.ts:852-858
+// (`formatAbandonedClarify`): preserves leading 2-space indent on child lines so
+// ` ·  ask (1 questions)` is followed by `      · <q> (no answer)` and `      (cancelled)`.
+func renderHermesClarifyCancelled(rawLines []string, width int, p palette) []string {
+	bodyW := width - 5
+	if bodyW < 16 {
+		bodyW = 16
+	}
+	var out []string
+	seenMarker := false
+	firstContent := true
+	for _, raw := range rawLines {
+		plain := strings.TrimRight(stripANSI(raw), " \t")
+		trimmed := strings.TrimSpace(plain)
+		if !seenMarker {
+			if trimmed == "HERMES:CLARIFY_CANCELLED" {
+				seenMarker = true
+			}
+			continue
+		}
+		if trimmed == "" {
+			continue
+		}
+		if firstContent {
+			out = append(out, truncateANSI(" "+fg(p.muted, "·")+"  "+fg(p.muted, trimmed), width))
+			firstContent = false
+		} else {
+			// Strip only the host's base 1-space indent if any, preserving the 2-space sub-indent.
+			sub := strings.TrimPrefix(plain, " ")
+			out = append(out, truncateANSI("    "+fg(p.muted, sub), width))
+		}
+	}
+	if len(out) > 0 {
+		out = append(out, "")
+	}
+	return out
 }

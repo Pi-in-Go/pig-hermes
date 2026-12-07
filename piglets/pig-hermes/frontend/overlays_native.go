@@ -130,6 +130,12 @@ func tryRenderHermesOverlay(lines []string, termWidth, termRows int, p palette) 
 			return nil, false
 		}
 		return renderHermesModelPickerOverlay(d, termWidth, p), true
+	case "agents":
+		var d hermesAgentsOverlayData
+		if json.Unmarshal(env.Data, &d) != nil {
+			return nil, false
+		}
+		return renderHermesAgentsOverlay(d, termWidth, termRows, p), true
 	default:
 		return nil, false
 	}
@@ -819,4 +825,82 @@ func renderHermesModelPickerOverlay(d hermesModelPickerOverlayData, termWidth in
 	}
 
 	return renderFloatBoxSized(rows, innerW, termWidth, p.border)
+}
+
+type hermesAgentsOverlayRow struct {
+	Kind   string `json:"kind"`
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	Label  string `json:"label"`
+	Detail string `json:"detail"`
+}
+
+type hermesAgentsOverlayData struct {
+	Rows      []hermesAgentsOverlayRow `json:"rows"`
+	Selected  int                      `json:"selected"`
+	SteerMode bool                     `json:"steer_mode"`
+	SteerBuf  string                   `json:"steer_buf"`
+	TailTitle string                   `json:"tail_title"`
+	TailLines []string                 `json:"tail_lines"`
+}
+
+// renderHermesAgentsOverlay renders upstream ui-tui/src/components/agentsOverlay.tsx:978-1073
+// fullscreen Spawn tree dashboard (`Spawn tree   d0 · N agents  caps d1/10`, empty state,
+// live rows, and bottom keybinding footer).
+func renderHermesAgentsOverlay(d hermesAgentsOverlayData, termWidth, termRows int, p palette) []string {
+	if termWidth < 20 {
+		termWidth = 80
+	}
+	if termRows < 8 {
+		termRows = 24
+	}
+	const mutedGold = "#B8860B"
+	innerW := termWidth - 2
+	if innerW < 16 {
+		innerW = 16
+	}
+	out := make([]string, termRows)
+	count := len(d.Rows)
+	agentWord := "agents"
+	if count == 1 {
+		agentWord = "agent"
+	}
+	// Row 1 (0-indexed; paddingY=1 top): header line
+	header := " " + fgBold(p.primary, "Spawn tree") + fg(mutedGold, fmt.Sprintf("   d0 · %d %s  caps d1/10", count, agentWord))
+	out[1] = truncateANSI(header, termWidth)
+	// Row 3: body
+	if d.SteerMode {
+		out[3] = truncateANSI(" "+fg(p.text, "Steer prompt: "+d.SteerBuf+"▌"), termWidth)
+	} else if len(d.TailLines) > 0 {
+		out[3] = truncateANSI(" "+fgBold(p.accent, "Tail: "+d.TailTitle), termWidth)
+		for idx, l := range d.TailLines {
+			r := 4 + idx
+			if r >= termRows-3 {
+				break
+			}
+			out[r] = truncateANSI(" "+fg(p.text, l), termWidth)
+		}
+	} else if count == 0 {
+		out[3] = truncateANSI(" "+fg(mutedGold, "No subagents this turn. Trigger delegate_task to populate the tree."), termWidth)
+	} else {
+		for idx, row := range d.Rows {
+			r := 3 + idx
+			if r >= termRows-3 {
+				break
+			}
+			prefix := "  "
+			if idx == d.Selected {
+				prefix = "▸ "
+			}
+			line := fmt.Sprintf("%s[%s] %-10s %s", prefix, row.Kind, row.Status, row.Label)
+			out[r] = truncateANSI(" "+fg(p.text, truncatePlain(line, innerW)), termWidth)
+		}
+	}
+	// Bottom footer (paddingY=1 bottom): rows termRows-3 and termRows-2
+	if termRows >= 6 {
+		out[termRows-3] = truncateANSI(" "+fg(p.accent, "Enter/t tail · d detail · e steer · x stop · Esc back"), termWidth)
+		listHint := "↑↓/jk move · g/G top/bottom · Enter tail · d/→ detail · e steer · t tail · x stop · X subtree · p pause · s sort:spawn · f filter:all · Esc back"
+		out[termRows-2] = truncateANSI(" "+fg(mutedGold, truncatePlain(listHint, innerW)), termWidth)
+	}
+	return out
 }

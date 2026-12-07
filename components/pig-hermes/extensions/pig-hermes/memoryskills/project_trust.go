@@ -158,8 +158,6 @@ func isInTrustedProjectDirs(cwd string, cfg *config.Config) bool {
 // untrustedProjectNotice returns a single startup notice naming any project
 // context files or project skills found in cwd that were ignored because cwd
 // is not explicitly trusted, or "" when nothing was ignored.
-// Note: `/trust` is stripped in piglets/pig-hermes/piglet.yaml:45, so the
-// notice directs the user to <agentDir>/trust.json or skills.trusted_project_dirs.
 func untrustedProjectNotice(ctx sdk.Context, cwd string, p paths.ProfilePaths, cfg *config.Config) string {
 	if strings.TrimSpace(cwd) == "" {
 		return ""
@@ -182,11 +180,9 @@ func untrustedProjectNotice(ctx sdk.Context, cwd string, p paths.ProfilePaths, c
 	if len(ignored) == 0 {
 		return ""
 	}
-	trustFile := filepath.Join(paths.DefaultAgentDir(), "trust.json")
 	return fmt.Sprintf(
-		"Untrusted project: ignored %s. To trust this project, add %q: true to %s (or add it to skills.trusted_project_dirs in ~/.hermes/config.yaml for skills).",
+		"Untrusted project: ignored %s. Run /trust to trust this project (or add %q to skills.trusted_project_dirs in ~/.hermes/config.yaml for skills).",
 		strings.Join(ignored, ", "),
 		cwd,
-		trustFile,
 	)
 }

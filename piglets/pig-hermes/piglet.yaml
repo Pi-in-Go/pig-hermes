@@ -42,7 +42,6 @@ strip:
     - /piglet
     - /scoped-models
     - /share
-    - /trust
 slots:
   frontend:
     member: ./frontend
