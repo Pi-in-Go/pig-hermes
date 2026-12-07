@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PIG_COMMIT: '3a5a35ae8ae17f89288fbcc2fc5ed3397357e7ee' # PiG v0.9.0
+  PIG_COMMIT: 'e3bf765b836c085c595db960e4d2874bf153e55b' # PiG feat/piglet-lock
 
 jobs:
   check:
@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out PiG v0.9.0 source
+      - name: Check out PiG source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: MichaelKinsy/PiG
@@ -84,7 +84,7 @@ jobs:
             (cd "$mod" && GOOS=windows go vet ./...)
           done
 
-      - name: Build PiG v0.9.0 CLI
+      - name: Build PiG CLI
         run: |
           set -euo pipefail
           mkdir -p .pig-bin
@@ -113,7 +113,7 @@ jobs:
           "$PIG_BIN" piglet validate dist/staged/piglets/pig-hermes/piglet.yaml
           "$PIG_BIN" piglet validate dist/staged/piglets/oh-my-hermes-pig/piglet.yaml
 
-      - name: Build pig-hermes binary (PiG v0.9.0)
+      - name: Build pig-hermes binary
         run: |
           set -euo pipefail
           mkdir -p dist/bin
@@ -123,7 +123,7 @@ jobs:
             --out dist/bin/pig-hermes
           ./dist/bin/pig-hermes --version
 
-      - name: Build oh-my-hermes-pig binary (PiG v0.9.0)
+      - name: Build oh-my-hermes-pig binary
         run: |
           set -euo pipefail
           mkdir -p dist/bin
