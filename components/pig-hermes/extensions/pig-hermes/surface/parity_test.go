@@ -76,7 +76,7 @@ func TestSlashParity_ReasoningAndFast(t *testing.T) {
 
 	// /reasoning bare shows status
 	h.runCommand("reasoning", "")
-	if got := lastShownText(h); !strings.Contains(got, "Reasoning effort:") || !strings.Contains(got, "Reasoning display:") {
+	if got := lastShownText(h); !strings.Contains(got, "reasoning:") || !strings.Contains(got, "display ") {
 		t.Fatalf("unexpected /reasoning status: %q", got)
 	}
 
@@ -356,7 +356,7 @@ func TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff(t *testing.T) {
 		t.Fatalf("expected custom skin listed, got %q", got)
 	}
 	h.runCommand("skin", "neon-custom")
-	if got := lastShownText(h); !strings.Contains(got, "Switched skin to neon-custom") {
+	if got := lastShownText(h); got != "skin → neon-custom" {
 		t.Fatalf("expected switch to custom skin, got %q", got)
 	}
 

@@ -166,6 +166,8 @@ type session struct {
 	lastFooter         *fe.Footer
 	terminalFocused    bool
 	pendingFocusCursor int // >= 0 while an async s.env.Edit cursor move is in flight
+	pendingSlashEcho   string
+	slashEchoByNodeID  map[string]string
 
 	// Busy working indicator ticker.
 	spinFrame   int
@@ -390,6 +392,17 @@ func (s *session) HandleInput(data string) bool {
 		_ = s.paintLocked()
 		s.mu.Unlock()
 		return true
+	}
+
+	// Record submitted slash command text so the ensuing `[hermes-surface]` reply
+	// can echo `·  /cmd` directly above `·  <reply>`, matching upstream Hermes TUI.
+	if (data == "\r" || data == "\n") && len(s.overlays) == 0 {
+		if ed, ok := s.findEditorLocked(); ok {
+			trimmed := strings.TrimSpace(ed.Text)
+			if strings.HasPrefix(trimmed, "/") {
+				s.pendingSlashEcho = trimmed
+			}
+		}
 	}
 
 	// Composer selection (Shift+arrows), redo (Ctrl+Y / Ctrl+Shift+Z), paste hotkeys, paste chip expansion.

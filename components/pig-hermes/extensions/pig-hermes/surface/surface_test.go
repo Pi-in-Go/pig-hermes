@@ -719,11 +719,15 @@ func TestSlashCommandsAndSessionLifecycle(t *testing.T) {
 
 	// /skin list & switch
 	host.runCommand("skin", "")
+	if got := lastMsg(); got != "skin: default" {
+		t.Errorf("/skin bare unexpected output: %q", got)
+	}
+	host.runCommand("skin", "list")
 	if got := lastMsg(); !strings.Contains(got, "charizard") || !strings.Contains(got, "poseidon") {
 		t.Errorf("/skin list missing skins: %q", got)
 	}
 	host.runCommand("skin", "poseidon")
-	if got := lastMsg(); !strings.Contains(got, "Switched skin to poseidon") {
+	if got := lastMsg(); got != "skin → poseidon" {
 		t.Errorf("/skin switch unexpected output: %q", got)
 	}
 	if st := host.lastStatus("hermes"); !strings.Contains(st, "poseidon") {
@@ -801,14 +805,14 @@ func TestSlashCommandsAndSessionLifecycle(t *testing.T) {
 
 	// /yolo toggle updates cfg.IsYolo()
 	host.runCommand("yolo", "")
-	if got := lastMsg(); !strings.Contains(got, "YOLO mode: ON") {
+	if got := lastMsg(); got != "yolo on" {
 		t.Errorf("/yolo toggle on unexpected output: %q", got)
 	}
 	if !cfg.IsYolo() {
 		t.Errorf("expected cfg.IsYolo() to be true after /yolo toggle on")
 	}
 	host.runCommand("yolo", "")
-	if got := lastMsg(); !strings.Contains(got, "YOLO mode: OFF") {
+	if got := lastMsg(); got != "yolo off" {
 		t.Errorf("/yolo toggle off unexpected output: %q", got)
 	}
 	if cfg.IsYolo() {

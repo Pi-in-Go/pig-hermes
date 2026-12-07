@@ -834,7 +834,12 @@ func (s *state) refreshBannerIfPinned(ctx sdk.Context) {
 
 func (s *state) cmdIndicator(ctx sdk.Context, args string) error {
 	arg := strings.ToLower(strings.TrimSpace(args))
-	if arg == "" || arg == "status" || arg == "list" {
+	if arg == "" || arg == "status" {
+		cur := s.currentIndicatorStyle()
+		s.show(ctx, fmt.Sprintf("indicator: %s", cur))
+		return nil
+	}
+	if arg == "list" {
 		cur := s.currentIndicatorStyle()
 		var b strings.Builder
 		fmt.Fprintf(&b, "Active Busy Indicator: %s (%s)\n", cur, FormatWorkingMessage(cur, 0))
@@ -865,6 +870,6 @@ func (s *state) cmdIndicator(ctx sdk.Context, args string) error {
 		_ = config.SetKey(s.paths.ConfigFile, "display.indicator_style", norm)
 	}
 	s.installFooterRenderer(ctx)
-	s.show(ctx, fmt.Sprintf("Busy indicator style set to %s (%s)", norm, FormatWorkingMessage(norm, 0)))
+	s.show(ctx, fmt.Sprintf("indicator → %s", norm))
 	return nil
 }

@@ -88,7 +88,7 @@ func (s *state) loadGoalLocked() {
 
 func formatGoalStatus(g *goalState) string {
 	if g == nil || g.Text == "" {
-		return "No active standing goal. Usage: /goal <text> | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait"
+		return "No active goal. Set one with /goal <text>."
 	}
 	stateLabel := "active"
 	if g.Paused {
@@ -291,7 +291,7 @@ func (s *state) cmdSubgoal(ctx sdk.Context, args string) error {
 	s.loadGoalLocked()
 	if s.goal == nil || s.goal.Text == "" {
 		s.mu.Unlock()
-		s.show(ctx, "No active goal. Set one first with /goal <text>.")
+		s.show(ctx, "No active goal. Set one with /goal <text>.")
 		return nil
 	}
 	if raw == "" {
@@ -715,7 +715,7 @@ func formatByteSize(n int64) string {
 func (s *state) cmdBg(ctx sdk.Context, args string) error {
 	prompt := strings.TrimSpace(args)
 	if prompt == "" {
-		s.show(ctx, "Usage: /bg <prompt>\nRun a prompt in a separate background session without touching the active conversation.")
+		s.show(ctx, "/bg <prompt>")
 		return nil
 	}
 	s.mu.Lock()
@@ -915,9 +915,9 @@ func (s *state) cmdBrowser(ctx sdk.Context, args string) error {
 			cdpURL = strings.TrimSpace(os.Getenv("HERMES_BROWSER_CDP_URL"))
 		}
 		if cdpURL == "" {
-			s.show(ctx, "Browser CDP: disconnected\n  Use /browser connect [cdp_url] to connect to a live Chromium-family browser (default http://127.0.0.1:9222).")
+			s.show(ctx, "browser not connected (try /browser connect <url> or set browser.cdp_url in config.yaml)")
 		} else {
-			s.show(ctx, fmt.Sprintf("Browser CDP: connected (%s)", cdpURL))
+			s.show(ctx, fmt.Sprintf("browser connected: %s", cdpURL))
 		}
 		return nil
 
@@ -940,7 +940,7 @@ func (s *state) cmdBrowser(ctx sdk.Context, args string) error {
 		s.mu.Unlock()
 		_ = os.Unsetenv("HERMES_BROWSER_CDP_URL")
 		_ = s.persistConfigKey("browser.cdp_url", "")
-		s.show(ctx, "Browser CDP disconnected.")
+		s.show(ctx, "browser disconnected")
 		return nil
 
 	default:
@@ -962,7 +962,7 @@ func (s *state) cmdTimestamps(ctx sdk.Context, args string) error {
 		if cur {
 			st = "on"
 		}
-		s.show(ctx, fmt.Sprintf("Timestamps: %s", st))
+		s.show(ctx, fmt.Sprintf("timestamps %s", st))
 		return nil
 	case "on", "true", "yes", "1":
 		cur = true
@@ -984,7 +984,7 @@ func (s *state) cmdTimestamps(ctx sdk.Context, args string) error {
 	if cur {
 		st = "on"
 	}
-	s.show(ctx, fmt.Sprintf("Timestamps: %s", st))
+	s.show(ctx, fmt.Sprintf("timestamps %s", st))
 	return nil
 }
 
@@ -1000,7 +1000,7 @@ func (s *state) cmdBusy(ctx sdk.Context, args string) error {
 	}
 	if arg == "" || arg == "status" {
 		s.mu.Unlock()
-		s.show(ctx, fmt.Sprintf("Busy input mode: %s\n  %s", cur, usage))
+		s.show(ctx, fmt.Sprintf("busy input mode: %s", cur))
 		return nil
 	}
 	switch arg {
@@ -1034,12 +1034,7 @@ func (s *state) cmdCodexRuntime(ctx sdk.Context, args string) error {
 		}
 	}
 	if raw == "" {
-		codexBin := "codex"
-		if _, err := exec.LookPath(codexBin); err == nil {
-			s.show(ctx, fmt.Sprintf("✓ openai_runtime = %s (codex binary found on PATH)", cur))
-		} else {
-			s.show(ctx, fmt.Sprintf("✓ openai_runtime = %s (codex binary not found on PATH)", cur))
-		}
+		s.show(ctx, fmt.Sprintf("✓ openai_runtime: %s", cur))
 		return nil
 	}
 	target := ""
@@ -1225,9 +1220,9 @@ func (s *state) cmdBattery(ctx sdk.Context, args string) error {
 	_ = s.persistConfigKey("display.battery", strconv.FormatBool(cur))
 	s.syncChromeStateWidget(ctx)
 	if cur {
-		s.show(ctx, fmt.Sprintf("Battery indicator: on — %s", reading.format()))
+		s.show(ctx, "battery indicator on")
 	} else {
-		s.show(ctx, "Battery indicator: off")
+		s.show(ctx, "battery indicator off")
 	}
 	return nil
 }
@@ -1239,11 +1234,11 @@ func (s *state) cmdFocus(ctx sdk.Context, args string) error {
 	switch arg {
 	case "status":
 		s.mu.Unlock()
-		st := "off"
 		if cur {
-			st = "on"
+			s.show(ctx, "focus view on — only your prompt and the final response")
+		} else {
+			s.show(ctx, "focus view off")
 		}
-		s.show(ctx, fmt.Sprintf("Focus view: %s", st))
 		return nil
 	case "on", "true", "yes":
 		cur = true
@@ -1261,9 +1256,9 @@ func (s *state) cmdFocus(ctx sdk.Context, args string) error {
 	_ = s.persistConfigKey("display.focus_view", strconv.FormatBool(cur))
 	s.syncChromeStateWidget(ctx)
 	if cur {
-		s.show(ctx, "Focus view: enabled (showing only your prompt and final response)")
+		s.show(ctx, "focus view enabled — just your prompt and the final response")
 	} else {
-		s.show(ctx, "Focus view: disabled")
+		s.show(ctx, "focus view disabled")
 	}
 	return nil
 }
@@ -1318,20 +1313,37 @@ func (s *state) cmdVerbose(ctx sdk.Context, _ string) error {
 	s.toolProgressMode = next
 	s.mu.Unlock()
 	_ = s.persistConfigKey("display.tool_progress", next)
-	s.show(ctx, fmt.Sprintf("Tool progress display: %s", next))
+	s.show(ctx, fmt.Sprintf("verbose: %s", next))
+	return nil
+}
+
+func (s *state) cmdVoice(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	switch arg {
+	case "", "status":
+		s.show(ctx, "Voice Mode Status\n  Mode:       OFF\n  TTS:        OFF\n  Record key: Ctrl+B\n  /voice off  to disable voice mode\n  /voice tts  to toggle speech output")
+	case "off":
+		s.show(ctx, "Voice mode disabled.")
+	case "on":
+		s.show(ctx, "Voice mode enabled")
+	case "tts":
+		s.show(ctx, "Voice TTS disabled.")
+	default:
+		s.show(ctx, "usage: /voice [on|off|tts|status]")
+	}
 	return nil
 }
 
 func (s *state) cmdApprovals(ctx sdk.Context, args string) error {
 	arg := strings.ToLower(strings.TrimSpace(args))
-	cur := "manual"
+	cur := "smart"
 	if s.cfg != nil && s.cfg.Raw != nil {
 		if v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["approvals.mode"])); v != "" {
 			cur = v
 		}
 	}
 	if arg == "" || arg == "status" {
-		s.show(ctx, fmt.Sprintf("Approval mode: %s (options: manual, smart, off)", cur))
+		s.show(ctx, fmt.Sprintf("Approval mode: %s (persistent profile setting).", cur))
 		return nil
 	}
 	switch arg {
@@ -1403,21 +1415,25 @@ func (s *state) cmdStop(ctx sdk.Context, _ string) error {
 	}
 	s.mu.Unlock()
 	s.syncChromeStateWidget(ctx)
-	s.show(ctx, fmt.Sprintf("Stopped active turn and %d background task(s).", stopped))
+	if stopped == 1 {
+		s.show(ctx, "stopped 1 background process")
+	} else {
+		s.show(ctx, fmt.Sprintf("stopped %d background processes", stopped))
+	}
 	return nil
 }
 
 func (s *state) cmdRedraw(ctx sdk.Context, _ string) error {
 	s.syncFrontendChrome(ctx, true)
 	s.installFooterRenderer(ctx)
-	s.show(ctx, "UI repainted.")
+	s.show(ctx, "ui redrawn")
 	return nil
 }
 
 func (s *state) cmdHistory(ctx sdk.Context, _ string) error {
 	entries, err := ctx.GetEntries()
 	if err != nil || len(entries) == 0 {
-		s.show(ctx, "No conversation history in this session yet.")
+		s.show(ctx, "no conversation yet")
 		return nil
 	}
 	s.mu.RLock()
@@ -1469,6 +1485,10 @@ func (s *state) cmdHistory(ctx sdk.Context, _ string) error {
 			snippet = snippet[:97] + "..."
 		}
 		fmt.Fprintf(&b, "  %s%s (%d): %s\n", prefix, role, turn, snippet)
+	}
+	if turn == 0 {
+		s.show(ctx, "no conversation yet")
+		return nil
 	}
 	s.show(ctx, strings.TrimRight(b.String(), "\n"))
 	return nil

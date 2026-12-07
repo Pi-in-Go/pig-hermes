@@ -77,18 +77,14 @@ func (s *state) cmdReasoning(ctx sdk.Context, args string) error {
 			level = s.reasoningLevel
 		}
 		s.mu.RUnlock()
-		displayState := "shown"
+		displayState := "show"
 		if !showR {
-			displayState = "hidden"
+			displayState = "hide"
 		}
-		fullState := "clamped"
-		if fullR {
-			fullState = "full"
+		if fullR && showR {
+			displayState = "full"
 		}
-		s.show(ctx, fmt.Sprintf(
-			"Reasoning effort: %s\nReasoning display: %s (%s)\nUsage: /reasoning [none|minimal|low|medium|high|xhigh|max|ultra] [--global] | [show|hide|full|clamp]",
-			level, displayState, fullState,
-		))
+		s.show(ctx, fmt.Sprintf("reasoning: %s · display %s", level, displayState))
 		return nil
 	}
 
@@ -218,7 +214,7 @@ func (s *state) cmdFast(ctx sdk.Context, args string) error {
 		s.mu.RLock()
 		tier := s.serviceTier
 		s.mu.RUnlock()
-		s.show(ctx, fmt.Sprintf("%s: %s\n%s", feature, serviceTierWord(tier), usage))
+		s.show(ctx, fmt.Sprintf("fast mode: %s", serviceTierWord(tier)))
 		return nil
 	}
 
@@ -599,7 +595,7 @@ func (s *state) cmdRewind(ctx sdk.Context, args string) error {
 		}
 	}
 	if len(prompts) == 0 {
-		s.show(ctx, "Nothing to rewind: no prior user prompts in this session.")
+		s.show(ctx, "No previous message to edit.")
 		return nil
 	}
 
@@ -806,7 +802,7 @@ func (s *state) queueList(ctx sdk.Context) error {
 	items := append([]string(nil), s.promptQueue...)
 	s.mu.RUnlock()
 	if len(items) == 0 {
-		s.show(ctx, "Queue is empty. Use `/queue <prompt>` to queue a follow-up prompt.")
+		s.show(ctx, "Queue is empty.  Usage: /queue <prompt> | /queue list | /queue edit N <prompt> | /queue rm N | /queue move FROM TO | /queue clear")
 		return nil
 	}
 	var b strings.Builder
@@ -854,7 +850,7 @@ func (s *state) drainNextQueuedPrompt(ctx sdk.Context) {
 func (s *state) cmdSteer(ctx sdk.Context, args string) error {
 	payload := strings.TrimSpace(args)
 	if payload == "" {
-		s.show(ctx, "Usage: /steer <prompt> — inject a steering message after the next tool call without interrupting")
+		s.show(ctx, "usage: /steer <prompt>")
 		return nil
 	}
 	if s.isBusy() {
@@ -873,7 +869,7 @@ func (s *state) cmdSteer(ctx sdk.Context, args string) error {
 func (s *state) cmdBtw(ctx sdk.Context, args string) error {
 	question := strings.TrimSpace(args)
 	if question == "" {
-		s.show(ctx, "Usage: /btw <question> — ask a side question about the current conversation without mutating history")
+		s.show(ctx, "/btw <question>")
 		return nil
 	}
 
@@ -1202,7 +1198,7 @@ func (s *state) cmdHeartbeat(ctx sdk.Context, args string) error {
 		hb := s.heartbeat
 		s.mu.RUnlock()
 		if hb == nil {
-			s.show(ctx, "No heartbeat set for this session. Usage: `/heartbeat every <interval> <prompt>`")
+			s.show(ctx, "No heartbeat. Set one with /heartbeat every <interval> <prompt>.")
 			return nil
 		}
 		s.show(ctx, fmt.Sprintf("Heartbeat [%s]: every %s (fired %d time(s)) — %q",
@@ -1471,7 +1467,7 @@ func (s *state) cmdLoop(ctx sdk.Context, args string) error {
 		lp := s.loop
 		s.mu.RUnlock()
 		if lp == nil {
-			s.show(ctx, "No active /loop. Usage: `/loop [interval] <prompt> [--times N] [--until <condition>] | status | pause | resume | stop`")
+			s.show(ctx, "No loop set. Start one with /loop [interval] <prompt>.")
 			return nil
 		}
 		cadence := "self-paced"
@@ -1600,11 +1596,11 @@ func (s *state) cmdStatusbar(ctx sdk.Context, args string) error {
 	if hidden {
 		ctx.ClearStatus("hermes")
 		_ = ctx.SetFooter(nil)
-		s.show(ctx, "Status bar: hidden")
+		s.show(ctx, "status bar off")
 	} else {
 		s.updateStatusBar(ctx)
 		s.installFooterRenderer(ctx)
-		s.show(ctx, "Status bar: shown")
+		s.show(ctx, fmt.Sprintf("status bar %s", pos))
 	}
 	return nil
 }

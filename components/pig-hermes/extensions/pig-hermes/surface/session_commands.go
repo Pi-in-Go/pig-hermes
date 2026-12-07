@@ -398,10 +398,26 @@ type exportedEntry struct {
 }
 
 func (s *state) cmdSave(ctx sdk.Context, args string) error {
+	rawEntries, err := ctx.GetEntries()
+	if err != nil {
+		s.show(ctx, fmt.Sprintf("Failed to read session entries: %v", err))
+		return nil
+	}
+	parsed := parseRawSessionEntries(rawEntries)
+	hasConv := false
+	for _, e := range parsed {
+		if e.Role == "user" || e.Role == "assistant" {
+			hasConv = true
+			break
+		}
+	}
+	if !hasConv {
+		s.show(ctx, "no conversation yet")
+		return nil
+	}
 	fields := strings.Fields(strings.TrimSpace(args))
 	if len(fields) == 0 {
-		s.show(ctx, "Usage: /save <md|json> [path]")
-		return nil
+		fields = []string{"json"}
 	}
 
 	format := strings.ToLower(fields[0])
@@ -415,7 +431,7 @@ func (s *state) cmdSave(ctx sdk.Context, args string) error {
 		return nil
 	}
 
-	rawEntries, err := ctx.GetEntries()
+	rawEntries, err = ctx.GetEntries()
 	if err != nil {
 		s.show(ctx, fmt.Sprintf("Failed to read session entries: %v", err))
 		return nil
@@ -439,7 +455,7 @@ func (s *state) cmdSave(ctx sdk.Context, args string) error {
 		return nil
 	}
 
-	parsed := parseRawSessionEntries(rawEntries)
+	parsed = parseRawSessionEntries(rawEntries)
 	sessionID, _ := ctx.GetSessionID()
 
 	var payload []byte
@@ -493,7 +509,7 @@ func (s *state) cmdRetry(ctx sdk.Context, _ string) error {
 		}
 	}
 	if lastUser == "" {
-		s.show(ctx, "No prior user message found to retry.")
+		s.show(ctx, "nothing to retry")
 		return nil
 	}
 
@@ -531,7 +547,7 @@ func (s *state) cmdUndo(ctx sdk.Context, args string) error {
 		}
 	}
 	if len(userIndices) == 0 {
-		s.show(ctx, "Nothing to undo: no user turns in this session.")
+		s.show(ctx, "nothing to undo")
 		return nil
 	}
 

@@ -153,7 +153,7 @@ func TestExtendedSlashCommandsViaFakeHost(t *testing.T) {
 	h.runCommand("browser", "disconnect")
 
 	h.runCommand("timestamps", "on")
-	if !strings.Contains(lastShownText(h), "Timestamps: on") {
+	if lastShownText(h) != "timestamps on" {
 		t.Fatalf("unexpected /timestamps: %s", lastShownText(h))
 	}
 	h.runCommand("busy", "steer")

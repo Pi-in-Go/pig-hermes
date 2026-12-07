@@ -156,6 +156,11 @@ func renderCompletionsFloatBox(items []completionItem, width int, p palette, isS
 		var descLines []string
 		if strings.TrimSpace(it.desc) != "" {
 			descLines = wrapPlainWords(sanitizePlain(it.desc), descW)
+			// Upstream wrap-ansi keeps a trailing space on the boundary when line 0
+			// fills descW exactly (e.g. `/rollback`), indenting line 1 by 1 space.
+			if len(descLines) > 1 && visibleWidth(descLines[0]) == descW {
+				descLines[1] = " " + descLines[1]
+			}
 		}
 		if len(descLines) == 0 {
 			descLines = []string{""}
@@ -898,6 +903,9 @@ func (s *session) renderMainNodeLocked(n fe.Node, width int, p palette) []string
 		}
 		if isStartupResourceDump(v.Lines) {
 			return renderStartupResourcePanel(v.Lines, width, p)
+		}
+		if sysLines, ok := renderHermesSystemLines(v.Lines, width, p); ok {
+			return sysLines
 		}
 		return v.Lines
 	case fe.MarkdownText:
@@ -1718,9 +1726,25 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			transcript = append(transcript, glines...)
 			continue
 		}
+		nodeID := s.mainNodes[i].id
 		lines := s.renderMainNodeLocked(s.mainNodes[i].node, width, p)
 		if len(lines) > 0 {
 			hasTranscript = true
+			if isHermesSystemNode(s.mainNodes[i].node) {
+				if s.slashEchoByNodeID == nil {
+					s.slashEchoByNodeID = make(map[string]string)
+				}
+				echo, ok := s.slashEchoByNodeID[nodeID]
+				if !ok && s.pendingSlashEcho != "" {
+					echo = s.pendingSlashEcho
+					s.slashEchoByNodeID[nodeID] = echo
+					s.pendingSlashEcho = ""
+				}
+				if echo != "" {
+					echoLine := " " + fg(p.muted, "·") + "  " + fg(p.muted, echo)
+					lines = append([]string{echoLine, ""}, lines...)
+				}
+			}
 		}
 		transcript = append(transcript, lines...)
 	}
@@ -1954,9 +1978,17 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	if len(completions) > 0 {
 		dock = append(dock, renderCompletionsFloatBox(completions, width, p, isSlashCompletion)...)
 	}
-	// Hermes `?` Quick HelpHint rounded box above composer (matching ui-tui/src/components/helpHint.tsx).
+	// Hermes `?` Quick HelpHint rounded box is composited over the bottom of the
+	// transcript viewport (matching upstream helpHint.tsx `position="absolute" bottom="100%"`),
+	// so the SessionPanel's right border stays visible beside the 96-col card.
+	var helpHintOverlay []string
 	if len(completions) == 0 && selector == nil && settings == nil && editor != nil && editor.Text == "?" {
-		dock = append(dock, renderHelpHintBox(width, p)...)
+		box := renderHelpHintBox(width, p)
+		if !hasTranscript {
+			helpHintOverlay = box
+		} else {
+			dock = append(dock, box...)
+		}
 	}
 	if s.rewind.Active {
 		if bar := renderRewindBrowseBar(s.rewind, width, p); bar != "" {
@@ -2105,10 +2137,11 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			extFooter = stripANSI(extFooterLines[0])
 		}
 		if !hasTranscript {
-			if width < 90 && len(completions) == 0 && selector == nil && settings == nil && !hasHermesOverlay && len(s.overlays) == 0 && !(editor != nil && editor.Text == "?") {
+			if width < 90 && len(completions) == 0 && selector == nil && settings == nil && !hasHermesOverlay && len(s.overlays) == 0 && len(helpHintOverlay) == 0 {
 				// Narrow terminal (e.g. 80x24) with no overlay open: render full intro
 				// and let StickyScroll show the tail of SessionPanel, matching upstream.
 				transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, max(transcriptH, 40), p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
+				transcript = append(transcript, "")
 			} else {
 				transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, transcriptH, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
 			}
@@ -2180,6 +2213,15 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			for len(visibleTranscript) < transcriptH {
 				visibleTranscript = append(visibleTranscript, "")
 			}
+		}
+		// Upstream TranscriptScrollbar (ui-tui/src/components/appChrome.tsx:919-985):
+		// paint 1-col track (`│`) and thumb (`┃`) on the right edge when transcript overflows.
+		if len(transcript) > transcriptH && width >= 20 {
+			applyTranscriptScrollbar(visibleTranscript, len(transcript), transcriptSliceStart, width, p)
+		}
+		// Composite `?` Quick HelpHint over the bottom of the transcript viewport.
+		if len(helpHintOverlay) > 0 {
+			compositeLeftOverlay(visibleTranscript, helpHintOverlay, width)
 		}
 	}
 	out := make([]string, 0, rows)
@@ -2979,4 +3021,199 @@ func (s *session) composeWindowTitleLocked() string {
 		segs = append(segs, short)
 	}
 	return marker + " " + strings.Join(segs, " · ")
+}
+
+// renderHermesSystemLines intercepts PiG's stock `[hermes-surface]` / `[hermes-plugin]`
+// custom message blocks and renders them in upstream Hermes's ` ·  <text>` format
+// (matching ui-tui/src/components/messageLine.tsx + domain/roles.ts).
+func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bool) {
+	if len(lines) == 0 {
+		return nil, false
+	}
+	firstIdx := -1
+	for i, l := range lines {
+		trimmed := strings.TrimSpace(stripANSI(l))
+		if trimmed == "" {
+			continue
+		}
+		if trimmed == "[hermes-surface]" || trimmed == "[hermes-plugin]" {
+			firstIdx = i
+		}
+		break
+	}
+	if firstIdx < 0 {
+		return nil, false
+	}
+	bodyW := width - 5
+	if bodyW < 16 {
+		bodyW = 16
+	}
+	var out []string
+	firstContent := true
+	for _, raw := range lines[firstIdx+1:] {
+		plain := strings.TrimRight(stripANSI(raw), " \t")
+		trimmed := strings.TrimSpace(plain)
+		if trimmed == "" {
+			if !firstContent {
+				out = append(out, "")
+			}
+			continue
+		}
+		body := strings.TrimLeft(plain, " ")
+		wrapped := wrapPlainWords(body, bodyW)
+		for _, w := range wrapped {
+			if firstContent {
+				out = append(out, " "+fg(p.muted, "·")+"  "+fg(p.muted, w))
+				firstContent = false
+			} else {
+				out = append(out, "    "+fg(p.muted, w))
+			}
+		}
+	}
+	if firstContent {
+		return nil, true
+	}
+	return out, true
+}
+
+func isHermesSystemNode(n fe.Node) bool {
+	v, ok := n.(fe.Lines)
+	if !ok {
+		return false
+	}
+	for _, l := range v.Lines {
+		trimmed := strings.TrimSpace(stripANSI(l))
+		if trimmed == "" {
+			continue
+		}
+		return trimmed == "[hermes-surface]" || trimmed == "[hermes-plugin]"
+	}
+	return false
+}
+
+// applyTranscriptScrollbar paints upstream's 1-col right-edge scrollbar (`│` track,
+// `┃` thumb) onto visibleTranscript when total > len(visibleTranscript).
+func applyTranscriptScrollbar(visible []string, total, top, width int, p palette) {
+	vp := len(visible)
+	if vp <= 0 || total <= vp || width < 10 {
+		return
+	}
+	thumb := (vp*vp + total/2) / total
+	if thumb < 1 {
+		thumb = 1
+	}
+	if thumb > vp {
+		thumb = vp
+	}
+	travel := vp - thumb
+	if travel < 1 {
+		travel = 1
+	}
+	denom := total - vp
+	if denom < 1 {
+		denom = 1
+	}
+	thumbTop := (top*travel + denom/2) / denom
+	if thumbTop < 0 {
+		thumbTop = 0
+	}
+	if thumbTop+thumb > vp {
+		thumbTop = vp - thumb
+	}
+	contentW := width - 1
+	for r := 0; r < vp; r++ {
+		glyph := fg(p.dim, "│")
+		if r >= thumbTop && r < thumbTop+thumb {
+			glyph = fg(p.border, "┃")
+		}
+		base := visible[r]
+		vis := visibleWidth(base)
+		if vis > contentW {
+			base = truncateANSI(base, contentW)
+			vis = visibleWidth(base)
+		}
+		if vis < contentW {
+			base += strings.Repeat(" ", contentW-vis)
+		}
+		visible[r] = base + glyph
+	}
+}
+
+// compositeLeftOverlay composites a left-anchored overlay (such as `?` quick help)
+// over the bottom rows of visibleTranscript while preserving any background cells
+// to the right of the overlay (matching upstream Ink `position="absolute" bottom="100%"`).
+func compositeLeftOverlay(visible, overlay []string, width int) {
+	vp := len(visible)
+	oh := len(overlay)
+	if vp == 0 || oh == 0 {
+		return
+	}
+	startRow := vp - oh
+	if startRow < 0 {
+		overlay = overlay[-startRow:]
+		startRow = 0
+	}
+	for i, ovLine := range overlay {
+		r := startRow + i
+		if r < 0 || r >= vp {
+			continue
+		}
+		ovW := visibleWidth(ovLine)
+		bg := visible[r]
+		bgW := visibleWidth(bg)
+		if bgW <= ovW {
+			visible[r] = ovLine
+			continue
+		}
+		tail := sliceANSIFrom(bg, ovW)
+		visible[r] = ovLine + resetAll + tail
+	}
+}
+
+// sliceANSIFrom returns the substring of s starting at visible column startCol,
+// preserving any ANSI SGR state active at startCol.
+func sliceANSIFrom(s string, startCol int) string {
+	if startCol <= 0 || s == "" {
+		return s
+	}
+	col := 0
+	var activeSGR strings.Builder
+	i := 0
+	for i < len(s) && col < startCol {
+		if s[i] == '\x1b' && i+1 < len(s) && s[i+1] == '[' {
+			j := i + 2
+			for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
+				j++
+			}
+			if j < len(s) {
+				j++
+			}
+			seq := s[i:j]
+			if seq == "\x1b[0m" || seq == "\x1b[m" {
+				activeSGR.Reset()
+			} else if strings.HasSuffix(seq, "m") {
+				activeSGR.WriteString(seq)
+			}
+			i = j
+			continue
+		}
+		// Decode next UTF-8 rune
+		var r rune
+		var size int
+		for k, ru := range s[i:] {
+			r = ru
+			size = len(string(ru))
+			_ = k
+			break
+		}
+		if size == 0 {
+			break
+		}
+		col += runeWidth(r)
+		i += size
+	}
+	if i >= len(s) {
+		return ""
+	}
+	return activeSGR.String() + s[i:]
 }

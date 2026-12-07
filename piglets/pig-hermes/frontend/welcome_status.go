@@ -435,9 +435,8 @@ func renderUpstreamSessionPanel(
 		if sid != "" {
 			rightCol = append(rightCol, fg(p.label, "Session: ")+fg(sessionGray, sid))
 		}
-		rightCol = append(rightCol, "")
+		rightCol = append(rightCol, "", "")
 	}
-
 	// Available Tools accordion (expanded by default).
 	toolsGlyph := "▸ "
 	if toolsOpen {

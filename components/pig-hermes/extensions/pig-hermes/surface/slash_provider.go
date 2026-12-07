@@ -176,7 +176,8 @@ var hermesSlashDescriptions = map[string]string{
 	"sb":            "Toggle the context/model status bar (alias for /statusbar)",
 	"diff":          "Show git changes in the working directory (usage: /diff [staged|all|session] [--stat] [path...])",
 	"reasoning":     "Manage reasoning effort and display (usage: /reasoning [level|show|hide|full|clamp] [--global])",
-	"fast":          "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (usage: /fast [normal|fast|auto|cold|ultrafast|status] [--global])",
+	"fast":          "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (normal/fast/auto/cold/ultrafast) (usage: /fast [normal|fast|auto|cold|ultrafast|status] [--global])",
+	"voice":         "Toggle voice mode (usage: /voice [on|off|tts|status])",
 	"yolo":          "Toggle YOLO mode (skip all dangerous command approvals)",
 	"skin":          "Show or change the display skin/theme (usage: /skin [name])",
 	"indicator":     "Pick the TUI busy-indicator style (usage: /indicator [kaomoji|emoji|unicode|ascii])",
@@ -482,9 +483,36 @@ func scoreHermesSlashItem(name, desc, query string) float64 {
 type scoredSlashItem struct {
 	item  sdk.AutocompleteItem
 	score float64
-	rank  int // hermesSlashRank or 10000
+	rank  int // hermesSlashRank (browsing) or hermesRegistryRank (searching)
 	label string
 }
+
+// hermesRegistryOrder matches upstream hermes_cli/commands.py COMMAND_REGISTRY order
+// (used by SlashCommandCompleter + fuzzy_rank_slash_items stable sort when searching).
+var hermesRegistryRank = func() map[string]int {
+	order := []string{
+		"new", "reset", "clear", "redraw", "history", "save", "retry", "prompt", "compose",
+		"undo", "rewind", "title", "handoff", "branch", "fork", "worktree", "compress", "compact",
+		"rollback", "snapshot", "snap", "export", "import", "stop", "bg", "btw", "agents", "tasks",
+		"journey", "learning", "memory-graph", "queue", "q", "steer", "s", "goal", "heartbeat", "hb",
+		"refine", "review", "loop", "proactive", "plan", "moa", "subgoal", "status", "egress",
+		"context", "ctx", "whoami", "profile", "resume", "sessions",
+		"config", "model", "codex-runtime", "codex_runtime", "personality", "statusbar", "sb",
+		"battery", "timestamps", "ts", "diff", "verbose", "focus", "footer", "yolo", "approvals",
+		"reasoning", "fast", "skin", "indicator", "voice", "wake", "busy", "autoprune",
+		"tools", "toolsets", "skills", "memory", "bundles", "pet", "hatch", "generate-pet",
+		"learn", "init", "cron", "suggestions", "suggest", "blueprint", "bp", "curator", "kanban",
+		"reload", "reload-mcp", "reload_mcp", "reload-skills", "reload_skills", "browser", "plugins",
+		"help", "palette", "usage", "subscription", "upgrade", "login", "topup", "insights",
+		"platforms", "gateway", "copy", "paste", "image", "update", "version", "v", "debug",
+		"quit", "exit",
+	}
+	m := make(map[string]int, len(order))
+	for i, name := range order {
+		m[name] = i
+	}
+	return m
+}()
 
 func rankHermesSlashItems(raw []sdk.AutocompleteItem, query string) []sdk.AutocompleteItem {
 	browsing := strings.TrimSpace(query) == ""
@@ -505,7 +533,16 @@ func rankHermesSlashItems(raw []sdk.AutocompleteItem, query string) []sdk.Autoco
 			// commands remain runnable and appear when typing `/<query>`.
 			continue
 		}
-		if !inUpstreamBrowse {
+		if !browsing {
+			if rr, ok := hermesRegistryRank[name]; ok {
+				rank = rr
+			} else {
+				if scoreHermesSlashItem(name, "", query) >= 3 {
+					continue
+				}
+				rank = 10000
+			}
+		} else if !inUpstreamBrowse {
 			rank = 10000
 		}
 

@@ -541,7 +541,7 @@ func TestChromeLifecycleAndIndicatorCommand(t *testing.T) {
 		case "sendMessage":
 			if m, ok := c.args["message"].(map[string]any); ok {
 				txt, _ := m["content"].(string)
-				if strings.Contains(txt, "Active Busy Indicator: unicode") {
+				if strings.Contains(txt, "indicator: unicode") {
 					sawIndicatorMsg = true
 				}
 				if strings.Contains(txt, "Hermes Agent · pig-hermes") {

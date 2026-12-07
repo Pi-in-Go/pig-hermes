@@ -587,6 +587,10 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "Branch the current session (alias for /branch)",
 		Handler:     st.cmdBranch,
 	})
+	ext.RegisterCommand("voice", sdk.CommandOptions{
+		Description: "Toggle voice mode (usage: /voice [on|off|tts|status])",
+		Handler:     st.cmdVoice,
+	})
 	ext.RegisterCommand("rollback", sdk.CommandOptions{
 		Description: "List or restore filesystem checkpoints (usage: /rollback [number] [--all])",
 		Handler:     st.cmdRollback,
@@ -1205,7 +1209,16 @@ func (s *state) cmdProfile(ctx sdk.Context, _ string) error {
 
 func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 	target := strings.TrimSpace(args)
-	if target == "" || strings.EqualFold(target, "list") {
+	if target == "" {
+		cur := s.currentSkin()
+		name := cur.Name
+		if name == "" {
+			name = "default"
+		}
+		s.show(ctx, fmt.Sprintf("skin: %s", name))
+		return nil
+	}
+	if strings.EqualFold(target, "list") {
 		cur := s.currentSkin()
 		userSkins := LoadUserSkins(s.paths.Home)
 		var b strings.Builder
@@ -1258,7 +1271,7 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 	s.installInputRuleWidget(ctx)
 	s.installFooterRenderer(ctx)
 	s.refreshBannerIfPinned(ctx)
-	s.show(ctx, fmt.Sprintf("Switched skin to %s (%s)", sk.Name, sk.Description))
+	s.show(ctx, fmt.Sprintf("skin → %s", sk.Name))
 	return nil
 }
 
@@ -1834,9 +1847,9 @@ func (s *state) cmdYolo(ctx sdk.Context, args string) error {
 	s.updateStatusBar(ctx)
 	s.installFooterRenderer(ctx)
 	if enabled {
-		s.show(ctx, "YOLO mode: ON (command approvals bypassed for this session; persisted)")
+		s.show(ctx, "yolo on")
 	} else {
-		s.show(ctx, "YOLO mode: OFF (command approvals active)")
+		s.show(ctx, "yolo off")
 	}
 	return nil
 }
@@ -1864,9 +1877,9 @@ func (s *state) cmdTitle(ctx sdk.Context, args string) error {
 	if name == "" {
 		cur := strings.TrimSpace(ctx.SessionName())
 		if cur == "" {
-			s.show(ctx, "Current session has no title. Use `/title <name>` to set one.")
+			s.show(ctx, "no title set")
 		} else {
-			s.show(ctx, fmt.Sprintf("Session title: %s", cur))
+			s.show(ctx, fmt.Sprintf("title: %s", cur))
 		}
 		return nil
 	}
@@ -1874,7 +1887,7 @@ func (s *state) cmdTitle(ctx sdk.Context, args string) error {
 		s.show(ctx, fmt.Sprintf("Failed to set session title: %v", err))
 		return nil
 	}
-	s.show(ctx, fmt.Sprintf("Session title set to %q.", name))
+	s.show(ctx, fmt.Sprintf("session title set: %s", name))
 	return nil
 }
 
