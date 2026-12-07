@@ -87,22 +87,30 @@ func (r *ringBuffer) Snapshot() string {
 }
 
 type managedProcess struct {
-	id        string
-	command   string
-	workdir   string
-	cmd       *exec.Cmd
-	stdin     io.WriteCloser
-	output    *ringBuffer
-	startedAt time.Time
-	done      chan struct{}
+	id             string
+	command        string
+	workdir        string
+	cmd            *exec.Cmd
+	stdin          io.WriteCloser
+	output         *ringBuffer
+	startedAt      time.Time
+	done           chan struct{}
+	pty            bool
+	notifyComplete bool
+	watchPatterns  []string
+	heartbeatSec   int
+	persistRelease bool
 
-	mu          sync.Mutex
-	finished    bool
-	finishedAt  time.Time
-	exitCode    int
-	exitErr     string
-	pollCursor  int64
-	stdinClosed bool
+	mu            sync.Mutex
+	finished      bool
+	finishedAt    time.Time
+	exitCode      int
+	exitErr       string
+	pollCursor    int64
+	stdinClosed   bool
+	acknowledged  bool
+	lastHeartbeat time.Time
+	watchHits     int
 }
 
 func (p *managedProcess) status() (running bool, exitCode int, elapsed time.Duration) {
@@ -127,10 +135,33 @@ func (p *managedProcess) summary() map[string]any {
 		"status":     state,
 		"elapsed_ms": elapsed.Milliseconds(),
 	}
+	if p.pty {
+		m["pty"] = true
+	}
+	if p.notifyComplete {
+		m["notify"] = true
+	}
+	if len(p.watchPatterns) > 0 {
+		m["watch_patterns"] = p.watchPatterns
+	}
+	if p.heartbeatSec > 0 {
+		m["heartbeat"] = p.heartbeatSec
+	}
+	if p.persistRelease {
+		m["persist_on_release"] = true
+	}
 	if !running {
 		m["exit_code"] = exitCode
 	}
 	return m
+}
+
+type startProcOptions struct {
+	pty            bool
+	notifyComplete bool
+	watchPatterns  []string
+	heartbeatSec   int
+	persistRelease bool
 }
 
 // processRegistry manages background processes started by terminal(background=true).
@@ -154,8 +185,27 @@ func generateSessionID() string {
 }
 
 func (r *processRegistry) start(command, workdir string, env []string) (*managedProcess, error) {
-	shell, args := shellCommand(command)
-	cmd := exec.Command(shell, args...)
+	return r.startWithOptions(command, workdir, env, startProcOptions{})
+}
+
+func (r *processRegistry) startWithOptions(command, workdir string, env []string, opts startProcOptions) (*managedProcess, error) {
+	var cmd *exec.Cmd
+	if opts.pty {
+		if scriptBin, err := exec.LookPath("script"); err == nil {
+			// macOS `script -q /dev/null <shell> -c <cmd>` / Linux `script -q -c <cmd> /dev/null`
+			shell, shellArgs := shellCommand(command)
+			if isDarwin() {
+				args := append([]string{"-q", "/dev/null", shell}, shellArgs...)
+				cmd = exec.Command(scriptBin, args...)
+			} else {
+				cmd = exec.Command(scriptBin, "-q", "-e", "-c", command, "/dev/null")
+			}
+		}
+	}
+	if cmd == nil {
+		shell, args := shellCommand(command)
+		cmd = exec.Command(shell, args...)
+	}
 	cmd.Dir = workdir
 	if len(env) > 0 {
 		cmd.Env = env
@@ -177,15 +227,25 @@ func (r *processRegistry) start(command, workdir string, env []string) (*managed
 		return nil, fmt.Errorf("start process: %w", err)
 	}
 
+	hbSec := opts.heartbeatSec
+	if hbSec > 0 && hbSec < 60 {
+		hbSec = 60
+	}
+
 	mp := &managedProcess{
-		id:        generateSessionID(),
-		command:   command,
-		workdir:   workdir,
-		cmd:       cmd,
-		stdin:     stdin,
-		output:    rb,
-		startedAt: time.Now(),
-		done:      make(chan struct{}),
+		id:             generateSessionID(),
+		command:        command,
+		workdir:        workdir,
+		cmd:            cmd,
+		stdin:          stdin,
+		output:         rb,
+		startedAt:      time.Now(),
+		done:           make(chan struct{}),
+		pty:            opts.pty,
+		notifyComplete: opts.notifyComplete,
+		watchPatterns:  opts.watchPatterns,
+		heartbeatSec:   hbSec,
+		persistRelease: opts.persistRelease,
 	}
 
 	r.mu.Lock()

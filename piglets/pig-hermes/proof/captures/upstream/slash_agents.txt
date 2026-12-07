@@ -1,0 +1,40 @@
+
+ Spawn tree   d0 · 0 agents  caps d1/10
+
+ No subagents this turn. Trigger delegate_task to populate the tree.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Enter/t tail · d detail · e steer · x stop · Esc back
+ ↑↓/jk move · g/G top/bottom · Enter tail · d/→ detail · e steer · t tail · x stop · X subtree · p pause · s sort:spaw…
+

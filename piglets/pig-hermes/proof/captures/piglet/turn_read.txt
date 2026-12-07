@@ -30,11 +30,11 @@
 
  ❯ Read notes.txt and reply with its second line only.
 
- └─ ▾ Tool calls (1)  ~41 tokens
+ └─ ▾ Tool calls (1)  ~49 tokens
    └─ ● Read File("notes.txt L2") (0.0s)
 
  ┊  beta
 
 
- ─ ready │ gpt 6.1 sol │ 5.6k/1.1m │ [░░░░░░░░░░] 1% │ 6s │ ✓ 0s │ ◎ 99% │ ◷ 2.1s │ ↑ 2 t/s ─ …t-parity/pig-hermes/work
+ ─ ready │ gpt 6.1 sol │ 5.6k/1.1m │ [░░░░░░░░░░] 1% │ 6s │ ✓ 0s │ ◎ 98% │ ◷ 1.9s      ─ …/fleet-parity/pig-hermes/work
  ❯

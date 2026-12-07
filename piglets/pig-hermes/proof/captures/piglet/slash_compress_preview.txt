@@ -36,5 +36,5 @@
  🗜️  Run the command again without --preview to apply.
 
 
- ─ ready │ gpt 6.1 sol │ 1s                                                            ─ …/fleet-parity/pig-hermes/work
+ ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
  ❯

@@ -4,14 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 	"os"
 	"os/exec"
 	"regexp"
 	"strings"
 	"time"
-
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 )
 
 const (
@@ -116,7 +116,7 @@ func handleBrowserExec(ctx context.Context, params map[string]any, cfg *config.C
 		)
 		res := BrowserExecResult{
 			Status:   "unavailable",
-			Command:  rawCmd,
+			Command:  safety.MaskTypedBrowserText(rawCmd),
 			Session:  session,
 			ExitCode: -1,
 			Error:    msg,
@@ -187,15 +187,14 @@ func handleBrowserExec(ctx context.Context, params map[string]any, cfg *config.C
 
 	res := BrowserExecResult{
 		Status:          "ok",
-		Command:         rawCmd,
+		Command:         safety.MaskTypedBrowserText(rawCmd),
 		Session:         session,
 		ExitCode:        0,
-		Stdout:          stdoutText,
-		Stderr:          stderrText,
+		Stdout:          safety.RedactCDPURL(stdoutText),
+		Stderr:          safety.RedactCDPURL(stderrText),
 		Truncated:       stdoutTrunc || stderrTrunc,
 		DurationSeconds: duration,
 	}
-
 	isErr := false
 	switch {
 	case timedOut:

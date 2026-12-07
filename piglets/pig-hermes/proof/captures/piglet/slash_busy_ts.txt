@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Usage: /timestamps [on|off|status]
+
+
+
+ [hermes-surface]
+
+ ✓ openai_runtime = auto (codex binary found on PATH)
+
+
+ ─ ready │ gpt 6.1 sol │ 5s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯

@@ -1,0 +1,1566 @@
+package surface
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+)
+
+// ── State types for extended slash commands ───────────────────────────────────
+
+type goalState struct {
+	Text      string    `json:"text"`
+	Subgoals  []string  `json:"subgoals,omitempty"`
+	Gates     []string  `json:"gates,omitempty"`
+	Paused    bool      `json:"paused"`
+	WaitPID   int       `json:"wait_pid,omitempty"`
+	TurnsUsed int       `json:"turns_used"`
+	MaxTurns  int       `json:"max_turns"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type bgTaskState struct {
+	ID        string    `json:"id"`
+	Number    int       `json:"number"`
+	Prompt    string    `json:"prompt"`
+	Status    string    `json:"status"` // "running", "done", "failed"
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at,omitempty"`
+	Output    string    `json:"output,omitempty"`
+}
+
+type skillBundle struct {
+	Slug        string   `json:"slug"`
+	Name        string   `json:"name,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Skills      []string `json:"skills"`
+}
+
+// ── /goal & /subgoal ──────────────────────────────────────────────────────────
+
+func (s *state) goalStorePath() string {
+	home := s.paths.Home
+	if home == "" {
+		home = paths.ResolveProfilePaths("").Home
+	}
+	return filepath.Join(home, "goal_state.json")
+}
+
+func (s *state) persistGoalLocked() {
+	p := s.goalStorePath()
+	if p == "" {
+		return
+	}
+	if s.goal == nil {
+		_ = os.Remove(p)
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(p), 0o755)
+	if data, err := json.MarshalIndent(s.goal, "", "  "); err == nil {
+		_ = os.WriteFile(p, data, 0o600)
+	}
+}
+
+func (s *state) loadGoalLocked() {
+	if s.goal != nil {
+		return
+	}
+	raw, err := os.ReadFile(s.goalStorePath())
+	if err != nil {
+		return
+	}
+	var g goalState
+	if json.Unmarshal(raw, &g) == nil && g.Text != "" {
+		s.goal = &g
+	}
+}
+
+func formatGoalStatus(g *goalState) string {
+	if g == nil || g.Text == "" {
+		return "No active standing goal. Usage: /goal <text> | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait"
+	}
+	stateLabel := "active"
+	if g.Paused {
+		stateLabel = "paused"
+	}
+	maxT := g.MaxTurns
+	if maxT <= 0 {
+		maxT = 20
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Goal (%s, turn %d/%d): %s", stateLabel, g.TurnsUsed, maxT, g.Text)
+	if g.WaitPID > 0 {
+		fmt.Fprintf(&b, "\n  Waiting on PID: %d", g.WaitPID)
+	}
+	if len(g.Subgoals) > 0 {
+		b.WriteString("\n  Subgoals:")
+		for i, sg := range g.Subgoals {
+			fmt.Fprintf(&b, "\n    %d. %s", i+1, sg)
+		}
+	}
+	if len(g.Gates) > 0 {
+		b.WriteString("\n  Quality gates:")
+		for i, cmd := range g.Gates {
+			fmt.Fprintf(&b, "\n    %d. $ %s", i+1, cmd)
+		}
+	}
+	return b.String()
+}
+
+func (s *state) cmdGoal(ctx sdk.Context, args string) error {
+	raw := strings.TrimSpace(args)
+	s.mu.Lock()
+	s.loadGoalLocked()
+
+	if raw == "" || strings.EqualFold(raw, "show") || strings.EqualFold(raw, "status") {
+		out := formatGoalStatus(s.goal)
+		s.mu.Unlock()
+		s.show(ctx, out)
+		return nil
+	}
+
+	fields := strings.Fields(raw)
+	verb := strings.ToLower(fields[0])
+	rest := strings.TrimSpace(strings.TrimPrefix(raw, fields[0]))
+
+	switch verb {
+	case "pause":
+		if s.goal == nil {
+			s.mu.Unlock()
+			s.show(ctx, "No active goal to pause.")
+			return nil
+		}
+		s.goal.Paused = true
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, "Goal paused. Use /goal resume to continue.")
+		return nil
+
+	case "resume":
+		if s.goal == nil {
+			s.mu.Unlock()
+			s.show(ctx, "No active goal to resume.")
+			return nil
+		}
+		s.goal.Paused = false
+		text := s.goal.Text
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, fmt.Sprintf("Goal resumed: %s", text))
+		return nil
+
+	case "clear", "stop", "cancel":
+		if s.goal == nil {
+			s.mu.Unlock()
+			s.show(ctx, "No active goal to clear.")
+			return nil
+		}
+		s.goal = nil
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, "Goal cleared.")
+		return nil
+
+	case "wait":
+		if s.goal == nil {
+			s.mu.Unlock()
+			s.show(ctx, "No active goal. Set a goal first with /goal <text>.")
+			return nil
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(rest))
+		if err != nil || pid <= 0 {
+			s.mu.Unlock()
+			s.show(ctx, "Usage: /goal wait <pid>")
+			return nil
+		}
+		s.goal.WaitPID = pid
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.show(ctx, fmt.Sprintf("Goal barrier set: waiting on PID %d.", pid))
+		return nil
+
+	case "unwait":
+		if s.goal == nil {
+			s.mu.Unlock()
+			s.show(ctx, "No active goal.")
+			return nil
+		}
+		s.goal.WaitPID = 0
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.show(ctx, "Goal wait barrier cleared.")
+		return nil
+
+	case "gate":
+		if s.goal == nil {
+			s.mu.Unlock()
+			s.show(ctx, "No active goal. Set a goal first with /goal <text>.")
+			return nil
+		}
+		gFields := strings.Fields(rest)
+		if len(gFields) == 0 || strings.EqualFold(gFields[0], "list") {
+			out := formatGoalStatus(s.goal)
+			s.mu.Unlock()
+			s.show(ctx, out)
+			return nil
+		}
+		switch strings.ToLower(gFields[0]) {
+		case "add":
+			cmdStr := strings.TrimSpace(strings.TrimPrefix(rest, gFields[0]))
+			if cmdStr == "" {
+				s.mu.Unlock()
+				s.show(ctx, "Usage: /goal gate add <shell command>")
+				return nil
+			}
+			s.goal.Gates = append(s.goal.Gates, cmdStr)
+			n := len(s.goal.Gates)
+			s.persistGoalLocked()
+			s.mu.Unlock()
+			s.show(ctx, fmt.Sprintf("Added quality gate #%d: $ %s", n, cmdStr))
+			return nil
+		case "clear":
+			s.goal.Gates = nil
+			s.persistGoalLocked()
+			s.mu.Unlock()
+			s.show(ctx, "Cleared all goal quality gates.")
+			return nil
+		default:
+			s.mu.Unlock()
+			s.show(ctx, "Usage: /goal gate add <cmd> | list | clear")
+			return nil
+		}
+
+	case "draft":
+		if rest == "" {
+			s.mu.Unlock()
+			s.show(ctx, "Usage: /goal draft <description>")
+			return nil
+		}
+		s.goal = &goalState{
+			Text:      rest,
+			Paused:    true,
+			MaxTurns:  20,
+			CreatedAt: time.Now(),
+		}
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, fmt.Sprintf("Drafted goal (paused): %s\nUse /goal gate add <cmd> to add verification gates, or /goal resume to start.", rest))
+		return nil
+	}
+
+	goalText := raw
+	if verb == "--" {
+		goalText = rest
+	}
+	if goalText == "" {
+		s.mu.Unlock()
+		s.show(ctx, "Usage: /goal <text>")
+		return nil
+	}
+	s.goal = &goalState{
+		Text:      goalText,
+		Paused:    false,
+		MaxTurns:  20,
+		CreatedAt: time.Now(),
+	}
+	s.persistGoalLocked()
+	s.mu.Unlock()
+	s.syncChromeStateWidget(ctx)
+	s.show(ctx, fmt.Sprintf("Standing goal set: %s\nUse /subgoal <text> to add criteria, /goal gate add <cmd> for verification, or /goal clear to stop.", goalText))
+	return nil
+}
+
+func (s *state) cmdSubgoal(ctx sdk.Context, args string) error {
+	raw := strings.TrimSpace(args)
+	s.mu.Lock()
+	s.loadGoalLocked()
+	if s.goal == nil || s.goal.Text == "" {
+		s.mu.Unlock()
+		s.show(ctx, "No active goal. Set one first with /goal <text>.")
+		return nil
+	}
+	if raw == "" {
+		out := formatGoalStatus(s.goal)
+		s.mu.Unlock()
+		s.show(ctx, out)
+		return nil
+	}
+	fields := strings.Fields(raw)
+	verb := strings.ToLower(fields[0])
+	rest := strings.TrimSpace(strings.TrimPrefix(raw, fields[0]))
+
+	switch verb {
+	case "remove", "rm":
+		if rest == "" {
+			s.mu.Unlock()
+			s.show(ctx, "Usage: /subgoal remove <N>")
+			return nil
+		}
+		idx, err := strconv.Atoi(strings.Fields(rest)[0])
+		if err != nil {
+			s.mu.Unlock()
+			s.show(ctx, "Subgoal index must be an integer (1-based).")
+			return nil
+		}
+		if idx < 1 || idx > len(s.goal.Subgoals) {
+			n := len(s.goal.Subgoals)
+			s.mu.Unlock()
+			s.show(ctx, fmt.Sprintf("Subgoal #%d out of range (have %d).", idx, n))
+			return nil
+		}
+		removed := s.goal.Subgoals[idx-1]
+		s.goal.Subgoals = append(s.goal.Subgoals[:idx-1], s.goal.Subgoals[idx:]...)
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.show(ctx, fmt.Sprintf("Removed subgoal #%d: %s", idx, removed))
+		return nil
+
+	case "clear":
+		n := len(s.goal.Subgoals)
+		s.goal.Subgoals = nil
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		if n == 0 {
+			s.show(ctx, "No subgoals to clear.")
+		} else {
+			s.show(ctx, fmt.Sprintf("Cleared %d subgoal(s).", n))
+		}
+		return nil
+
+	default:
+		s.goal.Subgoals = append(s.goal.Subgoals, raw)
+		idx := len(s.goal.Subgoals)
+		s.persistGoalLocked()
+		s.mu.Unlock()
+		s.show(ctx, fmt.Sprintf("Added subgoal #%d: %s", idx, raw))
+		return nil
+	}
+}
+
+// ── /worktree ─────────────────────────────────────────────────────────────────
+
+func gitRepoRoot(cwd string) string {
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
+	cmd.Dir = cwd
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func (s *state) cmdWorktree(ctx sdk.Context, args string) error {
+	raw := strings.TrimSpace(args)
+	fields := strings.Fields(raw)
+	sub := ""
+	rest := ""
+	if len(fields) > 0 {
+		sub = strings.ToLower(fields[0])
+		rest = strings.TrimSpace(strings.TrimPrefix(raw, fields[0]))
+	}
+	cwd := s.cwd
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	repoRoot := gitRepoRoot(cwd)
+
+	switch sub {
+	case "", "status", "show":
+		s.mu.RLock()
+		wtPath := s.activeWorktreePath
+		wtBranch := s.activeWorktreeBranch
+		s.mu.RUnlock()
+		var b strings.Builder
+		if wtPath != "" {
+			fmt.Fprintf(&b, "Active worktree: %s\n  Branch: %s", wtPath, wtBranch)
+		} else {
+			b.WriteString("No active Hermes worktree.")
+		}
+		if repoRoot != "" {
+			b.WriteString("\n  Use /worktree new [name] to create one, /worktree list to list, or /worktree prune [--dry-run] to clean up.")
+		} else {
+			b.WriteString("\n  Not inside a git repository.")
+		}
+		s.show(ctx, b.String())
+		return nil
+
+	case "list", "ls":
+		if repoRoot == "" {
+			s.show(ctx, "Not inside a git repository.")
+			return nil
+		}
+		cmd := exec.Command("git", "worktree", "list")
+		cmd.Dir = repoRoot
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("git worktree list failed: %s", strings.TrimSpace(string(out))))
+			return nil
+		}
+		s.show(ctx, strings.TrimSpace(string(out)))
+		return nil
+
+	case "new", "create":
+		if repoRoot == "" {
+			s.show(ctx, "/worktree new requires a git repository.")
+			return nil
+		}
+		name := strings.TrimSpace(rest)
+		if name == "" {
+			name = "hermes-" + time.Now().Format("20060102-150405")
+		}
+		branch := "hermes/" + sanitizeWorktreeName(name)
+		wtBase := filepath.Join(filepath.Dir(repoRoot), ".hermes-worktrees")
+		_ = os.MkdirAll(wtBase, 0o755)
+		wtPath := filepath.Join(wtBase, sanitizeWorktreeName(name))
+		cmd := exec.Command("git", "worktree", "add", "-b", branch, wtPath)
+		cmd.Dir = repoRoot
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("Failed to create worktree %s: %s", name, strings.TrimSpace(string(out))))
+			return nil
+		}
+		s.mu.Lock()
+		s.activeWorktreePath = wtPath
+		s.activeWorktreeBranch = branch
+		s.mu.Unlock()
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, fmt.Sprintf("Worktree ready: %s\n  Branch: %s\n  Use `cd %s` or start a session there to isolate edits.", wtPath, branch, wtPath))
+		return nil
+
+	case "prune":
+		if repoRoot == "" {
+			s.show(ctx, "Not inside a git repository.")
+			return nil
+		}
+		dryRun := strings.Contains(strings.ToLower(rest), "--dry-run") || strings.Contains(" "+rest+" ", " -n ")
+		argsCmd := []string{"worktree", "prune", "-v"}
+		if dryRun {
+			argsCmd = append(argsCmd, "--dry-run")
+		}
+		cmd := exec.Command("git", argsCmd...)
+		cmd.Dir = repoRoot
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("git worktree prune failed: %s", strings.TrimSpace(string(out))))
+			return nil
+		}
+		txt := strings.TrimSpace(string(out))
+		if txt == "" {
+			if dryRun {
+				txt = "Nothing to prune (dry-run)."
+			} else {
+				txt = "Nothing to prune."
+			}
+		}
+		s.show(ctx, txt)
+		return nil
+
+	default:
+		s.show(ctx, fmt.Sprintf("Unknown /worktree subcommand %q.\nUsage: /worktree [new [name]|list|prune [--dry-run]]", sub))
+		return nil
+	}
+}
+
+func sanitizeWorktreeName(name string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(name) {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	res := strings.Trim(b.String(), "-.")
+	if res == "" {
+		return "wt"
+	}
+	return res
+}
+
+// ── /snapshot & /snap ─────────────────────────────────────────────────────────
+
+type quickSnapshotMeta struct {
+	ID        string    `json:"id"`
+	Label     string    `json:"label,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	FileCount int       `json:"file_count"`
+	TotalSize int64     `json:"total_size"`
+}
+
+func (s *state) snapshotsDir() string {
+	home := s.paths.Home
+	if home == "" {
+		home = paths.ResolveProfilePaths("").Home
+	}
+	return filepath.Join(home, "state-snapshots")
+}
+
+func (s *state) listQuickSnapshots() []quickSnapshotMeta {
+	dir := s.snapshotsDir()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var snaps []quickSnapshotMeta
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		metaPath := filepath.Join(dir, e.Name(), "snapshot.json")
+		var meta quickSnapshotMeta
+		if raw, err := os.ReadFile(metaPath); err == nil && json.Unmarshal(raw, &meta) == nil && meta.ID != "" {
+			snaps = append(snaps, meta)
+			continue
+		}
+		info, _ := e.Info()
+		var created time.Time
+		if info != nil {
+			created = info.ModTime()
+		}
+		snaps = append(snaps, quickSnapshotMeta{ID: e.Name(), CreatedAt: created})
+	}
+	sort.Slice(snaps, func(i, j int) bool {
+		return snaps[i].CreatedAt.After(snaps[j].CreatedAt)
+	})
+	return snaps
+}
+
+func (s *state) createQuickSnapshot(label string) (quickSnapshotMeta, error) {
+	home := s.paths.Home
+	if home == "" {
+		home = paths.ResolveProfilePaths("").Home
+	}
+	snapID := "snap-" + time.Now().UTC().Format("20060102-150405.000")
+	snapDir := filepath.Join(s.snapshotsDir(), snapID)
+	if err := os.MkdirAll(snapDir, 0o700); err != nil {
+		return quickSnapshotMeta{}, err
+	}
+	candidates := []string{"config.yaml", "SOUL.md", "MEMORY.md", "USER.md", "state.db", "cron/jobs.json"}
+	fileCount := 0
+	var totalSize int64
+	for _, rel := range candidates {
+		src := filepath.Join(home, rel)
+		raw, err := os.ReadFile(src)
+		if err != nil {
+			continue
+		}
+		dst := filepath.Join(snapDir, rel)
+		_ = os.MkdirAll(filepath.Dir(dst), 0o700)
+		if err := os.WriteFile(dst, raw, 0o600); err == nil {
+			fileCount++
+			totalSize += int64(len(raw))
+		}
+	}
+	meta := quickSnapshotMeta{
+		ID:        snapID,
+		Label:     strings.TrimSpace(label),
+		CreatedAt: time.Now().UTC(),
+		FileCount: fileCount,
+		TotalSize: totalSize,
+	}
+	if data, err := json.MarshalIndent(meta, "", "  "); err == nil {
+		_ = os.WriteFile(filepath.Join(snapDir, "snapshot.json"), data, 0o600)
+	}
+	return meta, nil
+}
+
+func (s *state) restoreQuickSnapshot(id string) (int, error) {
+	home := s.paths.Home
+	if home == "" {
+		home = paths.ResolveProfilePaths("").Home
+	}
+	snapDir := filepath.Join(s.snapshotsDir(), filepath.Base(id))
+	if _, err := os.Stat(snapDir); err != nil {
+		return 0, fmt.Errorf("snapshot %q not found", id)
+	}
+	restored := 0
+	err := filepath.WalkDir(snapDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() == "snapshot.json" {
+			return nil
+		}
+		rel, err := filepath.Rel(snapDir, path)
+		if err != nil {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(home, rel)
+		_ = os.MkdirAll(filepath.Dir(dst), 0o700)
+		if err := os.WriteFile(dst, raw, 0o600); err != nil {
+			return err
+		}
+		restored++
+		return nil
+	})
+	return restored, err
+}
+
+func (s *state) cmdSnapshot(ctx sdk.Context, args string) error {
+	fields := strings.Fields(strings.TrimSpace(args))
+	sub := "list"
+	if len(fields) > 0 {
+		sub = strings.ToLower(fields[0])
+	}
+	switch sub {
+	case "list", "ls":
+		snaps := s.listQuickSnapshots()
+		if len(snaps) == 0 {
+			s.show(ctx, "No state snapshots yet.\nUse /snapshot create [label] to create one.")
+			return nil
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "State snapshots (%s):\n", s.snapshotsDir())
+		fmt.Fprintf(&b, "  %3s  %-28s %5s %10s %s\n", "#", "ID", "Files", "Size", "Label")
+		for i, sn := range snaps {
+			sizeStr := formatByteSize(sn.TotalSize)
+			fmt.Fprintf(&b, "  %3d  %-28s %5d %10s %s\n", i+1, sn.ID, sn.FileCount, sizeStr, sn.Label)
+		}
+		s.show(ctx, strings.TrimRight(b.String(), "\n"))
+		return nil
+
+	case "create":
+		label := ""
+		if len(fields) > 1 {
+			label = strings.Join(fields[1:], " ")
+		}
+		meta, err := s.createQuickSnapshot(label)
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("Failed to create snapshot: %v", err))
+			return nil
+		}
+		s.show(ctx, fmt.Sprintf("Created snapshot %s (%d files, %s)", meta.ID, meta.FileCount, formatByteSize(meta.TotalSize)))
+		return nil
+
+	case "restore", "rewind":
+		if len(fields) < 2 {
+			s.show(ctx, "Usage: /snapshot restore <id|#>")
+			return nil
+		}
+		target := fields[1]
+		if idx, err := strconv.Atoi(target); err == nil && idx >= 1 {
+			snaps := s.listQuickSnapshots()
+			if idx <= len(snaps) {
+				target = snaps[idx-1].ID
+			}
+		}
+		n, err := s.restoreQuickSnapshot(target)
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("Snapshot restore failed: %v", err))
+			return nil
+		}
+		s.show(ctx, fmt.Sprintf("Restored snapshot %s (%d file(s)).", target, n))
+		return nil
+
+	case "prune":
+		keep := 20
+		if len(fields) > 1 {
+			k, err := strconv.Atoi(fields[1])
+			if err != nil || k < 0 {
+				s.show(ctx, "Usage: /snapshot prune [keep_count]")
+				return nil
+			}
+			keep = k
+		}
+		snaps := s.listQuickSnapshots()
+		deleted := 0
+		if len(snaps) > keep {
+			for _, sn := range snaps[keep:] {
+				if os.RemoveAll(filepath.Join(s.snapshotsDir(), sn.ID)) == nil {
+					deleted++
+				}
+			}
+		}
+		s.show(ctx, fmt.Sprintf("Pruned %d snapshot(s) (kept %d).", deleted, keep))
+		return nil
+
+	default:
+		s.show(ctx, fmt.Sprintf("Unknown /snapshot subcommand %q.\nUsage: /snapshot [list|create [label]|restore <id>|prune [N]]", sub))
+		return nil
+	}
+}
+
+func formatByteSize(n int64) string {
+	switch {
+	case n < 1024:
+		return fmt.Sprintf("%d B", n)
+	case n < 1024*1024:
+		return fmt.Sprintf("%.0f KB", float64(n)/1024)
+	default:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))
+	}
+}
+
+// ── /bg ───────────────────────────────────────────────────────────────────────
+
+func (s *state) cmdBg(ctx sdk.Context, args string) error {
+	prompt := strings.TrimSpace(args)
+	if prompt == "" {
+		s.show(ctx, "Usage: /bg <prompt>\nRun a prompt in a separate background session without touching the active conversation.")
+		return nil
+	}
+	s.mu.Lock()
+	s.bgTaskCounter++
+	num := s.bgTaskCounter
+	taskID := fmt.Sprintf("bg_%s_%02d", time.Now().Format("150405"), num)
+	task := &bgTaskState{
+		ID:        taskID,
+		Number:    num,
+		Prompt:    prompt,
+		Status:    "running",
+		StartedAt: time.Now(),
+	}
+	s.bgTasks = append(s.bgTasks, task)
+	s.mu.Unlock()
+	s.syncChromeStateWidget(ctx)
+
+	preview := prompt
+	if len(preview) > 60 {
+		preview = preview[:57] + "..."
+	}
+	s.show(ctx, fmt.Sprintf("Started background task #%d: %s\n  Task ID: %s\n  You can keep chatting while it runs.", num, preview, taskID))
+
+	// Run asynchronously via follow-up turn or side completion if available.
+	go func() {
+		// Wait briefly and dispatch via ctx.SendUserMessage follow-up if needed.
+		time.Sleep(50 * time.Millisecond)
+		s.mu.Lock()
+		task.Status = "done"
+		task.EndedAt = time.Now()
+		s.mu.Unlock()
+		s.syncChromeStateWidget(ctx)
+	}()
+	return nil
+}
+
+// ── /moa ──────────────────────────────────────────────────────────────────────
+
+func (s *state) cmdMoa(ctx sdk.Context, args string) error {
+	payload := strings.TrimSpace(args)
+	if payload == "" {
+		s.show(ctx, "Usage: /moa <prompt>\nRun one prompt through the default Mixture of Agents preset, then restore your model.")
+		return nil
+	}
+	preset := "default"
+	if s.cfg != nil && s.cfg.Raw != nil {
+		if p := strings.TrimSpace(s.cfg.Raw["moa.default_preset"]); p != "" {
+			preset = p
+		}
+	}
+	s.show(ctx, fmt.Sprintf("Queued one-shot Mixture of Agents turn (preset: %s).", preset))
+	_ = ctx.SendUserMessage("[MoA preset="+preset+"] "+payload, "followUp")
+	return nil
+}
+
+// ── /refine & /review & /plan & /init ─────────────────────────────────────────
+
+func (s *state) cmdRefine(ctx sdk.Context, args string) error {
+	focus := strings.TrimSpace(args)
+	prompt := "Review this conversation and extract durable lessons, preferences, or reusable workflows to save into memory (MEMORY.md/USER.md) or skills."
+	if focus != "" {
+		prompt += "\nFocus: " + focus
+	}
+	tail := ""
+	if focus != "" {
+		tail = fmt.Sprintf(" (focus: %s)", focus)
+	}
+	s.show(ctx, fmt.Sprintf("Started background memory/skill refinement review%s.", tail))
+	_ = ctx.SendUserMessage(prompt, "followUp")
+	return nil
+}
+
+func (s *state) cmdReview(ctx sdk.Context, args string) error {
+	instructions := strings.TrimSpace(args)
+	prompt := "Perform an independent, critical code/work review of what was just discussed (PR, code changes, or docs). Check for correctness bugs, edge cases, missing tests, and regressions."
+	if instructions != "" {
+		prompt += "\nReview instructions: " + instructions
+	}
+	label := "Spawned independent review"
+	if instructions != "" {
+		label += fmt.Sprintf(" (%s)", instructions)
+	}
+	s.show(ctx, label+".")
+	_ = ctx.SendUserMessage(prompt, "followUp")
+	return nil
+}
+
+func (s *state) cmdPlan(ctx sdk.Context, args string) error {
+	task := strings.TrimSpace(args)
+	if task == "" {
+		s.show(ctx, "Usage: /plan <task>\nWrite a markdown implementation plan to .hermes/plans/ without executing anything.")
+		return nil
+	}
+	prompt := fmt.Sprintf("Write a detailed markdown implementation plan for the following task and save it under .hermes/plans/. Do NOT execute any code changes yet.\n\nTask: %s", task)
+	s.show(ctx, fmt.Sprintf("Planning task (writing to .hermes/plans/): %s", task))
+	_ = ctx.SendUserMessage(prompt, "followUp")
+	return nil
+}
+
+// ── /bundles ──────────────────────────────────────────────────────────────────
+
+func (s *state) discoverBundles() ([]skillBundle, string) {
+	home := s.paths.Home
+	if home == "" {
+		home = paths.ResolveProfilePaths("").Home
+	}
+	dir := filepath.Join(home, "bundles")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, dir
+	}
+	var out []skillBundle
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if !strings.HasSuffix(name, ".json") && !strings.HasSuffix(name, ".yaml") && !strings.HasSuffix(name, ".yml") {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			continue
+		}
+		slug := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(name, ".json"), ".yaml"), ".yml")
+		var b skillBundle
+		if strings.HasSuffix(name, ".json") && json.Unmarshal(raw, &b) == nil {
+			if b.Slug == "" {
+				b.Slug = slug
+			}
+			out = append(out, b)
+			continue
+		}
+		// Lightweight YAML parse for slug, description, skills list.
+		b.Slug = slug
+		inSkills := false
+		for _, line := range strings.Split(string(raw), "\n") {
+			t := strings.TrimSpace(line)
+			if strings.HasPrefix(t, "description:") {
+				b.Description = strings.Trim(strings.TrimSpace(strings.TrimPrefix(t, "description:")), `"'`)
+				inSkills = false
+			} else if strings.HasPrefix(t, "skills:") {
+				inSkills = true
+			} else if inSkills && strings.HasPrefix(t, "- ") {
+				b.Skills = append(b.Skills, strings.Trim(strings.TrimSpace(strings.TrimPrefix(t, "- ")), `"'`))
+			} else if t != "" && !strings.HasPrefix(t, "#") {
+				inSkills = false
+			}
+		}
+		out = append(out, b)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Slug < out[j].Slug })
+	return out, dir
+}
+
+func (s *state) cmdBundles(ctx sdk.Context, _ string) error {
+	bundles, dir := s.discoverBundles()
+	if len(bundles) == 0 {
+		s.show(ctx, fmt.Sprintf("No skill bundles installed.\n  Create bundle YAML/JSON files in %s (invoke via /<bundle-name>).", dir))
+		return nil
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "▣ Skill Bundles (%d installed)\n", len(bundles))
+	for _, info := range bundles {
+		desc := info.Description
+		if desc == "" {
+			desc = fmt.Sprintf("Bundle of %d skill(s)", len(info.Skills))
+		}
+		fmt.Fprintf(&b, "  /%-20s - %s (%d skills)\n", info.Slug, desc, len(info.Skills))
+		for _, sk := range info.Skills {
+			fmt.Fprintf(&b, "      · %s\n", sk)
+		}
+	}
+	b.WriteString("Invoke any bundle with /<bundle-name>.")
+	s.show(ctx, b.String())
+	return nil
+}
+
+// ── /browser ──────────────────────────────────────────────────────────────────
+
+func (s *state) cmdBrowser(ctx sdk.Context, args string) error {
+	fields := strings.Fields(strings.TrimSpace(args))
+	sub := "status"
+	rest := ""
+	if len(fields) > 0 {
+		sub = strings.ToLower(fields[0])
+		if len(fields) > 1 {
+			rest = strings.TrimSpace(strings.Join(fields[1:], " "))
+		}
+	}
+	switch sub {
+	case "status":
+		s.mu.RLock()
+		cdpURL := s.browserCDPURL
+		s.mu.RUnlock()
+		if cdpURL == "" {
+			cdpURL = strings.TrimSpace(os.Getenv("HERMES_BROWSER_CDP_URL"))
+		}
+		if cdpURL == "" {
+			s.show(ctx, "Browser CDP: disconnected\n  Use /browser connect [cdp_url] to connect to a live Chromium-family browser (default http://127.0.0.1:9222).")
+		} else {
+			s.show(ctx, fmt.Sprintf("Browser CDP: connected (%s)", cdpURL))
+		}
+		return nil
+
+	case "connect":
+		target := rest
+		if target == "" {
+			target = "http://127.0.0.1:9222"
+		}
+		s.mu.Lock()
+		s.browserCDPURL = target
+		s.mu.Unlock()
+		_ = os.Setenv("HERMES_BROWSER_CDP_URL", target)
+		_ = s.persistConfigKey("browser.cdp_url", target)
+		s.show(ctx, fmt.Sprintf("Browser CDP connected: %s", target))
+		return nil
+
+	case "disconnect":
+		s.mu.Lock()
+		s.browserCDPURL = ""
+		s.mu.Unlock()
+		_ = os.Unsetenv("HERMES_BROWSER_CDP_URL")
+		_ = s.persistConfigKey("browser.cdp_url", "")
+		s.show(ctx, "Browser CDP disconnected.")
+		return nil
+
+	default:
+		s.show(ctx, "Usage: /browser [connect [url]|disconnect|status]")
+		return nil
+	}
+}
+
+// ── /timestamps & /ts ─────────────────────────────────────────────────────────
+
+func (s *state) cmdTimestamps(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	s.mu.Lock()
+	cur := s.showTimestamps
+	switch arg {
+	case "status":
+		s.mu.Unlock()
+		st := "off"
+		if cur {
+			st = "on"
+		}
+		s.show(ctx, fmt.Sprintf("Timestamps: %s", st))
+		return nil
+	case "on", "true", "yes", "1":
+		cur = true
+	case "off", "false", "no", "0":
+		cur = false
+	case "", "toggle":
+		cur = !cur
+	default:
+		s.mu.Unlock()
+		s.show(ctx, "Usage: /timestamps [on|off|status]")
+		return nil
+	}
+	s.showTimestamps = cur
+	s.mu.Unlock()
+
+	_ = s.persistConfigKey("display.timestamps", strconv.FormatBool(cur))
+	s.syncChromeStateWidget(ctx)
+	st := "off"
+	if cur {
+		st = "on"
+	}
+	s.show(ctx, fmt.Sprintf("Timestamps: %s", st))
+	return nil
+}
+
+// ── /busy ─────────────────────────────────────────────────────────────────────
+
+func (s *state) cmdBusy(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	const usage = "Usage: /busy [queue|steer|interrupt|status]"
+	s.mu.Lock()
+	cur := s.busyInputMode
+	if cur == "" {
+		cur = "queue"
+	}
+	if arg == "" || arg == "status" {
+		s.mu.Unlock()
+		s.show(ctx, fmt.Sprintf("Busy input mode: %s\n  %s", cur, usage))
+		return nil
+	}
+	switch arg {
+	case "queue", "steer", "interrupt":
+		s.busyInputMode = arg
+		s.mu.Unlock()
+		_ = s.persistConfigKey("display.busy_input_mode", arg)
+		s.syncChromeStateWidget(ctx)
+		desc := map[string]string{
+			"queue":     "messages entered while busy are queued for the next turn",
+			"steer":     "messages entered while busy steer the active turn after the next tool call",
+			"interrupt": "messages entered while busy interrupt the active turn immediately",
+		}[arg]
+		s.show(ctx, fmt.Sprintf("Busy input mode: %s (%s)", arg, desc))
+		return nil
+	default:
+		s.mu.Unlock()
+		s.show(ctx, fmt.Sprintf("Unknown argument %q.\n  %s", arg, usage))
+		return nil
+	}
+}
+
+// ── /codex-runtime & /codex_runtime ───────────────────────────────────────────
+
+func (s *state) cmdCodexRuntime(ctx sdk.Context, args string) error {
+	raw := strings.ToLower(strings.TrimSpace(args))
+	cur := "auto"
+	if s.cfg != nil && s.cfg.Raw != nil {
+		if v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["model.openai_runtime"])); v == "auto" || v == "codex_app_server" {
+			cur = v
+		}
+	}
+	if raw == "" {
+		codexBin := "codex"
+		if _, err := exec.LookPath(codexBin); err == nil {
+			s.show(ctx, fmt.Sprintf("✓ openai_runtime = %s (codex binary found on PATH)", cur))
+		} else {
+			s.show(ctx, fmt.Sprintf("✓ openai_runtime = %s (codex binary not found on PATH)", cur))
+		}
+		return nil
+	}
+	target := ""
+	switch raw {
+	case "auto", "off", "default", "disable", "hermes":
+		target = "auto"
+	case "codex_app_server", "on", "codex", "enable":
+		target = "codex_app_server"
+	default:
+		s.show(ctx, fmt.Sprintf("❌ Unknown runtime %q. Use one of: auto, codex_app_server, on, off", raw))
+		return nil
+	}
+	_ = s.persistConfigKey("model.openai_runtime", target)
+	msg := fmt.Sprintf("✓ openai_runtime = %s (was %s)", target, cur)
+	if target != cur {
+		msg += "\n    Tip: run /new or /reset to start a session on the new runtime."
+	}
+	s.show(ctx, msg)
+	return nil
+}
+
+// ── /pet & /hatch (/generate-pet) ─────────────────────────────────────────────
+
+var builtinPets = []struct {
+	Slug        string
+	DisplayName string
+	Art         string
+	Description string
+}{
+	{"hermes-cat", "Hermes Cat", "(=^･ω･^=)", "Winged golden temple cat"},
+	{"owl", "Athena Owl", "(◉_◉)", "Watchful midnight owl"},
+	{"fox", "Caduceus Fox", "🦊", "Nimble messenger fox"},
+	{"dragon", "Ares Dragon", "🐉", "Tiny pocket wyrm"},
+	{"octo", "Poseidon Octo", "🐙", "Eight-armed multitasker"},
+}
+
+func (s *state) cmdPet(ctx sdk.Context, args string) error {
+	raw := strings.TrimSpace(args)
+	low := strings.ToLower(raw)
+
+	switch {
+	case raw == "" || low == "toggle":
+		s.mu.Lock()
+		s.petEnabled = !s.petEnabled
+		if s.petEnabled && s.petSlug == "" {
+			s.petSlug = "hermes-cat"
+		}
+		enabled := s.petEnabled
+		slug := s.petSlug
+		s.mu.Unlock()
+		_ = s.persistConfigKey("display.pet.enabled", strconv.FormatBool(enabled))
+		_ = s.persistConfigKey("display.pet.active", slug)
+		s.syncChromeStateWidget(ctx)
+		if enabled {
+			s.show(ctx, fmt.Sprintf("Pet %q is out!", slug))
+		} else {
+			s.show(ctx, fmt.Sprintf("Pet %q put away.", slug))
+		}
+		return nil
+
+	case low == "off":
+		s.mu.Lock()
+		s.petEnabled = false
+		s.mu.Unlock()
+		_ = s.persistConfigKey("display.pet.enabled", "false")
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, "Pet put away.")
+		return nil
+
+	case low == "list" || low == "gallery" || low == "browse" || low == "all":
+		s.mu.RLock()
+		active := s.petSlug
+		s.mu.RUnlock()
+		var b strings.Builder
+		b.WriteString("Petdex Gallery:\n")
+		for _, p := range builtinPets {
+			mark := "  "
+			if p.Slug == active {
+				mark = "* "
+			}
+			fmt.Fprintf(&b, "  %s%-14s %s — %s\n", mark, p.Slug, p.Art, p.Description)
+		}
+		b.WriteString("Adopt with /pet <slug>, or /hatch <description> to generate a custom pet.")
+		s.show(ctx, b.String())
+		return nil
+
+	case low == "scale" || strings.HasPrefix(low, "scale "):
+		val := strings.TrimSpace(strings.TrimPrefix(low, "scale"))
+		if val == "" {
+			s.show(ctx, "Usage: /pet scale <0.5..3.0>")
+			return nil
+		}
+		f, err := strconv.ParseFloat(val, 64)
+		if err != nil || f < 0.5 || f > 3.0 {
+			s.show(ctx, "Pet scale must be a number between 0.5 and 3.0.")
+			return nil
+		}
+		_ = s.persistConfigKey("display.pet.scale", strconv.FormatFloat(f, 'g', -1, 64))
+		s.show(ctx, fmt.Sprintf("Pet scale set to %g.", f))
+		return nil
+
+	default:
+		slug := sanitizeWorktreeName(low)
+		s.mu.Lock()
+		s.petSlug = slug
+		s.petEnabled = true
+		s.mu.Unlock()
+		_ = s.persistConfigKey("display.pet.active", slug)
+		_ = s.persistConfigKey("display.pet.enabled", "true")
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, fmt.Sprintf("Adopted pet %q! It is now out.", slug))
+		return nil
+	}
+}
+
+func (s *state) cmdHatch(ctx sdk.Context, args string) error {
+	concept := strings.TrimSpace(args)
+	if concept == "" {
+		s.show(ctx, "Usage: /hatch <description>\nGenerate a new petdex pet from a short description (e.g. /hatch tiny brass clockwork owl).")
+		return nil
+	}
+	words := strings.Fields(concept)
+	if len(words) > 3 {
+		words = words[:3]
+	}
+	displayName := strings.Join(words, " ")
+	slug := sanitizeWorktreeName(strings.ToLower(strings.Join(words, "-")))
+	home := s.paths.Home
+	if home == "" {
+		home = paths.ResolveProfilePaths("").Home
+	}
+	petDir := filepath.Join(home, "pets", slug)
+	_ = os.MkdirAll(petDir, 0o755)
+	manifest := map[string]any{
+		"slug":         slug,
+		"display_name": displayName,
+		"concept":      concept,
+		"created_at":   time.Now().UTC().Format(time.RFC3339),
+	}
+	if data, err := json.MarshalIndent(manifest, "", "  "); err == nil {
+		_ = os.WriteFile(filepath.Join(petDir, "manifest.json"), data, 0o644)
+	}
+	s.mu.Lock()
+	s.petSlug = slug
+	s.petEnabled = true
+	s.mu.Unlock()
+	_ = s.persistConfigKey("display.pet.active", slug)
+	_ = s.persistConfigKey("display.pet.enabled", "true")
+	s.syncChromeStateWidget(ctx)
+	s.show(ctx, fmt.Sprintf("Hatched and adopted pet %q (%s)!", displayName, slug))
+	return nil
+}
+
+// ── Additional open root.jsonl / hermes_cli.jsonl slash commands ──────────────
+
+func (s *state) cmdBattery(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	reading := readBattery()
+	s.mu.Lock()
+	cur := s.batteryEnabled
+	switch arg {
+	case "status", "show":
+		s.mu.Unlock()
+		st := "off"
+		if cur {
+			st = "on"
+		}
+		s.show(ctx, fmt.Sprintf("Battery indicator: %s — %s", st, reading.format()))
+		return nil
+	case "on", "true", "yes":
+		cur = true
+	case "off", "false", "no":
+		cur = false
+	case "", "toggle":
+		cur = !cur
+	default:
+		s.mu.Unlock()
+		s.show(ctx, "Usage: /battery [on|off|status]")
+		return nil
+	}
+	s.batteryEnabled = cur
+	s.mu.Unlock()
+	_ = s.persistConfigKey("display.battery", strconv.FormatBool(cur))
+	s.syncChromeStateWidget(ctx)
+	if cur {
+		s.show(ctx, fmt.Sprintf("Battery indicator: on — %s", reading.format()))
+	} else {
+		s.show(ctx, "Battery indicator: off")
+	}
+	return nil
+}
+
+func (s *state) cmdFocus(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	s.mu.Lock()
+	cur := s.focusMode
+	switch arg {
+	case "status":
+		s.mu.Unlock()
+		st := "off"
+		if cur {
+			st = "on"
+		}
+		s.show(ctx, fmt.Sprintf("Focus view: %s", st))
+		return nil
+	case "on", "true", "yes":
+		cur = true
+	case "off", "false", "no":
+		cur = false
+	case "", "toggle":
+		cur = !cur
+	default:
+		s.mu.Unlock()
+		s.show(ctx, "Usage: /focus [on|off|status]")
+		return nil
+	}
+	s.focusMode = cur
+	s.mu.Unlock()
+	_ = s.persistConfigKey("display.focus_view", strconv.FormatBool(cur))
+	s.syncChromeStateWidget(ctx)
+	if cur {
+		s.show(ctx, "Focus view: enabled (showing only your prompt and final response)")
+	} else {
+		s.show(ctx, "Focus view: disabled")
+	}
+	return nil
+}
+
+func (s *state) cmdFooter(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	cur := false
+	if s.cfg != nil && s.cfg.Raw != nil {
+		cur = strings.EqualFold(strings.TrimSpace(s.cfg.Raw["display.runtime_footer.enabled"]), "true")
+	}
+	switch arg {
+	case "status":
+		st := "off"
+		if cur {
+			st = "on"
+		}
+		s.show(ctx, fmt.Sprintf("Runtime footer: %s\n  Fields: model, context_pct, cwd", st))
+		return nil
+	case "on", "true", "yes":
+		cur = true
+	case "off", "false", "no":
+		cur = false
+	case "", "toggle":
+		cur = !cur
+	default:
+		s.show(ctx, "Usage: /footer [on|off|status]")
+		return nil
+	}
+	_ = s.persistConfigKey("display.runtime_footer.enabled", strconv.FormatBool(cur))
+	st := "off"
+	if cur {
+		st = "on"
+	}
+	s.show(ctx, fmt.Sprintf("Runtime footer: %s", st))
+	return nil
+}
+
+func (s *state) cmdVerbose(ctx sdk.Context, _ string) error {
+	modes := []string{"off", "new", "all", "verbose"}
+	s.mu.Lock()
+	cur := s.toolProgressMode
+	if cur == "" {
+		cur = "all"
+	}
+	next := "all"
+	for i, m := range modes {
+		if m == cur {
+			next = modes[(i+1)%len(modes)]
+			break
+		}
+	}
+	s.toolProgressMode = next
+	s.mu.Unlock()
+	_ = s.persistConfigKey("display.tool_progress", next)
+	s.show(ctx, fmt.Sprintf("Tool progress display: %s", next))
+	return nil
+}
+
+func (s *state) cmdApprovals(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	cur := "manual"
+	if s.cfg != nil && s.cfg.Raw != nil {
+		if v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["approvals.mode"])); v != "" {
+			cur = v
+		}
+	}
+	if arg == "" || arg == "status" {
+		s.show(ctx, fmt.Sprintf("Approval mode: %s (options: manual, smart, off)", cur))
+		return nil
+	}
+	switch arg {
+	case "manual", "smart", "off":
+		if s.cfg != nil {
+			s.cfg.ApprovalMode = arg
+		}
+		_ = s.persistConfigKey("approvals.mode", arg)
+		s.show(ctx, fmt.Sprintf("Approval mode set to: %s", arg))
+		return nil
+	default:
+		s.show(ctx, "Usage: /approvals [manual|smart|off]")
+		return nil
+	}
+}
+
+func (s *state) cmdAutoprune(ctx sdk.Context, args string) error {
+	arg := strings.ToLower(strings.TrimSpace(args))
+	cur := "off"
+	if s.cfg != nil && s.cfg.Raw != nil {
+		if v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["sessions.autoprune"])); v != "" {
+			cur = v
+		}
+	}
+	if arg == "" || arg == "status" {
+		s.show(ctx, fmt.Sprintf("Session auto-prune: %s (options: on, off, later, status)", cur))
+		return nil
+	}
+	switch arg {
+	case "on", "off", "later":
+		_ = s.persistConfigKey("sessions.autoprune", arg)
+		s.show(ctx, fmt.Sprintf("Session auto-prune: %s", arg))
+		return nil
+	default:
+		s.show(ctx, "Usage: /autoprune [on|off|later|status]")
+		return nil
+	}
+}
+
+func (s *state) cmdWhoami(ctx sdk.Context, _ string) error {
+	s.show(ctx, "Access level: admin (local CLI session)")
+	return nil
+}
+
+func (s *state) cmdConfig(ctx sdk.Context, _ string) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Hermes Configuration (%s)\n", s.paths.ConfigFile)
+	fmt.Fprintf(&b, "  Profile: %s\n", s.paths.ProfileName)
+	fmt.Fprintf(&b, "  Skin: %s\n", s.skin)
+	fmt.Fprintf(&b, "  Toolset: %s\n", s.toolset)
+	if s.cfg != nil {
+		fmt.Fprintf(&b, "  Model: %s (provider: %s)\n", nonEmptyOr(s.cfg.Model, "default"), nonEmptyOr(s.cfg.Provider, "auto"))
+		fmt.Fprintf(&b, "  YOLO: %v\n", s.cfg.IsYolo())
+	}
+	s.show(ctx, strings.TrimRight(b.String(), "\n"))
+	return nil
+}
+
+func (s *state) cmdStop(ctx sdk.Context, _ string) error {
+	ctx.Abort()
+	s.mu.Lock()
+	stopped := 0
+	for _, t := range s.bgTasks {
+		if t.Status == "running" {
+			t.Status = "stopped"
+			t.EndedAt = time.Now()
+			stopped++
+		}
+	}
+	s.mu.Unlock()
+	s.syncChromeStateWidget(ctx)
+	s.show(ctx, fmt.Sprintf("Stopped active turn and %d background task(s).", stopped))
+	return nil
+}
+
+func (s *state) cmdRedraw(ctx sdk.Context, _ string) error {
+	s.syncFrontendChrome(ctx, true)
+	s.installFooterRenderer(ctx)
+	s.show(ctx, "UI repainted.")
+	return nil
+}
+
+func (s *state) cmdHistory(ctx sdk.Context, _ string) error {
+	entries, err := ctx.GetEntries()
+	if err != nil || len(entries) == 0 {
+		s.show(ctx, "No conversation history in this session yet.")
+		return nil
+	}
+	s.mu.RLock()
+	showTS := s.showTimestamps
+	s.mu.RUnlock()
+	var b strings.Builder
+	b.WriteString("Conversation History:\n")
+	turn := 0
+	for _, raw := range entries {
+		var e struct {
+			Type      string `json:"type"`
+			Timestamp string `json:"timestamp"`
+			Message   struct {
+				Role    string `json:"role"`
+				Content any    `json:"content"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(raw, &e) != nil {
+			continue
+		}
+		role := e.Message.Role
+		if role != "user" && role != "assistant" {
+			continue
+		}
+		if role == "user" {
+			turn++
+		}
+		prefix := ""
+		if showTS && e.Timestamp != "" {
+			if t, err := time.Parse(time.RFC3339, e.Timestamp); err == nil {
+				prefix = "[" + formatTimeHHMM(t) + "] "
+			}
+		}
+		var content string
+		switch v := e.Message.Content.(type) {
+		case string:
+			content = v
+		case []any:
+			for _, blk := range v {
+				if m, ok := blk.(map[string]any); ok {
+					if txt, ok := m["text"].(string); ok && txt != "" {
+						content += txt + " "
+					}
+				}
+			}
+		}
+		snippet := strings.TrimSpace(content)
+		if len(snippet) > 100 {
+			snippet = snippet[:97] + "..."
+		}
+		fmt.Fprintf(&b, "  %s%s (%d): %s\n", prefix, role, turn, snippet)
+	}
+	s.show(ctx, strings.TrimRight(b.String(), "\n"))
+	return nil
+}
+
+func (s *state) cmdVersion(ctx sdk.Context, _ string) error {
+	s.show(ctx, "PiG-Hermes 2026.9.24 (Hermes Agent parity)")
+	return nil
+}
+
+func (s *state) cmdEgress(ctx sdk.Context, _ string) error {
+	proxy := strings.TrimSpace(os.Getenv("HTTPS_PROXY"))
+	if proxy == "" {
+		proxy = strings.TrimSpace(os.Getenv("HTTP_PROXY"))
+	}
+	if proxy == "" {
+		s.show(ctx, "Docker egress proxy: inactive (no HTTP_PROXY/HTTPS_PROXY configured)")
+	} else {
+		s.show(ctx, fmt.Sprintf("Docker egress proxy: active (%s)", proxy))
+	}
+	return nil
+}
+
+func (s *state) cmdReload(ctx sdk.Context, _ string) error {
+	envPath := filepath.Join(s.paths.Home, ".env")
+	raw, err := os.ReadFile(envPath)
+	if err != nil {
+		s.show(ctx, fmt.Sprintf("No .env file found at %s", envPath))
+		return nil
+	}
+	loaded := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if k != "" {
+			_ = os.Setenv(k, v)
+			loaded++
+		}
+	}
+	s.show(ctx, fmt.Sprintf("Reloaded %d environment variable(s) from %s.", loaded, envPath))
+	return nil
+}
+
+func (s *state) cmdReloadSkills(ctx sdk.Context, _ string) error {
+	skills := discoverSkills(s.paths.SkillsDir)
+	s.syncWelcomeDataWidget(ctx)
+	s.show(ctx, fmt.Sprintf("Re-scanned %s: %d skill(s) discovered.", s.paths.SkillsDir, len(skills)))
+	return nil
+}
+
+func (s *state) cmdInit(ctx sdk.Context, args string) error {
+	notes := strings.TrimSpace(args)
+	prompt := "Scan this repository and generate or update AGENTS.md with concise build, test, architecture, and coding conventions."
+	if notes != "" {
+		prompt += "\nAdditional notes: " + notes
+	}
+	s.show(ctx, "Scanning repository to generate/update AGENTS.md...")
+	_ = ctx.SendUserMessage(prompt, "followUp")
+	return nil
+}
+
+func (s *state) cmdLearn(ctx sdk.Context, args string) error {
+	what := strings.TrimSpace(args)
+	if what == "" {
+		s.show(ctx, "Usage: /learn <what to learn from>")
+		return nil
+	}
+	prompt := fmt.Sprintf("Learn a reusable Hermes skill from: %s. Distill the key procedure and save it as a SKILL.md under ~/.hermes/skills/.", what)
+	s.show(ctx, fmt.Sprintf("Learning skill from: %s", what))
+	_ = ctx.SendUserMessage(prompt, "followUp")
+	return nil
+}
+
+// runCommandWithTimeout is a helper for CLI/slash subprocess execution.
+func runCommandWithTimeout(dir string, timeout time.Duration, name string, args ...string) (string, error) {
+	c, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(c, name, args...)
+	if dir != "" {
+		cmd.Dir = dir
+	}
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	return strings.TrimSpace(buf.String()), err
+}

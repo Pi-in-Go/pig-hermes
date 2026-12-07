@@ -970,11 +970,28 @@ func deobfuscateCommandWords(marked string) string {
 
 // detectHardline checks all hardline rules (POSIX + Windows) and parser limits.
 func detectHardline(command string) (string, bool) {
+	if complete, ok := recordedScan(command); ok && !complete {
+		return "", false
+	}
+	budget := newParserBudget(command)
+	if err := budget.charge(len(command)); err != nil {
+		recordScan(command, false)
+		return "", false
+	}
 	if substitutionDepthExceeded(command) {
+		recordScan(command, true)
 		return descParserLimit, true
+	}
+	if err := scanShell(command, 0, len(command), shellScanOpts{subst: "uq", brace: true}, budget, func(shellStep) bool { return true }); err != nil {
+		recordScan(command, false)
+		return "", false
 	}
 	variants := buildDetectionVariants(command, 0, true)
 	for _, v := range variants {
+		if err := budget.charge(len(v)); err != nil {
+			recordScan(command, false)
+			return "", false
+		}
 		masked := maskQuotedProse(v)
 		for _, rule := range hardlineRules {
 			target := v
@@ -985,11 +1002,19 @@ func detectHardline(command string) (string, bool) {
 				if isWindowsHardlineExempt(command, rule.description) {
 					continue
 				}
+				recordScan(command, true)
 				return rule.description, true
 			}
 		}
 	}
+	recordScan(command, true)
 	return "", false
+}
+
+// hardlineScanIncomplete reports whether the budgeted hardline scan of command could not finish.
+func hardlineScanIncomplete(command string) bool {
+	complete, ok := recordedScan(command)
+	return ok && !complete
 }
 
 // detectAllFindings returns all dangerous findings for a command:
@@ -999,10 +1024,12 @@ func detectAllFindings(command string) (primary string, contentRules []string, h
 	if desc, isHL := detectHardline(command); isHL {
 		return desc, nil, true
 	}
+	if hardlineScanIncomplete(command) {
+		return descScanIncomplete, nil, false
+	}
 	if isVerificationArtifactCleanup(command) {
 		return "", nil, false
 	}
-
 	// Content-level: invisible/bidi Unicode and hidden variation selectors on raw command.
 	if hasHiddenInvisibleOrBidi(command) {
 		contentRules = append(contentRules, descInvisibleUnicode)

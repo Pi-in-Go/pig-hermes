@@ -503,6 +503,9 @@ func parseCommandAllowlistYAML(content string) []string {
 						}
 					}
 				}
+			} else if item := unquoteAllowlistItem(rest); item != "" {
+				// Legacy scalar-string YAML recovery (upstream _read_permanent_allowlist).
+				out = append(out, item)
 			}
 		}
 	}

@@ -52,21 +52,24 @@ func (f *hermesFrontend) Open(env fe.Env) (fe.Session, error) {
 		cols = 80
 	}
 	s := &session{
-		env:             env,
-		cols:            cols,
-		rows:            rows,
-		theme:           defaultPalette(),
-		colorPolicy:     resolveTerminalColorPolicy(env.Getenv),
-		syncOutput:      isSynchronizedOutputSupported(env.Getenv),
-		mouseMode:       MouseModeButtons,
-		mainNodes:       make([]treeNode, 0, 16),
-		dockNodes:       make([]treeNode, 0, 6),
-		overlays:        make([]treeNode, 0, 2),
-		sectionExpanded: make(map[string]bool),
-		inputSel:        inputSelection{anchor: -1},
-		startedAt:       time.Now(),
-		placeholder:     pickHermesPlaceholder(),
-		sessionCount:    countLocalSessions(env.Getenv),
+		env:                env,
+		cols:               cols,
+		rows:               rows,
+		theme:              defaultPalette(),
+		colorPolicy:        resolveTerminalColorPolicy(env.Getenv),
+		syncOutput:         isSynchronizedOutputSupported(env.Getenv),
+		mouseMode:          MouseModeButtons,
+		mainNodes:          make([]treeNode, 0, 16),
+		dockNodes:          make([]treeNode, 0, 6),
+		overlays:           make([]treeNode, 0, 2),
+		sectionExpanded:    make(map[string]bool),
+		inputSel:           inputSelection{anchor: -1},
+		startedAt:          time.Now(),
+		placeholder:        pickHermesPlaceholder(),
+		welcomeToolsOpen:   true,
+		terminalFocused:    true,
+		pendingFocusCursor: -1,
+		sessionCount:       countLocalSessions(env.Getenv),
 	}
 	s.enterAltScreenLocked()
 	s.stopResize = watchResize(func() {
@@ -155,6 +158,13 @@ type session struct {
 	startedAt    time.Time
 	placeholder  string
 	sessionCount int
+	// Extension-pushed chrome & welcome state (__HERMES_CHROME_STATE__, __HERMES_WELCOME_DATA__).
+	chromeState        *ChromeState
+	welcomeData        *WelcomeData
+	welcomeToolsOpen   bool
+	welcomeSkillsOpen  bool
+	terminalFocused    bool
+	pendingFocusCursor int // >= 0 while an async s.env.Edit cursor move is in flight
 
 	// Busy working indicator ticker.
 	spinFrame   int
@@ -224,7 +234,7 @@ func (s *session) enterAltScreenLocked() {
 	if s.inAltScr || s.env.Out == nil {
 		return
 	}
-	seq := "\x1b[?1049h\x1b[?7l\x1b[2J\x1b[H"
+	seq := "\x1b[?1049h\x1b[?7l\x1b[?1004h\x1b[2J\x1b[H"
 	if s.mouseEnabled() {
 		seq += switchMouseTrackingSequence(s.mouseMode)
 	}
@@ -240,7 +250,7 @@ func (s *session) leaveAltScreenLocked() {
 	if s.mouseEnabled() {
 		seq += decDisableMouseAll
 	}
-	seq += "\x1b[?7h\x1b[?25h\x1b[?1049l"
+	seq += "\x1b[?1004l\x1b[?7h\x1b[?25h\x1b[?1049l"
 	_, _ = io.WriteString(s.env.Out, seq)
 	s.inAltScr = false
 }
@@ -269,6 +279,13 @@ func isTerminalQueryResponse(data string) bool {
 }
 
 func (s *session) HandleInput(data string) bool {
+	// DEC 1004 focus reporting (CSI I = focused, CSI O = blurred).
+	if data == "\x1b[I" || data == "\x1b[O" {
+		s.mu.Lock()
+		s.terminalFocused = data == "\x1b[I"
+		s.mu.Unlock()
+		return true
+	}
 	if isTerminalQueryResponse(data) {
 		return false
 	}
@@ -547,6 +564,11 @@ func (s *session) applyOpLocked(op fe.Op) {
 			}
 		}
 	case fe.Update:
+		if op.Region == fe.RegionDock {
+			if _, ok := op.Node.(fe.Editor); ok {
+				s.pendingFocusCursor = -1
+			}
+		}
 		if op.Index >= 0 && op.Index < len(list) && list[op.Index].id == op.ID {
 			list[op.Index].node = op.Node
 		} else {

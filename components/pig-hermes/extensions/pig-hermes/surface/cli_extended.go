@@ -1677,6 +1677,25 @@ func runModelSubcommand(env clihook.Env, args []string) int {
 		switch args[i] {
 		case "--list":
 			listOnly = true
+		case "--probe":
+			prov := ""
+			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				i++
+				prov = strings.TrimSpace(args[i])
+			}
+			if prov == "" {
+				prov = "ollama"
+			}
+			models, perr := probeProviderModels(prov, "", "", 4*time.Second)
+			if perr != nil {
+				fmt.Fprintf(errOut, "model --probe %s: %v\n", prov, perr)
+				return 1
+			}
+			fmt.Fprintf(out, "Probed %s (%d models):\n", prov, len(models))
+			for _, m := range models {
+				fmt.Fprintf(out, "  - %s\n", m)
+			}
+			return 0
 		case "--set":
 			if i+1 >= len(args) {
 				fmt.Fprintln(errOut, "model: --set requires a value")
@@ -2438,6 +2457,14 @@ func runSessionsSubcommand(env clihook.Env, args []string) int {
 		return runSessionsPin(p, rest, false, out, errOut)
 	case "pinned":
 		return runSessionsPinned(p, rest, out, errOut)
+	case "optimize", "optimize-storage":
+		return runSessionsOptimize(p, rest, out, errOut)
+	case "repair":
+		return runSessionsRepair(p, rest, out, errOut)
+	case "set-journal-mode":
+		return runSessionsSetJournalMode(p, rest, out, errOut)
+	case "clean-markers":
+		return runSessionsCleanMarkers(p, rest, out, errOut)
 	default:
 		fmt.Fprintf(errOut, "sessions: unknown action %q (valid: list, browse, stats, export, prune, archive, delete, rename, pin, unpin, pinned)\n", action)
 		return 1

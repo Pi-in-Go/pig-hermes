@@ -339,3 +339,81 @@ func IsBinaryDocumentPath(path string) bool {
 	ext := strings.ToLower(filepath.Ext(path))
 	return BinaryDocumentExtensions[ext]
 }
+
+// MirrorTargetInfo holds resolved sandbox/container mirror classification metadata.
+// Matches upstream agent/file_safety.py:classify_sandbox_mirror_target / classify_container_mirror_target.
+type MirrorTargetInfo struct {
+	TargetPath string
+	MirrorRoot string
+	InnerPath  string
+}
+
+// ClassifySandboxMirrorTarget detects paths under .../sandboxes/<backend>/<task>/home/.hermes/<inner>.
+func ClassifySandboxMirrorTarget(rawPath string) *MirrorTargetInfo {
+	clean := filepath.Clean(rawPath)
+	if real, err := filepath.EvalSymlinks(clean); err == nil {
+		clean = filepath.Clean(real)
+	}
+	slashed := filepath.ToSlash(clean)
+	parts := strings.Split(slashed, "/")
+	for i := range parts {
+		if parts[i] == "sandboxes" && i+5 < len(parts) && parts[i+3] == "home" && parts[i+4] == ".hermes" {
+			mirrorRoot := strings.Join(parts[:i+5], "/")
+			if mirrorRoot == "" && strings.HasPrefix(slashed, "/") {
+				mirrorRoot = "/"
+			}
+			inner := strings.Join(parts[i+5:], "/")
+			return &MirrorTargetInfo{
+				TargetPath: clean,
+				MirrorRoot: filepath.FromSlash(mirrorRoot),
+				InnerPath:  inner,
+			}
+		}
+	}
+	return nil
+}
+
+// GetSandboxMirrorWarning returns a model-facing soft-guard warning when rawPath lands in a sandbox mirror.
+func GetSandboxMirrorWarning(rawPath string) string {
+	info := ClassifySandboxMirrorTarget(rawPath)
+	if info == nil {
+		return ""
+	}
+	return fmt.Sprintf(
+		"Refusing write to %q (%s): this path is inside a per-task mirror created by a non-local terminal backend (docker/daytona/etc.). Writes here land on a copy that the host Hermes process never reads — the authoritative file is likely %q under the real HERMES_HOME. To bypass this guard after explicit user direction, retry the call with cross_profile=true.",
+		info.TargetPath, info.MirrorRoot, info.InnerPath,
+	)
+}
+
+// ClassifyContainerMirrorTarget detects writes landing inside a bind-mounted container home prefix.
+func ClassifyContainerMirrorTarget(rawPath, mirrorPrefix string) *MirrorTargetInfo {
+	if strings.TrimSpace(mirrorPrefix) == "" {
+		return nil
+	}
+	target := filepath.Clean(rawPath)
+	mirror := filepath.Clean(mirrorPrefix)
+	if !DenyPathUnder(target, mirror) {
+		return nil
+	}
+	rel, err := filepath.Rel(mirror, target)
+	if err != nil {
+		return nil
+	}
+	return &MirrorTargetInfo{
+		TargetPath: target,
+		MirrorRoot: mirror,
+		InnerPath:  filepath.ToSlash(rel),
+	}
+}
+
+// GetContainerMirrorWarning returns a model-facing soft-guard warning when rawPath lands in a container mirror.
+func GetContainerMirrorWarning(rawPath, mirrorPrefix string) string {
+	info := ClassifyContainerMirrorTarget(rawPath, mirrorPrefix)
+	if info == nil {
+		return ""
+	}
+	return fmt.Sprintf(
+		"Refusing write to %q (%s): this path is inside the container's bind-mounted home — a per-task mirror that the host Hermes process never reads. The authoritative file is %q under the real HERMES_HOME. To bypass after explicit user direction, retry with cross_profile=true.",
+		info.TargetPath, info.MirrorRoot, info.InnerPath,
+	)
+}

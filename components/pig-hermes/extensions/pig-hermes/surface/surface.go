@@ -50,6 +50,22 @@ type state struct {
 	reasoningLevel       string
 	serviceTier          string
 	statusbarHidden      bool
+	statusbarPosition    string
+	showTimestamps       bool
+	focusMode            bool
+	batteryEnabled       bool
+	busyInputMode        string
+	toolProgressMode     string
+	activeWorktreePath   string
+	activeWorktreeBranch string
+	browserCDPURL        string
+	petEnabled           bool
+	petSlug              string
+	sessionTitle         string
+	compressions         int
+	goal                 *goalState
+	bgTaskCounter        int
+	bgTasks              []*bgTaskState
 	promptQueue          []string
 	heartbeat            *heartbeatState
 	loop                 *loopState
@@ -187,6 +203,7 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 	ext.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
 		st.applySessionFlags(ctx)
 		ApplyRuntimeConfig(ctx, st)
+		_ = SyncBundledSkills(st.paths.SkillsDir)
 		st.updateContextMetrics(ctx)
 		if ctx.HasUI() {
 			if agentDir := resolveAgentDir(); agentDir != "" {
@@ -200,6 +217,7 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 			st.installSlashAutocompleteProvider(ctx)
 			st.syncTodoDockWidget(ctx)
 			st.syncQueueDockWidget(ctx)
+			st.syncFrontendChrome(ctx, true)
 		}
 		st.updateStatusBar(ctx)
 		return nil, nil
@@ -480,6 +498,10 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "Open live Agents overlay (subagents, background processes, cron; steer & tail)",
 		Handler:     st.cmdAgents,
 	})
+	ext.RegisterCommand("tasks", sdk.CommandOptions{
+		Description: "Show active agents and running tasks (alias for /agents)",
+		Handler:     st.cmdAgents,
+	})
 
 	ext.RegisterCommand("context", sdk.CommandOptions{
 		Description: "Show context file manifest, memory fill %, and active context usage",
@@ -685,6 +707,267 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 	ext.RegisterCommand("sb", sdk.CommandOptions{
 		Description: "Toggle the context/model status bar (alias for /statusbar)",
 		Handler:     st.cmdStatusbar,
+	})
+	ext.RegisterCommand("goal", sdk.CommandOptions{
+		Description: "Set a standing goal Hermes works on across turns until achieved",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "show", Description: "Show current goal"},
+				{Value: "status", Description: "Show goal status"},
+				{Value: "draft ", Description: "Draft a paused goal"},
+				{Value: "gate add ", Description: "Add a verification shell gate"},
+				{Value: "pause", Description: "Pause the active goal"},
+				{Value: "resume", Description: "Resume the paused goal"},
+				{Value: "clear", Description: "Clear the active goal"},
+				{Value: "wait ", Description: "Wait on a PID before judging"},
+				{Value: "unwait", Description: "Clear wait barrier"},
+			}), nil
+		},
+		Handler: st.cmdGoal,
+	})
+	ext.RegisterCommand("subgoal", sdk.CommandOptions{
+		Description: "Add or manage extra criteria on the active goal",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "remove ", Description: "Remove subgoal by 1-based index"},
+				{Value: "clear", Description: "Clear all subgoals"},
+			}), nil
+		},
+		Handler: st.cmdSubgoal,
+	})
+	ext.RegisterCommand("worktree", sdk.CommandOptions{
+		Description: "Show, list, create, or prune isolated git worktrees",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "new ", Description: "Create a new isolated git worktree"},
+				{Value: "list", Description: "List active git worktrees"},
+				{Value: "prune", Description: "Prune stale worktrees"},
+				{Value: "prune --dry-run", Description: "Preview worktree prune"},
+			}), nil
+		},
+		Handler: st.cmdWorktree,
+	})
+	ext.RegisterCommand("snapshot", sdk.CommandOptions{
+		Description: "Create or restore state snapshots of Hermes config/state",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "list", Description: "List saved state snapshots"},
+				{Value: "create ", Description: "Create a new state snapshot"},
+				{Value: "restore ", Description: "Restore a snapshot by ID or #"},
+				{Value: "prune ", Description: "Keep only the N newest snapshots"},
+			}), nil
+		},
+		Handler: st.cmdSnapshot,
+	})
+	ext.RegisterCommand("snap", sdk.CommandOptions{
+		Description: "Create or restore state snapshots of Hermes config/state (alias for /snapshot)",
+		Handler:     st.cmdSnapshot,
+	})
+	ext.RegisterCommand("bg", sdk.CommandOptions{
+		Description: "Run a prompt in a separate background session",
+		Handler:     st.cmdBg,
+	})
+	ext.RegisterCommand("moa", sdk.CommandOptions{
+		Description: "Run one prompt through the default Mixture of Agents preset, then restore your model",
+		Handler:     st.cmdMoa,
+	})
+	ext.RegisterCommand("refine", sdk.CommandOptions{
+		Description: "Review this conversation now and save lessons to memory/skills",
+		Handler:     st.cmdRefine,
+	})
+	ext.RegisterCommand("review", sdk.CommandOptions{
+		Description: "Spawn an independent subagent to review the work just discussed (PR, code, docs)",
+		Handler:     st.cmdReview,
+	})
+	ext.RegisterCommand("plan", sdk.CommandOptions{
+		Description: "Write a markdown implementation plan to .hermes/plans/ without executing anything",
+		Handler:     st.cmdPlan,
+	})
+	ext.RegisterCommand("bundles", sdk.CommandOptions{
+		Description: "List skill bundles (aliases /<name> for multiple skills)",
+		Handler:     st.cmdBundles,
+	})
+	ext.RegisterCommand("browser", sdk.CommandOptions{
+		Description: "Connect browser tools to your live Chromium-family browser via CDP",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "connect ", Description: "Connect to Chromium CDP URL"},
+				{Value: "disconnect", Description: "Disconnect browser CDP"},
+				{Value: "status", Description: "Show browser CDP connection status"},
+			}), nil
+		},
+		Handler: st.cmdBrowser,
+	})
+	ext.RegisterCommand("timestamps", sdk.CommandOptions{
+		Description: "Toggle [HH:MM] timestamps on messages and /history",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "on", Description: "Enable timestamps"},
+				{Value: "off", Description: "Disable timestamps"},
+				{Value: "status", Description: "Show timestamp status"},
+			}), nil
+		},
+		Handler: st.cmdTimestamps,
+	})
+	ext.RegisterCommand("ts", sdk.CommandOptions{
+		Description: "Toggle [HH:MM] timestamps on messages and /history (alias for /timestamps)",
+		Handler:     st.cmdTimestamps,
+	})
+	ext.RegisterCommand("busy", sdk.CommandOptions{
+		Description: "Control how messages behave while Hermes is working",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "queue", Description: "Queue messages for next turn"},
+				{Value: "steer", Description: "Steer after next tool call"},
+				{Value: "interrupt", Description: "Interrupt active turn"},
+				{Value: "status", Description: "Show busy mode"},
+			}), nil
+		},
+		Handler: st.cmdBusy,
+	})
+	ext.RegisterCommand("codex-runtime", sdk.CommandOptions{
+		Description: "Toggle codex app-server runtime for OpenAI/Codex models",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "auto", Description: "Default Hermes runtime"},
+				{Value: "codex_app_server", Description: "Codex app-server runtime"},
+				{Value: "on", Description: "Enable codex_app_server"},
+				{Value: "off", Description: "Revert to auto"},
+			}), nil
+		},
+		Handler: st.cmdCodexRuntime,
+	})
+	ext.RegisterCommand("codex_runtime", sdk.CommandOptions{
+		Description: "Toggle codex app-server runtime for OpenAI/Codex models (alias for /codex-runtime)",
+		Handler:     st.cmdCodexRuntime,
+	})
+	ext.RegisterCommand("pet", sdk.CommandOptions{
+		Description: "Toggle or adopt a petdex mascot (/pet, /pet list, /pet <slug>)",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "toggle", Description: "Toggle pet visibility"},
+				{Value: "list", Description: "Show petdex gallery"},
+				{Value: "scale ", Description: "Set pet display scale"},
+				{Value: "off", Description: "Put pet away"},
+			}), nil
+		},
+		Handler: st.cmdPet,
+	})
+	ext.RegisterCommand("hatch", sdk.CommandOptions{
+		Description: "Generate a new petdex pet from a description",
+		Handler:     st.cmdHatch,
+	})
+	ext.RegisterCommand("generate-pet", sdk.CommandOptions{
+		Description: "Generate a new petdex pet from a description (alias for /hatch)",
+		Handler:     st.cmdHatch,
+	})
+	ext.RegisterCommand("battery", sdk.CommandOptions{
+		Description: "Toggle a color-coded battery indicator in the status bar",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "on", Description: "Show battery indicator"},
+				{Value: "off", Description: "Hide battery indicator"},
+				{Value: "status", Description: "Show battery status"},
+			}), nil
+		},
+		Handler: st.cmdBattery,
+	})
+	ext.RegisterCommand("focus", sdk.CommandOptions{
+		Description: "Toggle focus view — show only your prompt and the final response",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "on", Description: "Enable focus view"},
+				{Value: "off", Description: "Disable focus view"},
+				{Value: "status", Description: "Show focus view status"},
+			}), nil
+		},
+		Handler: st.cmdFocus,
+	})
+	ext.RegisterCommand("footer", sdk.CommandOptions{
+		Description: "Toggle gateway runtime-metadata footer on final replies",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "on", Description: "Enable runtime footer"},
+				{Value: "off", Description: "Disable runtime footer"},
+				{Value: "status", Description: "Show runtime footer status"},
+			}), nil
+		},
+		Handler: st.cmdFooter,
+	})
+	ext.RegisterCommand("verbose", sdk.CommandOptions{
+		Description: "Cycle tool progress display: off -> new -> all -> verbose",
+		Handler:     st.cmdVerbose,
+	})
+	ext.RegisterCommand("approvals", sdk.CommandOptions{
+		Description: "Show or set the persistent dangerous-command approval mode",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "manual", Description: "Prompt for dangerous commands"},
+				{Value: "smart", Description: "Smart approval policy"},
+				{Value: "off", Description: "Disable dangerous-command prompts"},
+			}), nil
+		},
+		Handler: st.cmdApprovals,
+	})
+	ext.RegisterCommand("autoprune", sdk.CommandOptions{
+		Description: "Turn automatic pruning of old sessions on or off",
+		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
+			return filterCompletions(prefix, []sdk.AutocompleteItem{
+				{Value: "on", Description: "Enable automatic pruning"},
+				{Value: "off", Description: "Disable automatic pruning"},
+				{Value: "later", Description: "Defer auto-prune prompt"},
+				{Value: "status", Description: "Show auto-prune status"},
+			}), nil
+		},
+		Handler: st.cmdAutoprune,
+	})
+	ext.RegisterCommand("whoami", sdk.CommandOptions{
+		Description: "Show your slash command access (admin / user)",
+		Handler:     st.cmdWhoami,
+	})
+	ext.RegisterCommand("config", sdk.CommandOptions{
+		Description: "Show current configuration",
+		Handler:     st.cmdConfig,
+	})
+	ext.RegisterCommand("stop", sdk.CommandOptions{
+		Description: "Kill all running background processes",
+		Handler:     st.cmdStop,
+	})
+	ext.RegisterCommand("redraw", sdk.CommandOptions{
+		Description: "Force a full UI repaint (recovers from terminal drift)",
+		Handler:     st.cmdRedraw,
+	})
+	ext.RegisterCommand("history", sdk.CommandOptions{
+		Description: "Show conversation history",
+		Handler:     st.cmdHistory,
+	})
+	ext.RegisterCommand("version", sdk.CommandOptions{
+		Description: "Show Hermes Agent version",
+		Handler:     st.cmdVersion,
+	})
+	ext.RegisterCommand("v", sdk.CommandOptions{
+		Description: "Show Hermes Agent version (alias for /version)",
+		Handler:     st.cmdVersion,
+	})
+	ext.RegisterCommand("egress", sdk.CommandOptions{
+		Description: "Show Docker egress proxy status",
+		Handler:     st.cmdEgress,
+	})
+	ext.RegisterCommand("reload-skills", sdk.CommandOptions{
+		Description: "Re-scan ~/.hermes/skills/ for newly installed or removed skills",
+		Handler:     st.cmdReloadSkills,
+	})
+	ext.RegisterCommand("reload_skills", sdk.CommandOptions{
+		Description: "Re-scan ~/.hermes/skills/ for newly installed or removed skills (alias for /reload-skills)",
+		Handler:     st.cmdReloadSkills,
+	})
+	ext.RegisterCommand("init", sdk.CommandOptions{
+		Description: "Generate or update AGENTS.md project instructions from a repo scan",
+		Handler:     st.cmdInit,
+	})
+	ext.RegisterCommand("learn", sdk.CommandOptions{
+		Description: "Learn a reusable skill from anything you describe (dirs, URLs, this chat, notes)",
+		Handler:     st.cmdLearn,
 	})
 	ext.RegisterCommand("help", sdk.CommandOptions{
 		Description: "Show available Hermes slash commands and shortcuts",

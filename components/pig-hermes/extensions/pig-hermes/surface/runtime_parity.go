@@ -80,9 +80,34 @@ func ApplyRuntimeConfig(ctx sdk.Context, st *state) {
 			}
 		}
 	}
-	// 3. DisabledTools -> filter active/all tools and apply via ctx.SetActiveTools.
-	if len(cfg.DisabledTools) > 0 {
-		disabled := make(map[string]bool, len(cfg.DisabledTools))
+	// 3. Apply default hermes-cli active toolset (matching upstream's 19 active tools
+	// when optional/deferred tools are not explicitly requested) and DisabledTools filter.
+	if allTools, err := ctx.GetAllTools(); err == nil && len(allTools) > 0 {
+		var base []string
+		if active, actErr := ctx.GetActiveTools(); actErr == nil && len(active) > 0 {
+			base = active
+		} else {
+			base = make([]string, 0, len(allTools))
+			for _, t := range allTools {
+				base = append(base, t.Name)
+			}
+		}
+		// Upstream hermes-cli defers/omits these 6 tools from the default active
+		// set unless explicitly enabled via /tools enable or a custom toolset.
+		defaultOff := map[string]bool{
+			"cronjob_manage": true,
+			"image_generate": true,
+			"process_manage": true,
+			"session_search": true,
+			"text_to_speech": true,
+			"todo_list":      true,
+		}
+		disabled := make(map[string]bool, len(cfg.DisabledTools)+len(defaultOff))
+		if st.toolset == "" || strings.EqualFold(st.toolset, "hermes-cli") {
+			for k, v := range defaultOff {
+				disabled[k] = v
+			}
+		}
 		for _, entry := range cfg.DisabledTools {
 			name := strings.TrimSpace(entry)
 			if name == "" {
@@ -96,23 +121,13 @@ func ApplyRuntimeConfig(ctx sdk.Context, st *state) {
 				}
 			}
 		}
-		if allTools, err := ctx.GetAllTools(); err == nil && len(allTools) > 0 {
-			// Preserve current active subset when available; otherwise start from allTools.
-			var base []string
-			if active, actErr := ctx.GetActiveTools(); actErr == nil && len(active) > 0 {
-				base = active
-			} else {
-				base = make([]string, 0, len(allTools))
-				for _, t := range allTools {
-					base = append(base, t.Name)
-				}
+		filtered := make([]string, 0, len(base))
+		for _, name := range base {
+			if !disabled[name] {
+				filtered = append(filtered, name)
 			}
-			filtered := make([]string, 0, len(base))
-			for _, name := range base {
-				if !disabled[name] {
-					filtered = append(filtered, name)
-				}
-			}
+		}
+		if len(filtered) != len(base) {
 			ctx.SetActiveTools(filtered)
 		}
 	}

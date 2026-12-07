@@ -1,18 +1,17 @@
+
  █▀█ █ █▀▀  ▄▀▄ █ █   █▄ ▄█ █ █   █ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀
  █▀▀ █ █▄█  █ █ █▀█ ▀ █ ▀ █  █  ▀ █▀█ █▀▀ █▀▄ █ ▀ █ █▀▀ ▄█
  ▀   ▀ ▀▀▀   ▀  ▀ ▀   ▀   ▀  ▀    ▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀
  ☤ Oh-My-Hermes PiG · Crowned Winged-Pig Orchestration
 
-
-
-
-
-
-
-
-
-
-
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                       Oh-My-Hermes PiG v2026.9.24 (2026-09-24)                   │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                  │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                  │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                           │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                   │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                            │
 
  ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
  ║  /new      Start a new session (fresh session ID + history) (usage: /new [name])                                   ║
@@ -22,19 +21,20 @@
  ║  /retry    Retry the last message (resend to agent)                                                                ║
  ║  /undo     Back up N user turns and re-prompt (default 1) (usage: /undo [N])                                       ║
  ║  /title    Set a title for the current session (usage: /title [name])                                              ║
- ║  /branch   Branch the current session (usage: /branch [--here] [name])                                             ║
- ║  /fork     Branch the current session (alias for /branch)                                                          ║
+ ║  /branch   Branch the current session (new thread on Discord/Telegram/Slack/Matrix; --here stays here) (usage:     ║
+ ║            /branch [--here] [name])                                                                                ║
+ ║  /fork     Branch the current session (new thread on Discord/Telegram/Slack/Matrix; --here stays here) (alias for  ║
+ ║            /branch)                                                                                                ║
  ║  /compress Compress conversation context (add 'here [N]' to keep recent N turns; --preview shows what would        ║
  ║            happen) (usage: /compress [here [N] | focus topic | --preview|--dry-run])                               ║
  ║  /compact  Compress conversation context (add 'here [N]' to keep recent N turns; --preview shows what would        ║
  ║            happen) (alias for /compress)                                                                           ║
  ║  /rollback List or restore filesystem checkpoints (restores keep your hand-edits; --all overrides) (usage:         ║
  ║            /rollback [number] [--all])                                                                             ║
+ ║  /stop     Kill all running background processes                                                                   ║
+ ║  /bg       Run a prompt in a separate background session (usage: /bg <prompt>)                                     ║
  ║  /btw      Ask a side question about the current conversation without interrupting it (usage: /btw <question>)     ║
- ║  /queue    Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (usage: /queue              ║
- ║            [<prompt>|list|edit N <prompt>|rm N|move A B|clear])                                                    ║
- ║  /q        Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (alias for /queue)          ║
- ║  /steer    Inject a message after the next tool call without interrupting (usage: /steer <prompt>)                 ║
- ║  /s        Inject a message after the next tool call without interrupting (alias for /steer)                       ║
+ ║  /agents   Show active agents and running tasks                                                                    ║
+ ║  /tasks    Show active agents and running tasks (alias for /agents)                                                ║
  ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
  ❯ /

@@ -58,6 +58,10 @@ func (s *state) writeFileToolDef() sdk.ToolDefinition {
 					"type":        "string",
 					"description": "Full text content to write to the file.",
 				},
+				"cross_profile": map[string]any{
+					"type":        "boolean",
+					"description": "Set to true to explicitly bypass the sandbox/container mirror soft guard.",
+				},
 			},
 			"required": []string{"path", "content"},
 		},
@@ -95,11 +99,29 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 		return errResult("write_file: content appears to contain read_file line-number prefixes (e.g. '  1| ...'); strip line numbers before writing"), nil
 	}
 
-	// Fail-closed syntax check for .json files before writing.
-	if strings.EqualFold(filepath.Ext(absPath), ".json") {
+	// Fail-closed syntax check for .json, .yaml/.yml, and .toml files before writing.
+	ext := strings.ToLower(filepath.Ext(absPath))
+	if ext == ".json" {
 		var js any
 		if err := json.Unmarshal([]byte(content), &js); err != nil {
 			return errResult(fmt.Sprintf("write_file: refusing to write invalid JSON to %q: %v", rawPath, err)), nil
+		}
+	} else if err := validateStructuredSyntax(ext, content); err != nil {
+		return errResult(fmt.Sprintf("write_file: refusing to write invalid %s to %q: %v", strings.ToUpper(strings.TrimPrefix(ext, ".")), rawPath, err)), nil
+	}
+
+	// Sandbox/container mirror soft guard (bypassed with cross_profile=true).
+	crossProfile := paramBool(params, "cross_profile", false)
+	if !crossProfile {
+		if warn := safety.GetSandboxMirrorWarning(absPath); warn != "" {
+			return errResult("write_file: " + warn), nil
+		}
+		if s.cfg != nil && s.cfg.Raw != nil {
+			if mirrorPrefix := strings.TrimSpace(s.cfg.Raw["terminal.container_mirror_home"]); mirrorPrefix != "" {
+				if warn := safety.GetContainerMirrorWarning(absPath, mirrorPrefix); warn != "" {
+					return errResult("write_file: " + warn), nil
+				}
+			}
 		}
 	}
 
@@ -147,15 +169,17 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 	if rewriteHint != "" {
 		msg += "\n" + rewriteHint
 	}
-	return okResult(
-		msg,
-		map[string]any{
-			"path":   absPath,
-			"bytes":  byteCount,
-			"lines":  lineCount,
-			"sha256": hex.EncodeToString(expectedSum[:]),
-		},
-	), nil
+	details := map[string]any{
+		"path":   absPath,
+		"bytes":  byteCount,
+		"lines":  lineCount,
+		"sha256": hex.EncodeToString(expectedSum[:]),
+	}
+	if lintWarn := runPostWriteLint(absPath, content); lintWarn != "" {
+		msg += "\n" + lintWarn
+		details["lint_warning"] = lintWarn
+	}
+	return okResult(msg, details), nil
 }
 
 func looksLikeReadFileOutput(content string) bool {

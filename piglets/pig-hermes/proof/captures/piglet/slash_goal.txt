@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Standing goal set: Ship v1 release
+ Use /subgoal <text> to add criteria, /goal gate add <cmd> for verification, or /goal clear to stop.
+
+
+
+ [hermes-surface]
+
+ Added subgoal #1: All tests pass
+
+
+ ─ ready │ gpt 6.1 sol │ 4s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯

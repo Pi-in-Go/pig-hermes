@@ -1,0 +1,40 @@
+
+ ██╗  ██╗███████╗██████╗ ███╗   ███╗███████╗███████╗       █████╗  ██████╗ ███████╗███╗   ██╗████████╗
+ ██║  ██║██╔════╝██╔══██╗████╗ ████║██╔════╝██╔════╝      ██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝
+ ███████║█████╗  ██████╔╝██╔████╔██║█████╗  ███████╗█████╗███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║
+ ██╔══██║██╔══╝  ██╔══██╗██║╚██╔╝██║██╔══╝  ╚════██║╚════╝██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║
+ ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║███████╗███████║      ██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║
+ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝╚══════╝      ╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝
+ ☤ Nous Research · Messenger of the Digital Gods
+
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                        Hermes Agent vunknown (2026.9.24)                         │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                  │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                  │
+ ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+ ║  /moa           Run one prompt through the default Mixture of Agents preset, then restore your model (usage: /moa  ║
+ ║                 <prompt>)                                                                                          ║
+ ║  /model         Switch model (session-scoped; --global to persist) (usage: /model [model|reset] [--provider name]  ║
+ ║                 [--reasoning level] [--global|--session] [--refresh])                                              ║
+ ║  /memory-graph  Open the learning journey timeline (alias for /journey)                                            ║
+ ║  /memory        Review pending memory writes / toggle the approval gate (usage: /memory                            ║
+ ║                 [pending|approve|reject|approval] [id|on|off])                                                     ║
+ ║  /queue         Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (usage: /queue         ║
+ ║                 [<prompt>|list|edit N <prompt>|rm N|move A B|clear])                                               ║
+ ║  /q             Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (alias for /queue)     ║
+ ║  /status        Show session, model, token, and context info                                                       ║
+ ║  /codex-runtime Toggle codex app-server runtime for OpenAI/Codex models (usage: /codex-runtime                     ║
+ ║                 [auto|codex_app_server])                                                                           ║
+ ║  /codex_runtime Toggle codex app-server runtime for OpenAI/Codex models (alias for /codex-runtime)                 ║
+ ║  /statusbar     Toggle the context/model status bar                                                                ║
+ ║  /sb            Toggle the context/model status bar (alias for /statusbar)                                         ║
+ ║  /yolo          Toggle YOLO mode (skip all dangerous command approvals)                                            ║
+ ║  /approvals     Show or set the persistent dangerous-command approval mode (usage: /approvals [manual|smart|off])  ║
+ ║  /fast          Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (normal/fast/auto/cold/ultrafast)     ║
+ ║                 (usage: /fast [normal|fast|auto|cold|ultrafast|status] [--global])                                 ║
+ ║  /voice         Toggle voice mode (usage: /voice [on|off|tts|status])                                              ║
+ ║  /refine        Review this conversation now and save lessons to memory/skills (usage: /refine [focus              ║
+ ║                 instructions])                                                                                     ║
+ ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+ ❯ /mo

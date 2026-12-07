@@ -97,7 +97,15 @@ func (s *session) handleMouseInputLocked(ev sgrMouseEvent) (bool, func()) {
 					s.transcriptSel.clear()
 					for _, hit := range s.lastToggleHits {
 						if hit.viewportRow == ev.row {
-							s.sectionExpanded[hit.sectionKey] = !s.isSectionExpandedLocked(hit.sectionKey)
+							if ev.shift || ev.ctrl {
+								// Shift+click / Ctrl+click expands or collapses all sections uniformly.
+								target := !s.isSectionExpandedLocked(hit.sectionKey)
+								for _, all := range s.lastToggleHits {
+									s.sectionExpanded[all.sectionKey] = target
+								}
+							} else {
+								s.sectionExpanded[hit.sectionKey] = !s.isSectionExpandedLocked(hit.sectionKey)
+							}
 							_ = s.paintLocked()
 							return true, nil
 						}
@@ -244,8 +252,10 @@ func (s *session) handleComposerKeyInputLocked(data string) (bool, func()) {
 	}
 	runes := []rune(ed.Text)
 	cur := utf16OffsetToRuneOffset(ed.Text, ed.Cursor)
+	if s.pendingFocusCursor >= 0 && s.pendingFocusCursor <= len(runes) {
+		cur = s.pendingFocusCursor
+	}
 	lo, hi, hasSel := s.inputSel.selRange(len(runes))
-
 	// Esc clears active transcript or composer selection first.
 	if tui.MatchesKey(data, tui.Key.Escape) {
 		if s.transcriptSel.hasSelection() {
@@ -285,6 +295,16 @@ func (s *session) handleComposerKeyInputLocked(data string) (bool, func()) {
 			nextCur = len(runes)
 		}
 		s.inputSel.focus = nextCur
+		s.pendingFocusCursor = nextCur
+		// Optimistically update the cached editor cursor so rapid Shift+Left bursts
+		// in a single terminal read advance the selection on every keystroke.
+		for i := range s.dockNodes {
+			if e, ok := s.dockNodes[i].node.(fe.Editor); ok {
+				e.Cursor = runeOffsetToUTF16(e.Text, nextCur)
+				s.dockNodes[i].node = e
+				break
+			}
+		}
 		_ = s.paintLocked()
 		if s.env.Edit != nil {
 			edit := buildEditorEdit(ed, nextCur, nextCur, "", nextCur)

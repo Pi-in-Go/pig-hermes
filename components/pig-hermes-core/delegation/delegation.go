@@ -6,17 +6,20 @@ import "sync"
 
 // SpawnRequest describes a delegated child task.
 type SpawnRequest struct {
-	TaskID         string   `json:"task_id,omitempty"`
-	Goal           string   `json:"goal"`
-	Context        string   `json:"context,omitempty"`
-	Category       string   `json:"category,omitempty"`
-	Identity       string   `json:"identity,omitempty"`
-	IdentityPrompt string   `json:"identity_prompt,omitempty"`
-	Model          string   `json:"model,omitempty"`
-	ThinkingLevel  string   `json:"thinking_level,omitempty"`
-	Toolsets       []string `json:"toolsets,omitempty"`
-	MaxIterations  int      `json:"max_iterations,omitempty"`
-	Depth          int      `json:"depth,omitempty"`
+	TaskID         string         `json:"task_id,omitempty"`
+	Goal           string         `json:"goal"`
+	Context        string         `json:"context,omitempty"`
+	Category       string         `json:"category,omitempty"`
+	Identity       string         `json:"identity,omitempty"`
+	IdentityPrompt string         `json:"identity_prompt,omitempty"`
+	Model          string         `json:"model,omitempty"`
+	ThinkingLevel  string         `json:"thinking_level,omitempty"`
+	Toolsets       []string       `json:"toolsets,omitempty"`
+	MaxIterations  int            `json:"max_iterations,omitempty"`
+	Depth          int            `json:"depth,omitempty"`
+	OutputSchema   map[string]any `json:"output_schema,omitempty"`
+	Worktree       bool           `json:"worktree,omitempty"`
+	WorktreeBranch string         `json:"worktree_branch,omitempty"`
 }
 
 // SpawnResult captures the settled result of a delegated child task.
@@ -25,6 +28,8 @@ type SpawnResult struct {
 	ChildSessionID string  `json:"child_session_id,omitempty"`
 	Status         string  `json:"status"` // "completed", "error", "cancelled"
 	Summary        string  `json:"summary"`
+	StructuredData any     `json:"structured_output,omitempty"`
+	WorktreePath   string  `json:"worktree_path,omitempty"`
 	DurationMs     int64   `json:"duration_ms"`
 	InputTokens    int     `json:"input_tokens,omitempty"`
 	OutputTokens   int     `json:"output_tokens,omitempty"`

@@ -1070,13 +1070,8 @@ func TestEmptyStartupBannerRendersHidesAfterUserTurnAndNoColor(t *testing.T) {
 	if !strings.Contains(plain, "☤ PiG-Hermes · Messenger of the Digital Gods") {
 		t.Fatalf("expected Hermes subtitle on empty startup, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "Welcome") || !strings.Contains(plain, "Actions") || !strings.Contains(plain, "claude-sonnet-4") || !strings.Contains(plain, "~/workspace/demo (main)") {
-		t.Fatalf("expected welcome box with Welcome/Actions/model/cwd/branch, got:\n%s", plain)
-	}
-	for _, hint := range []string{"/model", "/status", "/help", "Ctrl+C"} {
-		if !strings.Contains(plain, hint) {
-			t.Fatalf("expected key hint %q in welcome box, got:\n%s", hint, plain)
-		}
+	if !strings.Contains(plain, "Available Tools") || !strings.Contains(plain, "browser-use:") || !strings.Contains(plain, "file: patch, read_file") {
+		t.Fatalf("expected upstream SessionPanel with Available Tools, got:\n%s", plain)
 	}
 	// Must emit PiG emerald 3-stop gradient (#25C99B -> 37;201;155, #48A381 -> 72;163;129, #32775E -> 50;119;94)
 	// AND Hermes 3-stop gold gradient (#FFD700 -> 255;215;0, #FFBF00 -> 255;191;0, #CD7F32 -> 205;127;50).
@@ -1171,13 +1166,13 @@ func TestEmptyStartupBannerOMHBrandTouches(t *testing.T) {
 	}
 	raw := buf.String()
 	plain := stripANSI(raw)
-	for _, want := range []string{"Oh-My-Hermes PiG", "Crowned Winged-Pig", "/dag", "/bots", "/omh-model"} {
+	for _, want := range []string{"Oh-My-Hermes PiG", "Crowned Winged-Pig", "Available Tools"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected OMH banner to include %q, got:\n%s", want, plain)
 		}
 	}
-	// Must emit PiG emerald 3-stop gradient (#25C99B/#48A381/#32775E), Hermes gold 3-stop gradient
-	// (#FFD700/#FFBF00/#CD7F32), and OMH sky (#00CED1 -> 0;206;209).
+	// Must emit PiG emerald 3-stop gradient (#25C99B/#48A381/#32775E) and Hermes gold 3-stop gradient
+	// (#FFD700/#FFBF00/#CD7F32).
 	for _, sgr := range []string{
 		"37;201;155",
 		"72;163;129",
@@ -1185,7 +1180,6 @@ func TestEmptyStartupBannerOMHBrandTouches(t *testing.T) {
 		"255;215;0",
 		"255;191;0",
 		"205;127;50",
-		"0;206;209",
 	} {
 		if !strings.Contains(raw, sgr) {
 			t.Fatalf("expected OMH banner to include color SGR %q", sgr)
@@ -1256,8 +1250,8 @@ func TestEmptyStartupBannerSetupRequiredVsWelcomeAndHermesHome(t *testing.T) {
 		}
 	}
 
-	// 2. Real active model must render the Welcome box with live model, CWD (branch),
-	//    Hermes home drop-in summary, and /setup + /skin + /memory + /model + /status + /help + Ctrl+C.
+	// 2. Real active model must render upstream SessionPanel with braille art, model, CWD,
+	//    Available Tools, Available Skills, and /help for commands.
 	var buf bytes.Buffer
 	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
 	if err != nil {
@@ -1279,23 +1273,16 @@ func TestEmptyStartupBannerSetupRequiredVsWelcomeAndHermesHome(t *testing.T) {
 	}
 	plain := stripANSI(buf.String())
 	for _, want := range []string{
-		"Welcome",
-		"Session ready on gpt-6.1-sol · ~/workspace/demo (main)",
-		"Hermes home",
-		"config.yaml · SOUL.md · 2 skills",
-		"/setup",
-		"/skin",
-		"/memory",
-		"/model",
-		"/status",
-		"/help",
-		"Ctrl+C",
+		"PiG-Hermes",
+		"Available Tools",
+		"browser-use: browser_exec",
+		"file: patch, read_file, search_files, write_file",
 	} {
 		if !strings.Contains(plain, want) {
-			t.Fatalf("active model: expected Welcome box to contain %q, got:\n%s", want, plain)
+			t.Fatalf("expected SessionPanel to contain %q, got:\n%s", want, plain)
 		}
 	}
 	if strings.Contains(plain, "Setup Required") {
-		t.Fatalf("active model: must not render Setup Required, got:\n%s", plain)
+		t.Fatalf("active model must not show Setup Required, got:\n%s", plain)
 	}
 }

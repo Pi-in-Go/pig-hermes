@@ -157,6 +157,28 @@ func (s *state) executeReadFile(ctx sdk.Context, params map[string]any) (any, er
 			}), nil
 		}
 	}
+	// Handle built-in document extraction (.docx, .xlsx, .sqlite/.sqlite3/.db, .pptx, .pdf).
+	if extracted, handled, extractErr := extractDocumentText(absPath, raw); handled {
+		if extractErr != nil {
+			return errResult(fmt.Sprintf("read_file: %v", extractErr)), nil
+		}
+		var redactToggle *bool
+		if s.cfg != nil {
+			redactToggle = s.cfg.RedactSecrets
+		}
+		extracted = safety.RedactFileRead(extracted, false, redactToggle)
+		res := s.formatPagedText(extracted, offset, limit)
+		s.recordRead(absPath, info, res.fullRead)
+		return okResult(res.output, map[string]any{
+			"path":        absPath,
+			"total_lines": res.totalLines,
+			"offset":      res.startLine,
+			"limit":       limit,
+			"truncated":   res.truncated,
+			"next_offset": res.nextOffset,
+			"format":      strings.TrimPrefix(strings.ToLower(filepath.Ext(absPath)), "."),
+		}), nil
+	}
 
 	// Decode UTF-16 LE/BE and strip UTF-8 BOM before binary check.
 	decodedText, encoding := decodeTextWithBOM(raw)

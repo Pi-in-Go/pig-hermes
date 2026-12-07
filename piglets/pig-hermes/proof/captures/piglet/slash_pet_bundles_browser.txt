@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Adopted pet "list-bundles"! It is now out.
+
+
+ ─ ready │ gpt 6.1 sol │ 5s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯ /browser status

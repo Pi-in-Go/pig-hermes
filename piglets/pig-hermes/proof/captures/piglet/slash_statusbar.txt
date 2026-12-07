@@ -31,10 +31,10 @@
 
 
 
+
  [hermes-surface]
 
  Status bar: hidden
 
 
- ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
  ❯

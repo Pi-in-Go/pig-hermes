@@ -53,20 +53,79 @@ type state struct {
 	registry   *processRegistry
 	configFile string
 
-	mu              sync.RWMutex
-	cwd             string
-	sessionApproved map[string]bool
+	mu                 sync.RWMutex
+	cwd                string
+	envSnapshotPath    string
+	sessionApproved    map[string]bool
+	consecutiveDenials map[string]int
+	smartApprove       smartApproveFunc
 }
+
+func isDarwin() bool { return runtime.GOOS == "darwin" }
 
 func newState(cfg *config.Config) *state {
 	if cfg == nil {
 		cfg = config.Default()
 	}
 	return &state{
-		cfg:             cfg,
-		registry:        newProcessRegistry(),
-		sessionApproved: make(map[string]bool),
+		cfg:                cfg,
+		registry:           newProcessRegistry(),
+		sessionApproved:    make(map[string]bool),
+		consecutiveDenials: make(map[string]int),
 	}
+}
+
+func (s *state) sessionGrantScopeKey(sessionID string) string {
+	home := filepath.Dir(s.resolveConfigFile())
+	return sessionID + "\x00" + home
+}
+
+func (s *state) recordSessionApprovalFor(sessionID, command string) {
+	pat := normalizeApprovalPattern(command)
+	if pat == "" || pat == descScanIncomplete {
+		return
+	}
+	s.mu.Lock()
+	if s.sessionApproved == nil {
+		s.sessionApproved = make(map[string]bool)
+	}
+	s.sessionApproved[pat] = true
+	if sessionID != "" {
+		s.sessionApproved[s.sessionGrantScopeKey(sessionID)+"\x00"+pat] = true
+	}
+	s.mu.Unlock()
+}
+
+func (s *state) clearSessionApprovals(sessionID string) {
+	s.mu.Lock()
+	if sessionID == "" {
+		s.sessionApproved = make(map[string]bool)
+		s.consecutiveDenials = make(map[string]int)
+	} else {
+		prefix := s.sessionGrantScopeKey(sessionID) + "\x00"
+		for k := range s.sessionApproved {
+			if strings.HasPrefix(k, prefix) {
+				delete(s.sessionApproved, k)
+			}
+		}
+		delete(s.consecutiveDenials, sessionID)
+	}
+	s.mu.Unlock()
+}
+
+func (s *state) shouldSkipContainerGuards(backend string) bool {
+	if backend == "docker" {
+		hasHostMount := s.rawConfig("terminal.docker_mount") != "" ||
+			s.rawConfig("terminal.docker_volumes") != "" ||
+			s.rawConfig("terminal.host_mount") != "" ||
+			strings.EqualFold(s.rawConfig("terminal.docker_mount_cwd"), "true")
+		return !hasHostMount
+	}
+	switch backend {
+	case "modal", "daytona", "vercel_sandbox":
+		return true
+	}
+	return strings.EqualFold(s.rawConfig("terminal.skip_container_guards"), "true")
 }
 
 func (s *state) resolveConfigFile() string {
@@ -212,6 +271,23 @@ func (s *state) terminalToolDef() sdk.ToolDefinition {
 					"description": "Run command in background and return a session_id for process_manage.",
 					"default":     false,
 				},
+				"pty": map[string]any{
+					"type":        "boolean",
+					"description": "Allocate a pseudo-terminal (PTY) for interactive CLIs/REPLs (used with background=true on local backend).",
+					"default":     false,
+				},
+				"notify": map[string]any{
+					"description": "When background=true: true for completion notification, or an array of regex watch_patterns.",
+				},
+				"heartbeat": map[string]any{
+					"type":        "integer",
+					"description": "Periodic output heartbeat interval in seconds for background processes (minimum 60s).",
+				},
+				"persist_on_release": map[string]any{
+					"type":        "boolean",
+					"description": "Keep background process alive across session release.",
+					"default":     false,
+				},
 				"check_interval": map[string]any{
 					"type":        "integer",
 					"description": "Optional polling hint in seconds for background commands.",
@@ -276,11 +352,28 @@ func (s *state) executeTerminal(ctx sdk.Context, params map[string]any) (any, er
 		}
 	}
 
+	ptyMode := paramBool(params, "pty", false)
+	if ptyMode && !background {
+		background = true
+	}
+	notifyComplete, watchPatterns := parseNotifyParam(params["notify"])
+	if autoPromoted && !notifyComplete && len(watchPatterns) == 0 {
+		notifyComplete = true
+	}
+	heartbeatSec := paramInt(params, "heartbeat", 0)
+	persistRelease := paramBool(params, "persist_on_release", false)
+
 	if background {
 		if backend != "local" {
 			return errResult(fmt.Sprintf("terminal: background execution is not supported on %q backend (refusing silent local fallback)", backend)), nil
 		}
-		mp, err := s.registry.start(command, workdir, scrubbedTerminalEnv(os.Environ()))
+		mp, err := s.registry.startWithOptions(command, workdir, scrubbedTerminalEnv(os.Environ()), startProcOptions{
+			pty:            ptyMode,
+			notifyComplete: notifyComplete,
+			watchPatterns:  watchPatterns,
+			heartbeatSec:   heartbeatSec,
+			persistRelease: persistRelease,
+		})
 		if err != nil {
 			return errResult(fmt.Sprintf("terminal: %v", err)), nil
 		}
@@ -371,11 +464,23 @@ func (s *state) guardCommand(ctx sdk.Context, command string) error {
 }
 
 func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (guardOutcome, error) {
+	// 0. User-defined approvals.deny is NEVER bypassable (not even by isolated containers).
+	if s.cfg != nil && len(s.cfg.ApprovalDeny) > 0 {
+		if pat := matchUserDenyRule(command, s.cfg.ApprovalDeny); pat != "" {
+			return guardOutcome{}, fmt.Errorf("BLOCKED: this command matches the user-defined deny rule '%s' (approvals.deny in config.yaml). It cannot be executed via the agent — not even with --yolo, /yolo, or approvals.mode=off", pat)
+		}
+	}
+
+	// Isolated container backends (docker without host mounts, modal, daytona, vercel_sandbox,
+	// or plugin skip_container_guards) skip dangerous-command prompts while keeping approvals.deny.
+	if backend, _, err := s.resolveBackend(); err == nil && s.shouldSkipContainerGuards(backend) {
+		return guardOutcome{}, nil
+	}
+
 	// 1. Pre-gate unconditional floors (BEFORE yolo / approvals.mode=off):
 	//    a) Hardline patterns + parser depth limit
 	//    b) Runtime self-delete protection
 	//    c) sudo -S stdin password guard
-	//    d) User-defined approvals.deny globs
 	primary, contentRules, hardline := detectAllFindings(command)
 	if hardline {
 		if primary == descParserLimit {
@@ -392,18 +497,15 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 	if desc, blocked := checkSudoStdinGuard(command); blocked {
 		return guardOutcome{}, fmt.Errorf("blocked: %s. Configure SUDO_PASSWORD or run manually.", desc)
 	}
-	if s.cfg != nil && len(s.cfg.ApprovalDeny) > 0 {
-		if pat := matchUserDenyRule(command, s.cfg.ApprovalDeny); pat != "" {
-			return guardOutcome{}, fmt.Errorf("BLOCKED: this command matches the user-defined deny rule '%s' (approvals.deny in config.yaml). It cannot be executed via the agent — not even with --yolo, /yolo, or approvals.mode=off", pat)
-		}
-	}
 
 	if primary == "" {
 		return guardOutcome{}, nil
 	}
 
-	// 2. YOLO or approvals.mode: off bypasses tier-2 dangerous prompts.
-	if s.cfg != nil && (s.cfg.IsYolo() || s.cfg.EffectiveApprovalMode() == "off") {
+	scanIncomplete := primary == descScanIncomplete
+
+	// 2. YOLO or approvals.mode: off bypasses tier-2 dangerous prompts (never scan-incomplete).
+	if !scanIncomplete && s.cfg != nil && (s.cfg.IsYolo() || s.cfg.EffectiveApprovalMode() == "off") {
 		return guardOutcome{}, nil
 	}
 
@@ -424,11 +526,11 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 			oneShot = true
 		}
 	}
-	if !oneShot && len(contentRules) == 0 {
+	if !oneShot && !scanIncomplete && len(contentRules) == 0 {
 		s.mu.RLock()
 		snap := make(map[string]bool, len(s.sessionApproved))
 		for k, v := range s.sessionApproved {
-			if v {
+			if v && !strings.Contains(k, "\x00") {
 				snap[k] = true
 			}
 		}
@@ -444,6 +546,42 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 	}
 
 	sessionID := safeSessionID(ctx)
+	smartDenied := false
+
+	// 3b. Smart approval mode (auxiliary LLM guardian with denial circuit breaker).
+	if !oneShot && !scanIncomplete && s.cfg != nil && s.cfg.EffectiveApprovalMode() == "smart" {
+		threshold := s.cfg.ApprovalDenialBreaker
+		if threshold <= 0 {
+			threshold = 3
+		}
+		s.mu.RLock()
+		denials := s.consecutiveDenials[sessionID]
+		s.mu.RUnlock()
+		if denials < threshold {
+			fn := s.smartApprove
+			if fn == nil {
+				fn = defaultSmartApprove
+			}
+			verdict := fn(ctx, command, reason, s.cfg.ApprovalSmartPolicy)
+			switch verdict {
+			case "approve":
+				s.mu.Lock()
+				s.consecutiveDenials[sessionID] = 0
+				s.mu.Unlock()
+				return guardOutcome{preapprovalNote: fmt.Sprintf("Approved by smart approval (%s)", reason)}, nil
+			case "deny":
+				s.mu.Lock()
+				s.consecutiveDenials[sessionID]++
+				s.mu.Unlock()
+				smartDenied = true
+				oneShot = true
+				if !safeHasUI(ctx) {
+					return guardOutcome{}, fmt.Errorf("BLOCKED by smart approval (%s)", reason)
+				}
+			}
+		}
+	}
+
 	aprReq := plugins.BuildApprovalRequest(command, reason, primary, allFindings, sessionID, "cli", !oneShot, !oneShot)
 	if ch, handled, terr := plugins.PresentWithTransport(context.Background(), s.cfg, aprReq); handled {
 		if terr != nil {
@@ -454,14 +592,12 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 			return guardOutcome{}, nil
 		case "session":
 			if !oneShot {
-				s.mu.Lock()
-				s.sessionApproved[command] = true
-				s.mu.Unlock()
+				s.recordSessionApprovalFor(sessionID, command)
 			}
 			return guardOutcome{}, nil
 		case "always":
 			if !oneShot {
-				s.recordSessionApproval(command)
+				s.recordSessionApprovalFor(sessionID, command)
 				if !hasCompoundShellOperators(command) {
 					_ = appendCommandAllowlist(s.resolveConfigFile(), escapeAllowlistGlob(normalizeApprovalPattern(command)))
 				}
@@ -478,7 +614,7 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 	}()
 	// 4. Interactive approval prompt (or unattended/non-UI fail-closed).
 	if safeHasUI(ctx) {
-		comp := newApprovalPromptComponentWithMode(command, reason, oneShot)
+		comp := newApprovalPromptComponentOptions(command, reason, !oneShot, !oneShot, smartDenied, "")
 		customRaw, customErr := ctx.Custom(comp, sdk.RemoteOverlayOptions{
 			Title:          "Approval Required",
 			Overlay:        true,
@@ -489,7 +625,6 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 				Message: reason,
 			},
 		})
-
 		var action, tellInstruction string
 		var hasTellInstruction bool
 		if customErr == nil {
@@ -583,15 +718,25 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 	}
 
 	// Non-interactive contexts: honour approvals.cron_mode / single_query_mode / unattended_mode.
-	if s.cfg != nil {
-		if os.Getenv("HERMES_CRON_SESSION") == "1" && s.cfg.ApprovalCronMode == "approve" {
-			return guardOutcome{}, nil
+	if s.cfg != nil && !scanIncomplete {
+		if os.Getenv("HERMES_CRON_SESSION") == "1" {
+			if s.cfg.ApprovalCronMode == "approve" {
+				return guardOutcome{}, nil
+			}
+			return guardOutcome{}, fmt.Errorf("blocked dangerous command in cron session (%s); approvals.cron_mode is deny", reason)
 		}
-		if os.Getenv("HERMES_SINGLE_QUERY") == "1" && s.cfg.ApprovalSingleQueryMode == "approve" {
-			return guardOutcome{}, nil
+		if os.Getenv("HERMES_SINGLE_QUERY") == "1" || os.Getenv("HERMES_SINGLE_QUERY_SESSION") == "1" {
+			if s.cfg.ApprovalSingleQueryMode == "approve" {
+				return guardOutcome{}, nil
+			}
+			return guardOutcome{}, fmt.Errorf("blocked dangerous command in single-query session (%s); approvals.single_query_mode is deny", reason)
 		}
-		if os.Getenv("HERMES_UNATTENDED") == "1" && s.cfg.ApprovalUnattendedMode == "approve" {
-			return guardOutcome{}, nil
+		plat := strings.ToLower(strings.TrimSpace(os.Getenv("HERMES_SESSION_PLATFORM")))
+		if os.Getenv("HERMES_UNATTENDED") == "1" || plat == "webhook" || plat == "msgraph_webhook" || plat == "api_server" {
+			if s.cfg.ApprovalUnattendedMode == "approve" {
+				return guardOutcome{}, nil
+			}
+			return guardOutcome{}, fmt.Errorf("blocked dangerous command in unattended session (%s); approvals.unattended_mode is deny", reason)
 		}
 	}
 	return guardOutcome{}, fmt.Errorf("blocked dangerous command (%s); enable yolo mode or interactive approval to run", reason)
@@ -702,19 +847,72 @@ func shellQuoteSingle(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'"
 }
 
+func parseNotifyParam(raw any) (notifyComplete bool, watchPatterns []string) {
+	switch v := raw.(type) {
+	case bool:
+		return v, nil
+	case string:
+		s := strings.TrimSpace(v)
+		if strings.EqualFold(s, "true") {
+			return true, nil
+		}
+		if s != "" && !strings.EqualFold(s, "false") {
+			return false, []string{s}
+		}
+	case []any:
+		for _, item := range v {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				watchPatterns = append(watchPatterns, strings.TrimSpace(s))
+			}
+		}
+	case []string:
+		for _, s := range v {
+			if strings.TrimSpace(s) != "" {
+				watchPatterns = append(watchPatterns, strings.TrimSpace(s))
+			}
+		}
+	}
+	return notifyComplete, watchPatterns
+}
+
+func (s *state) ensureEnvSnapshotPath() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.envSnapshotPath != "" {
+		return s.envSnapshotPath
+	}
+	f, err := os.CreateTemp("", "hermes-env-snap-*.sh")
+	if err != nil {
+		return ""
+	}
+	p := f.Name()
+	_ = f.Close()
+	s.envSnapshotPath = p
+	return p
+}
+
 func (s *state) runForeground(ctx sdk.Context, backend string, bcfg backendConfig, command, workdir string, timeout time.Duration, trackCwd bool) (sdk.ToolResult, error) {
 	runCmd := command
 	if trackCwd && runtime.GOOS != "windows" {
-		// Preserve exit code while capturing final working directory.
-		runCmd = fmt.Sprintf(
-			"{\n%s\n}\n__pig_rc=$?\nprintf '\\n%s%%s\\n' \"$PWD\"\nexit $__pig_rc",
-			command, cwdSentinelPrefix,
-		)
+		// Preserve exit code, capture final working directory, and persist exported
+		// shell variables across calls via an env snapshot (excluding HERMES_SESSION_*).
+		snapPath := s.ensureEnvSnapshotPath()
+		if snapPath != "" {
+			qSnap := shellQuoteSingle(snapPath)
+			runCmd = fmt.Sprintf(
+				"[ -s %s ] && . %s 2>/dev/null || true\n{\n%s\n}\n__pig_rc=$?\nexport -p | grep -Ev '^declare -x (HERMES_SESSION_|PWD=|OLDPWD=|SHLVL=|_=)' > %s 2>/dev/null || true\nprintf '\\n%s%%s\\n' \"$PWD\"\nexit $__pig_rc",
+				qSnap, qSnap, command, qSnap, cwdSentinelPrefix,
+			)
+		} else {
+			runCmd = fmt.Sprintf(
+				"{\n%s\n}\n__pig_rc=$?\nprintf '\\n%s%%s\\n' \"$PWD\"\nexit $__pig_rc",
+				command, cwdSentinelPrefix,
+			)
+		}
 	}
 
 	execCtx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-
 	// Propagate tool cancellation from PiG SDK context.
 	if doneCh := safeDone(ctx); doneCh != nil {
 		go func() {

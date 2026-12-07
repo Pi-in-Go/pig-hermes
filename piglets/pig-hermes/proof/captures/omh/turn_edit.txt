@@ -22,7 +22,7 @@
    └─ ● Read File("notes.txt") (0.0s)
 
  └─ ▾ Tool calls (1)  ~164 tokens
-   └─ ● Patch("notes.txt") (0.3s)
+   └─ ● Patch("notes.txt") (0.4s)
 
  └─ Response
 
@@ -36,5 +36,5 @@
  ┊  Done—changed beta to BETA in notes.txt.
 
 
- ─ ready │ gpt 6.1 sol │ 8.2k/1.1m │ [░░░░░░░░░░] 1% │ 11s │ ✓ 0s │ ◎ 98% │ ◷ 1.9s │ ↑ 9 t/s ─ …-parity/pig-hermes/work
+ ─ ready │ gpt 6.1 sol │ 8.2k/1.1m │ [░░░░░░░░░░] 1% │ 11s │ ✓ 0s │ ◎ 98% │ ◷ 2.3s     ─ …/fleet-parity/pig-hermes/work
  ❯

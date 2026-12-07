@@ -145,9 +145,15 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 
 	updated, count, strategy, err := fuzzyFindAndReplace(content, oldStr, newStr, replaceAll)
 	if err != nil {
+		if fixedOld, fixedNew, ok := autocorrectEscapeDrift(content, oldStr, newStr); ok {
+			if u2, c2, s2, err2 := fuzzyFindAndReplace(content, fixedOld, fixedNew, replaceAll); err2 == nil {
+				updated, count, strategy, err = u2, c2, s2+"+escape_drift_autocorrect", nil
+			}
+		}
+	}
+	if err != nil {
 		return errResult(fmt.Sprintf("patch: %v", err)), nil
 	}
-
 	if strategy == "already_applied" {
 		return okResult(fmt.Sprintf("No changes needed for %s (edit already applied).", absPath), map[string]any{
 			"path":     absPath,
@@ -173,15 +179,19 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 	}
 
 	diff := generateUnifiedDiff(absPath, content, updated)
-	return okResult(
-		fmt.Sprintf("Patched %s (%d replacement(s), strategy: %s)\n%s", absPath, count, strategy, diff),
-		map[string]any{
-			"path":     absPath,
-			"matches":  count,
-			"strategy": strategy,
-			"diff":     diff,
-		},
-	), nil
+	lintWarn := runPostWriteLint(absPath, updated)
+	msg := fmt.Sprintf("Patched %s (%d replacement(s), strategy: %s)\n%s", absPath, count, strategy, diff)
+	details := map[string]any{
+		"path":     absPath,
+		"matches":  count,
+		"strategy": strategy,
+		"diff":     diff,
+	}
+	if lintWarn != "" {
+		msg += "\n" + lintWarn
+		details["lint_warning"] = lintWarn
+	}
+	return okResult(msg, details), nil
 }
 
 type v4aVFSEntry struct {

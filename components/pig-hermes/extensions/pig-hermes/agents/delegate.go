@@ -4,12 +4,16 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/delegation"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -455,6 +459,19 @@ func registerDelegateTool(ext *sdk.Extension, mgr *DelegateManager) {
 					"type":        "integer",
 					"description": "Optional iteration guidance for the child task.",
 				},
+				"output_schema": map[string]any{
+					"type":        "object",
+					"description": "Optional JSON Schema object that the child subagent's final output must conform to.",
+				},
+				"worktree": map[string]any{
+					"type":        "boolean",
+					"description": "Isolate the child subagent in a temporary git worktree (when cwd is a git repository).",
+					"default":     false,
+				},
+				"worktree_branch": map[string]any{
+					"type":        "string",
+					"description": "Optional branch name for the isolated git worktree.",
+				},
 				"tasks": map[string]any{
 					"type":        "array",
 					"description": "Parallel batch of tasks to delegate (capped at max_concurrent).",
@@ -672,8 +689,15 @@ func (m *DelegateManager) runSingleTask(
 			m.SetSessionDepth(startedChildID, 0)
 		}
 	}()
-
 	opts := buildChildSessionOptions(sdkCtx, req)
+	var worktreePath string
+	if req.Worktree && opts.Cwd != "" {
+		if wtPath, cleanup, err := createDelegateWorktree(opts.Cwd, req.TaskID, req.WorktreeBranch); err == nil && wtPath != "" {
+			worktreePath = wtPath
+			opts.Cwd = wtPath
+			defer cleanup()
+		}
+	}
 	prompt := buildChildPrompt(req)
 
 	outcome := m.runner(runCtx, sdkCtx, req, opts, prompt, emitStart)
@@ -686,7 +710,6 @@ func (m *DelegateManager) runSingleTask(
 	}
 	// Ensure subagent_start is emitted even for custom test runners that don't invoke onStart.
 	emitStart(actualChildID)
-
 	durMs := time.Since(started).Milliseconds()
 	status := "completed"
 	errStr := ""
@@ -732,11 +755,24 @@ func (m *DelegateManager) runSingleTask(
 		})
 	}
 
+	var structured any
+	if len(req.OutputSchema) > 0 && status == "completed" {
+		parsed, ok, verr := validateStructuredSummary(outcome.Summary, req.OutputSchema)
+		if ok {
+			structured = parsed
+		} else if verr != nil {
+			status = "error"
+			errStr = fmt.Sprintf("output_schema validation failed: %v", verr)
+		}
+	}
+
 	return delegation.SpawnResult{
 		TaskID:         req.TaskID,
 		ChildSessionID: actualChildID,
 		Status:         status,
 		Summary:        outcome.Summary,
+		StructuredData: structured,
+		WorktreePath:   worktreePath,
 		DurationMs:     durMs,
 		InputTokens:    outcome.InputTokens,
 		OutputTokens:   outcome.OutputTokens,
@@ -862,9 +898,98 @@ func buildChildPrompt(req delegation.SpawnRequest) string {
 	if req.Context != "" {
 		fmt.Fprintf(&b, "\n\nContext:\n%s", req.Context)
 	}
+	if len(req.OutputSchema) > 0 {
+		if rawSchema, err := json.Marshal(req.OutputSchema); err == nil {
+			fmt.Fprintf(&b, "\n\nOutput Schema (respond with valid JSON matching this schema):\n%s", string(rawSchema))
+		}
+	}
 	return b.String()
 }
 
+func createDelegateWorktree(repoDir, taskID, branch string) (string, func(), error) {
+	gitBin, err := exec.LookPath("git")
+	if err != nil {
+		return "", nil, err
+	}
+	topCmd := exec.Command(gitBin, "-C", repoDir, "rev-parse", "--show-toplevel")
+	topOut, err := topCmd.Output()
+	if err != nil {
+		return "", nil, err
+	}
+	repoRoot := strings.TrimSpace(string(topOut))
+	wtDir, err := os.MkdirTemp("", "hermes-wt-"+sanitizeWTName(taskID)+"-*")
+	if err != nil {
+		return "", nil, err
+	}
+	var addCmd *exec.Cmd
+	if strings.TrimSpace(branch) != "" {
+		addCmd = exec.Command(gitBin, "-C", repoRoot, "worktree", "add", "-b", strings.TrimSpace(branch), wtDir, "HEAD")
+	} else {
+		addCmd = exec.Command(gitBin, "-C", repoRoot, "worktree", "add", "--detach", wtDir, "HEAD")
+	}
+	if out, err := addCmd.CombinedOutput(); err != nil {
+		_ = os.RemoveAll(wtDir)
+		return "", nil, fmt.Errorf("git worktree add failed: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+	cleanup := func() {
+		_ = exec.Command(gitBin, "-C", repoRoot, "worktree", "remove", "--force", wtDir).Run()
+		_ = os.RemoveAll(wtDir)
+	}
+	return filepath.Clean(wtDir), cleanup, nil
+}
+
+func sanitizeWTName(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "task"
+	}
+	return b.String()
+}
+
+func validateStructuredSummary(summary string, schema map[string]any) (any, bool, error) {
+	raw := strings.TrimSpace(summary)
+	// Strip optional ```json ... ``` fence.
+	if strings.HasPrefix(raw, "```") {
+		if nl := strings.IndexByte(raw, '\n'); nl >= 0 {
+			raw = raw[nl+1:]
+		}
+		if end := strings.LastIndex(raw, "```"); end >= 0 {
+			raw = strings.TrimSpace(raw[:end])
+		}
+	}
+	var parsed any
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		return nil, false, fmt.Errorf("summary is not valid JSON: %w", err)
+	}
+	if reqType, _ := schema["type"].(string); reqType == "object" {
+		obj, ok := parsed.(map[string]any)
+		if !ok {
+			return nil, false, fmt.Errorf("expected JSON object, got %T", parsed)
+		}
+		if reqFields, ok := schema["required"].([]any); ok {
+			for _, rf := range reqFields {
+				if key, ok := rf.(string); ok {
+					if _, exists := obj[key]; !exists {
+						return nil, false, fmt.Errorf("missing required field %q", key)
+					}
+				}
+			}
+		}
+		if reqFields, ok := schema["required"].([]string); ok {
+			for _, key := range reqFields {
+				if _, exists := obj[key]; !exists {
+					return nil, false, fmt.Errorf("missing required field %q", key)
+				}
+			}
+		}
+	}
+	return parsed, true, nil
+}
 func (m *DelegateManager) runSDKChildSession(
 	runCtx context.Context,
 	sdkCtx sdk.Context,
@@ -1017,7 +1142,9 @@ func parseDelegateRequests(params map[string]any, depth int) ([]delegation.Spawn
 	sharedToolsets := paramStringSlice(params, "toolsets")
 	sharedMaxIter, _ := paramInt(params, "max_iterations")
 	sharedDagRunID := strings.TrimSpace(paramString(params, "dag_run_id"))
-
+	sharedOutputSchema, _ := params["output_schema"].(map[string]any)
+	sharedWorktree, _ := params["worktree"].(bool)
+	sharedWorktreeBranch := strings.TrimSpace(paramString(params, "worktree_branch"))
 	if rawTasks, ok := params["tasks"]; ok && rawTasks != nil {
 		list, ok := rawTasks.([]any)
 		if !ok {
@@ -1041,17 +1168,28 @@ func parseDelegateRequests(params map[string]any, depth int) ([]delegation.Spawn
 			dagRunID := firstNonEmpty(strings.TrimSpace(paramString(m, "dag_run_id")), sharedDagRunID)
 			dagNodeID := strings.TrimSpace(paramString(m, "dag_node_id"))
 			taskCtx = appendCorrelationContext(taskCtx, dagRunID, dagNodeID)
+			taskSchema := sharedOutputSchema
+			if s, ok := m["output_schema"].(map[string]any); ok {
+				taskSchema = s
+			}
+			taskWT := sharedWorktree
+			if wt, ok := m["worktree"].(bool); ok {
+				taskWT = wt
+			}
 			req := delegation.SpawnRequest{
-				TaskID:        taskID,
-				Goal:          goal,
-				Context:       taskCtx,
-				Category:      firstNonEmpty(strings.TrimSpace(paramString(m, "category")), sharedCat),
-				Identity:      firstNonEmpty(strings.TrimSpace(paramString(m, "identity")), sharedID),
-				Model:         firstNonEmpty(strings.TrimSpace(paramString(m, "model")), sharedModel),
-				ThinkingLevel: firstNonEmpty(strings.TrimSpace(paramString(m, "thinking_level")), sharedThink),
-				Toolsets:      paramStringSlice(m, "toolsets"),
-				MaxIterations: sharedMaxIter,
-				Depth:         depth,
+				TaskID:         taskID,
+				Goal:           goal,
+				Context:        taskCtx,
+				Category:       firstNonEmpty(strings.TrimSpace(paramString(m, "category")), sharedCat),
+				Identity:       firstNonEmpty(strings.TrimSpace(paramString(m, "identity")), sharedID),
+				Model:          firstNonEmpty(strings.TrimSpace(paramString(m, "model")), sharedModel),
+				ThinkingLevel:  firstNonEmpty(strings.TrimSpace(paramString(m, "thinking_level")), sharedThink),
+				Toolsets:       paramStringSlice(m, "toolsets"),
+				MaxIterations:  sharedMaxIter,
+				Depth:          depth,
+				OutputSchema:   taskSchema,
+				Worktree:       taskWT,
+				WorktreeBranch: firstNonEmpty(strings.TrimSpace(paramString(m, "worktree_branch")), sharedWorktreeBranch),
 			}
 			if len(req.Toolsets) == 0 && len(sharedToolsets) > 0 {
 				req.Toolsets = sharedToolsets
@@ -1073,16 +1211,19 @@ func parseDelegateRequests(params map[string]any, depth int) ([]delegation.Spawn
 	taskCtx := appendCorrelationContext(sharedCtx, sharedDagRunID, dagNodeID)
 	return []delegation.SpawnRequest{
 		{
-			TaskID:        taskID,
-			Goal:          goal,
-			Context:       taskCtx,
-			Category:      sharedCat,
-			Identity:      sharedID,
-			Model:         sharedModel,
-			ThinkingLevel: sharedThink,
-			Toolsets:      sharedToolsets,
-			MaxIterations: sharedMaxIter,
-			Depth:         depth,
+			TaskID:         taskID,
+			Goal:           goal,
+			Context:        taskCtx,
+			Category:       sharedCat,
+			Identity:       sharedID,
+			Model:          sharedModel,
+			ThinkingLevel:  sharedThink,
+			Toolsets:       sharedToolsets,
+			MaxIterations:  sharedMaxIter,
+			Depth:          depth,
+			OutputSchema:   sharedOutputSchema,
+			Worktree:       sharedWorktree,
+			WorktreeBranch: sharedWorktreeBranch,
 		},
 	}, nil
 }

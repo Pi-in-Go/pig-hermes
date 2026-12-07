@@ -127,6 +127,16 @@ class _PluginContext:
         self.prompt_sections = {}
         self.prompt_section_defs = []
         self.unload_callbacks = []
+        self.approval_transports = {}
+        self.approval_transport_defs = []
+        self.skills = []
+        self.rpcs = {}
+        self.rpc_defs = []
+        self.redaction_patterns = []
+        self.session_env_resolvers = []
+        self.idle_tasks = []
+        self.cli_commands = []
+        self._event_subs = {}
 
     def get_setting(self, key, default=None):
         return self._settings.get(key, default)
@@ -220,18 +230,71 @@ class _PluginContext:
         if callable(callback):
             self.unload_callbacks.append(callback)
 
-    def register_cli_command(self, *args, **kwargs):
-        return None
+    def register_approval_transport(self, name, present_fn):
+        if not callable(present_fn):
+            raise TypeError(f"register_approval_transport({name!r}): present_fn must be callable")
+        tname = str(name)
+        self.approval_transports[tname] = present_fn
+        self.approval_transport_defs.append({"name": tname})
 
-    def register_middleware(self, *args, **kwargs):
-        return None
+    def register_skill(self, name, path="", description="", frontmatter=None):
+        self.skills.append({
+            "name": str(name),
+            "path": str(path or ""),
+            "description": str(description or ""),
+            "frontmatter": dict(frontmatter or {}),
+        })
+
+    def register_rpc(self, name, handler):
+        if not callable(handler):
+            raise TypeError(f"register_rpc({name!r}): handler must be callable")
+        rname = str(name)
+        self.rpcs[rname] = handler
+        self.rpc_defs.append({"name": rname})
+
+    def register_redaction_patterns(self, patterns):
+        for p in (patterns or []):
+            self.redaction_patterns.append(str(p))
+
+    def register_session_env(self, names, resolver):
+        if callable(resolver):
+            self.session_env_resolvers.append((list(names or []), resolver))
+
+    def register_idle_task(self, name, fn, *, interval_hours=24.0, min_idle_hours=2.0):
+        if callable(fn):
+            self.idle_tasks.append({
+                "name": str(name),
+                "interval_hours": float(interval_hours),
+                "min_idle_hours": float(min_idle_hours),
+            })
+
+    def register_cli_command(self, name, help="", setup_fn=None, handler_fn=None, description=""):
+        self.cli_commands.append({
+            "name": str(name),
+            "help": str(help or ""),
+            "description": str(description or ""),
+        })
+
+    def register_middleware(self, kind, callback):
+        if callable(callback):
+            self.register_hook(f"middleware:{kind}", callback)
 
     def emit(self, event, payload=None):
-        return 0
+        cbs = list(self._event_subs.get(str(event), []))
+        count = 0
+        for cb in cbs:
+            try:
+                _run_callable(cb, payload)
+                count += 1
+            except Exception:
+                pass
+        return count
 
     def subscribe(self, event, callback):
+        if callable(callback):
+            self._event_subs.setdefault(str(event), []).append(callback)
+            return lambda: self._event_subs.get(str(event), []).remove(callback) if callback in self._event_subs.get(str(event), []) else None
         return None
-
     def post_message(self, text):
         return None
 

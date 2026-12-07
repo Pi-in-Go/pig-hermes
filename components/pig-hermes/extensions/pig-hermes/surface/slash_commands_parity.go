@@ -1558,19 +1558,39 @@ func (s *state) cmdStatusbar(ctx sdk.Context, args string) error {
 	arg := strings.ToLower(strings.TrimSpace(args))
 	s.mu.Lock()
 	hidden := s.statusbarHidden
+	pos := s.statusbarPosition
+	if pos == "" {
+		if hidden {
+			pos = "off"
+		} else {
+			pos = "top"
+		}
+	}
 	switch arg {
-	case "on", "show", "enable", "true", "1":
+	case "on", "show", "enable", "true", "1", "top":
 		hidden = false
+		pos = "top"
+	case "bottom":
+		hidden = false
+		pos = "bottom"
 	case "off", "hide", "disable", "false", "0":
 		hidden = true
+		pos = "off"
 	case "status":
 		// inspect only
 	default:
 		hidden = !hidden
+		if hidden {
+			pos = "off"
+		} else {
+			pos = "top"
+		}
 	}
 	s.statusbarHidden = hidden
+	s.statusbarPosition = pos
 	s.mu.Unlock()
 
+	s.syncChromeStateWidget(ctx)
 	if hidden {
 		ctx.ClearStatus("hermes")
 		_ = ctx.SetFooter(nil)

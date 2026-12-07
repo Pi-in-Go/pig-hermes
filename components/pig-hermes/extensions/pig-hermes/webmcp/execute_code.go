@@ -67,6 +67,16 @@ func registerExecuteCodeTool(ext *sdk.Extension, cfg *config.Config) {
 					"maximum":     maxExecTimeoutSec,
 					"default":     defaultExecTimeoutSec,
 				},
+				"persistent": map[string]any{
+					"type":        "boolean",
+					"description": "Use persistent Python session kernel preserving globals/imports across calls.",
+					"default":     false,
+				},
+				"reset": map[string]any{
+					"type":        "boolean",
+					"description": "Reset/respawn the persistent Python session kernel before executing.",
+					"default":     false,
+				},
 			},
 			"required": []string{"code"},
 		},
@@ -115,6 +125,49 @@ func handleExecuteCodeWithRedact(ctx context.Context, params map[string]any, tim
 	interp, ext, err := resolveInterpreter(lang)
 	if err != nil {
 		return toolErrorResult(fmt.Sprintf("execute_code: %v", err))
+	}
+	persistent := false
+	if v, ok := params["persistent"].(bool); ok {
+		persistent = v
+	}
+	resetKernel := false
+	if v, ok := params["reset"].(bool); ok {
+		resetKernel = v
+	}
+	if (persistent || resetKernel) && (lang == "python" || lang == "py" || lang == "python3") {
+		kernelKey := stringParam(params, "_kernel_key")
+		if kernelKey == "" {
+			kernelKey = "default:python"
+		}
+		start := time.Now()
+		kern, kErr := defaultKernelPool.getOrStart(kernelKey, resetKernel)
+		if kErr != nil {
+			return toolErrorResult(fmt.Sprintf("execute_code: persistent kernel: %v", kErr))
+		}
+		resp, evalErr := kern.eval(ctx, code)
+		dur := time.Since(start).Seconds()
+		if evalErr != nil {
+			return toolErrorResult(fmt.Sprintf("execute_code: persistent kernel: %v", evalErr))
+		}
+		out := safety.RedactCodeOutput(resp.Stdout, redactToggle)
+		stderr := safety.RedactCodeOutput(resp.Stderr, redactToggle)
+		res := CodeExecResult{
+			Status:          "success",
+			Language:        "python",
+			ExitCode:        resp.ExitCode,
+			Output:          out,
+			Stderr:          stderr,
+			DurationSeconds: dur,
+		}
+		if resp.ExitCode != 0 {
+			res.Status = "error"
+		}
+		payload, _ := json.Marshal(res)
+		return sdk.ToolResult{
+			Content: string(payload),
+			Details: res,
+			IsError: resp.ExitCode != 0,
+		}
 	}
 
 	if lang == "python" || lang == "py" || lang == "python3" {

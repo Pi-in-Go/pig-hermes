@@ -397,6 +397,8 @@ func RedactText(text string, opts RedactOptions) string {
 		}
 	}
 	mu.RUnlock()
+	// 2b. Control/CSI/zero-width-split prefix tokens (agent/redact_control_split.py).
+	text = MaskControlSplitTokens(text, maskFn)
 
 	// 3. Zhipu, Discord, Telegram, JWT
 	text = zhipuKeyRe.ReplaceAllStringFunc(text, maskFn)
@@ -461,8 +463,13 @@ func RedactText(text string, opts RedactOptions) string {
 		if len(sm) < 3 {
 			return m
 		}
+		if opts.CodeFile && kvFormatSlotRe.MatchString(sm[2]) {
+			return m
+		}
 		return sm[1] + maskFn(sm[2])
 	})
+	// 6b. Keyword/value connection strings (ADO.NET/ODBC/JDBC & libpq).
+	text = RedactKVConnectionStrings(text, opts.CodeFile, maskFn)
 	text = jsonSecretFieldRe.ReplaceAllStringFunc(text, func(m string) string {
 		sm := jsonSecretFieldRe.FindStringSubmatch(m)
 		if len(sm) < 4 {
@@ -485,6 +492,14 @@ func RedactText(text string, opts RedactOptions) string {
 			}
 			return sm[1] + sm[2] + sm[3] + maskFn(val) + sm[5]
 		})
+	}
+	// 6c. Python dict repr secret fields (when not in source-preserving mode).
+	if !opts.CodeFile {
+		text = RedactPythonReprFields(text, maskFn)
+	}
+	// 6d. Force-boundary Basic auth pairs & scheme-less network path userinfo.
+	if opts.Force {
+		text = redactForceBoundaryPatterns(text, maskFn)
 	}
 
 	// 7. Credential store lines (.netrc / .pgpass / .npmrc)
@@ -516,10 +531,16 @@ func RedactTerminalOutput(command, output string, toggle *bool) string {
 		strings.Contains(low, ".pgpass") || strings.Contains(low, ".npmrc") ||
 		strings.Contains(low, "config.yaml") || strings.Contains(low, "printenv") ||
 		strings.TrimSpace(low) == "env" || strings.HasPrefix(strings.TrimSpace(low), "env ")
-	return RedactText(output, RedactOptions{
+	codeFile := !secretFile
+	redacted := RedactText(output, RedactOptions{
+		CodeFile:   codeFile,
 		SecretFile: secretFile,
 		Toggle:     toggle,
 	})
+	if codeFile && RedactEnabled(toggle) {
+		redacted = RedactPythonDiagnosticReprLines(redacted, MaskLogToken)
+	}
+	return redacted
 }
 
 // RedactCodeOutput redacts execute_code stdout/stderr (CodeFile=true + env dump lines).

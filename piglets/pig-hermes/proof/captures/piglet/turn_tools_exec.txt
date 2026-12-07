@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ❯ Use write_file to write invalid YAML 'a:\n\tb: 1' to bad.yaml, then use execute_code with persistent=true to run 'x
+   = 7; print(x)' and tell me both results concisely.
+
+ └─ ▾ Tool calls (1)  ~92 tokens
+   └─ ✗ Write File("bad.yaml") (0.0s)
+
+ └─ ▾ Tool calls (1)  ~68 tokens
+   └─ ● Execute Code("code:"x = 7; print(x)", persistent:true") (0.1s)
+
+ ┊  • write_file refused bad.yaml: tab indentation is invalid YAML.
+    • execute_code with persistent=true succeeded and printed 7.
+
+
+ ─ ready │ gpt 6.1 sol │ 5.7k/1.1m │ [░░░░░░░░░░] 1% │ 12s │ ✓ 0s │ ◎ 99% │ ◷ 2.5s     ─ …/fleet-parity/pig-hermes/work
+ ❯

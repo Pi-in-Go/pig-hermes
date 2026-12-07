@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Planning task (writing to .hermes/plans/): add health endpoint
+
+
+ ❯ Write a detailed markdown implementation plan for the following task and save it under .hermes/plans/. Do NOT
+   execute any code changes yet.
+
+   Task: add health endpoint
+
+
+ ─ (¬‿¬) pondering · 2s · 2s │ gpt 6.1 sol │ 7.1k/1.1m │ [░░░░░░░░░░] 1% │ 4s          ─ …/fleet-parity/pig-hermes/work
+ ❯

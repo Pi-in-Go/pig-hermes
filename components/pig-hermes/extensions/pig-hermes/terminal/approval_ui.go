@@ -41,15 +41,17 @@ type approvalResult struct {
 // approvalPromptComponent renders Hermes's double-bordered dangerous-command approval
 // modal as an sdk.RemoteComponent matching upstream ui-tui/src/components/prompts.tsx.
 type approvalPromptComponent struct {
-	command    string
-	reason     string
-	options    []approvalChoiceOption
-	oneShot    bool
-	cursor     int
-	page       int
-	tellMode   bool
-	tellInput  string
-	invalidate func()
+	command     string
+	reason      string
+	title       string
+	options     []approvalChoiceOption
+	oneShot     bool
+	smartDenied bool
+	cursor      int
+	page        int
+	tellMode    bool
+	tellInput   string
+	invalidate  func()
 }
 
 var (
@@ -62,19 +64,35 @@ func newApprovalPromptComponent(command, reason string) *approvalPromptComponent
 }
 
 func newApprovalPromptComponentWithMode(command, reason string, oneShot bool) *approvalPromptComponent {
-	opts := approvalModalOptions
+	return newApprovalPromptComponentOptions(command, reason, !oneShot, !oneShot, false, "")
+}
+
+func newApprovalPromptComponentOptions(command, reason string, allowPermanent, allowSession, smartDenied bool, title string) *approvalPromptComponent {
+	oneShot := smartDenied || !allowSession
+	var opts []approvalChoiceOption
 	if oneShot {
 		opts = []approvalChoiceOption{
 			{key: "once", label: approvalChoiceOnce},
 			{key: "deny", label: approvalChoiceDeny},
 			{key: "tell", label: approvalChoiceTell},
 		}
+	} else if !allowPermanent {
+		opts = []approvalChoiceOption{
+			{key: "once", label: approvalChoiceOnce},
+			{key: "session", label: approvalChoiceSession},
+			{key: "deny", label: approvalChoiceDeny},
+			{key: "tell", label: approvalChoiceTell},
+		}
+	} else {
+		opts = approvalModalOptions
 	}
 	return &approvalPromptComponent{
-		command: sanitizeApprovalDisplay(strings.TrimSpace(command)),
-		reason:  sanitizeApprovalDisplay(strings.TrimSpace(reason)),
-		options: opts,
-		oneShot: oneShot,
+		command:     sanitizeApprovalDisplay(strings.TrimSpace(command)),
+		reason:      sanitizeApprovalDisplay(strings.TrimSpace(reason)),
+		title:       sanitizeApprovalDisplay(strings.TrimSpace(title)),
+		options:     opts,
+		oneShot:     oneShot,
+		smartDenied: smartDenied,
 	}
 }
 
@@ -112,6 +130,11 @@ func (c *approvalPromptComponent) Render(width int) []string {
 	dim := approvalColor(approvalDimHex)
 
 	header := "⚠ approval required"
+	if c.title != "" {
+		header = "⚠ " + c.title
+	} else if c.smartDenied {
+		header = "⚠ smart approval denied — override?"
+	}
 	if c.reason != "" {
 		header += " · " + c.reason
 	}

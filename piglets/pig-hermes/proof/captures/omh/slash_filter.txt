@@ -1,40 +1,40 @@
+
  █▀█ █ █▀▀  ▄▀▄ █ █   █▄ ▄█ █ █   █ █ █▀▀ █▀█ █▀▄▀█ █▀▀ █▀
  █▀▀ █ █▄█  █ █ █▀█ ▀ █ ▀ █  █  ▀ █▀█ █▀▀ █▀▄ █ ▀ █ █▀▀ ▄█
  ▀   ▀ ▀▀▀   ▀  ▀ ▀   ▀   ▀  ▀    ▀ ▀ ▀▀▀ ▀ ▀ ▀   ▀ ▀▀▀ ▀▀
  ☤ Oh-My-Hermes PiG · Crowned Winged-Pig Orchestration
 
-
-
-
-
-
-
-
-
-
-
+ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                       Oh-My-Hermes PiG v2026.9.24 (2026-09-24)                   │
+ │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                  │
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                  │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                           │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                   │
 
  ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
- ║  /model     Switch model (session-scoped; --global to persist) (usage: /model [model|reset] [--provider name]      ║
- ║             [--reasoning level] [--global|--session] [--refresh])                                                  ║
- ║  /omh-model Inspect or set OMH category model chains (/omh-model [category model [thinking]])                      ║
- ║  /memory    Review pending memory writes / toggle the approval gate (usage: /memory                                ║
- ║             [pending|approve|reject|approval] [id|on|off])                                                         ║
- ║  /queue     Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (usage: /queue             ║
- ║             [<prompt>|list|edit N <prompt>|rm N|move A B|clear])                                                   ║
- ║  /q         Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (alias for /queue)         ║
- ║  /status    Show session, model, token, and context info                                                           ║
- ║  /fast      Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (usage: /fast                             ║
- ║             [normal|fast|auto|cold|ultrafast|status] [--global])                                                   ║
- ║  /yolo      Toggle YOLO mode (skip all dangerous command approvals)                                                ║
- ║  /statusbar Toggle the context/model status bar                                                                    ║
- ║  /sb        Toggle the context/model status bar (alias for /statusbar)                                             ║
- ║  /setup     Inspect ~/.hermes setup status or set provider, model, and skin in-place (usage: /setup                ║
- ║             [--provider|--model|--skin])                                                                           ║
- ║  /llama     Manage llama.cpp router models                                                                         ║
- ║  /omh-theme List or switch the OMH theme (sky, amber, crimson, mono, kanagawa)                                     ║
- ║  /indicator Pick the TUI busy-indicator style (usage: /indicator [kaomoji|emoji|unicode|ascii])                    ║
- ║  /logout    Remove provider authentication                                                                         ║
- ║  /quit      Exit the CLI (use --delete to also remove session history) (usage: /quit [--delete])                   ║
+ ║  /moa           Run one prompt through the default Mixture of Agents preset, then restore your model (usage: /moa  ║
+ ║                 <prompt>)                                                                                          ║
+ ║  /model         Switch model (session-scoped; --global to persist) (usage: /model [model|reset] [--provider name]  ║
+ ║                 [--reasoning level] [--global|--session] [--refresh])                                              ║
+ ║  /omh-model     Inspect or set OMH category model chains (/omh-model [category model [thinking]])                  ║
+ ║  /memory        Review pending memory writes / toggle the approval gate (usage: /memory                            ║
+ ║                 [pending|approve|reject|approval] [id|on|off])                                                     ║
+ ║  /queue         Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (usage: /queue         ║
+ ║                 [<prompt>|list|edit N <prompt>|rm N|move A B|clear])                                               ║
+ ║  /q             Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (alias for /queue)     ║
+ ║  /status        Show session, model, token, and context info                                                       ║
+ ║  /codex-runtime Toggle codex app-server runtime for OpenAI/Codex models (usage: /codex-runtime                     ║
+ ║                 [auto|codex_app_server])                                                                           ║
+ ║  /codex_runtime Toggle codex app-server runtime for OpenAI/Codex models (alias for /codex-runtime)                 ║
+ ║  /yolo          Toggle YOLO mode (skip all dangerous command approvals)                                            ║
+ ║  /approvals     Show or set the persistent dangerous-command approval mode (usage: /approvals [manual|smart|off])  ║
+ ║  /fast          Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (usage: /fast                         ║
+ ║                 [normal|fast|auto|cold|ultrafast|status] [--global])                                               ║
+ ║  /statusbar     Toggle the context/model status bar                                                                ║
+ ║  /sb            Toggle the context/model status bar (alias for /statusbar)                                         ║
+ ║  /setup         Inspect ~/.hermes setup status or set provider, model, and skin in-place (usage: /setup            ║
+ ║                 [--provider|--model|--skin])                                                                       ║
+ ║  /llama         Manage llama.cpp router models                                                                     ║
  ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
  ❯ /mo

@@ -1,0 +1,40 @@
+
+ Approval mode: manual (options: manual, smart, off)
+
+
+
+ [hermes-surface]
+
+ Usage: /autoprune [on|off|later|status]
+
+
+
+ [hermes-surface]
+
+ Hermes Configuration (/tmp/fleet-parity/pig-hermes/home-piglet/.hermes/config.yaml)
+   Profile: default
+   Skin: default
+   Toolset: hermes-cli
+   Model: default (provider: auto)
+   YOLO: false
+
+
+
+ [hermes-surface]
+
+ Docker egress proxy: inactive (no HTTP_PROXY/HTTPS_PROXY configured)
+
+
+
+ [hermes-surface]
+
+ Conversation History:
+
+
+
+ [hermes-surface]
+
+ UI repainted.
+
+ ─ ready │ gpt 6.1 sol │ 14s                                                           ─ …/fleet-parity/pig-hermes/work
+ ❯

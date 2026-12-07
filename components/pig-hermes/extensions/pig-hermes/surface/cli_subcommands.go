@@ -44,6 +44,11 @@ func registerCLI() {
 	cli.RegisterSubcommand("logs", "Inspect Hermes log files (agent, errors, gateway, mcp, update, list)", runLogsSubcommand)
 	cli.RegisterSubcommand("dashboard", "Launch the embedded Hermes Web Dashboard (--port, --host, --no-open)", runDashboardSubcommand)
 	cli.RegisterSubcommand("gui", "Alias for dashboard: launch the embedded Hermes Web Dashboard", runDashboardSubcommand)
+	cli.RegisterSubcommand("worktree", "List and prune isolated Hermes git worktrees (list, prune)", runWorktreeSubcommand)
+	cli.RegisterSubcommand("backup", "Create a full zip backup or quick state snapshot of HERMES_HOME", runBackupSubcommand)
+	cli.RegisterSubcommand("import", "Restore a Hermes backup archive into HERMES_HOME (--force, --keep-host)", runImportSubcommand)
+	cli.RegisterSubcommand("goals", "Inspect or clear the active standing goal (status, clear)", runGoalsSubcommand)
+	cli.RegisterSubcommand("auth", "Inspect provider API credentials and credential pool (status, pool)", runAuthSubcommand)
 }
 
 func envOut(env clihook.Env) io.Writer {
@@ -399,6 +404,9 @@ func runSkillsSubcommand(env clihook.Env, args []string) int {
 		fmt.Fprintf(errOut, "error: skill %q not found\n", target)
 		return 1
 
+	case "browse", "catalog", "search", "audit":
+		code, _ := runSkillsCatalogAction(p, action, rest, out, errOut)
+		return code
 	default:
 		fmt.Fprintf(errOut, "usage: skills <list|view> [name]\n")
 		return 2
@@ -478,6 +486,31 @@ func runCronSubcommand(env clihook.Env, args []string) int {
 			return 1
 		}
 		fmt.Fprintf(out, "Removed cron job %s\n", removed.ID)
+		return 0
+	case "pause":
+		if len(rest) < 1 {
+			fmt.Fprintf(errOut, "usage: cron pause <id>\n")
+			return 2
+		}
+		job, err := store.Pause(strings.TrimSpace(rest[0]))
+		if err != nil {
+			fmt.Fprintf(errOut, "error: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(out, "Paused cron job %s\n", job.ID)
+		return 0
+
+	case "resume":
+		if len(rest) < 1 {
+			fmt.Fprintf(errOut, "usage: cron resume <id>\n")
+			return 2
+		}
+		job, err := store.Resume(strings.TrimSpace(rest[0]))
+		if err != nil {
+			fmt.Fprintf(errOut, "error: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(out, "Resumed cron job %s\n", job.ID)
 		return 0
 
 	default:

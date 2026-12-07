@@ -1137,7 +1137,8 @@ func renderMarkdownNode(m fe.MarkdownText, width int, p palette) []string {
 		contentW = 12
 	}
 	if m.Role == fe.RoleUser {
-		rawLines := strings.Split(strings.TrimRight(m.Text, "\n"), "\n")
+		text := formatUserDisplayText(m.Text)
+		rawLines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 		out := make([]string, 0, len(rawLines)+1)
 		first := true
 		for _, line := range rawLines {
@@ -1154,7 +1155,6 @@ func renderMarkdownNode(m fe.MarkdownText, width int, p palette) []string {
 		out = append(out, "")
 		return out
 	}
-
 	// Assistant message: full word-wrapped ANSI markdown with upstream `┊  ` bronze gutter on row 0.
 	mdLines := renderMarkdownLines(m.Text, contentW, p)
 	if len(mdLines) == 0 {
@@ -1168,7 +1168,12 @@ func renderMarkdownNode(m fe.MarkdownText, width int, p palette) []string {
 		}
 		out = append(out, prefix+line)
 	}
-	if !m.Streaming {
+	if m.Streaming {
+		// Upstream StreamCursor (`▍`) at tail of active streaming assistant turn.
+		if len(out) > 0 {
+			out[len(out)-1] += fg(p.accent, "▍")
+		}
+	} else {
 		out = append(out, "")
 	}
 	return out
@@ -1733,25 +1738,84 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			if entry.id == "dock.below" {
 				belowLines = append(belowLines, v.Lines...)
 			} else {
-				// Intercept structured dock channels (__HERMES_DOCK_TODO__:, __HERMES_DOCK_QUEUE__:)
-				// and filter out the legacy hermes_input_rule widget.
+				// Intercept structured dock channels (__HERMES_CHROME_STATE__:,
+				// __HERMES_WELCOME_DATA__:, __HERMES_DOCK_TODO__:, __HERMES_DOCK_QUEUE__:)
+				// that PiG's Text widget wraps to terminal width before handing to frontend.
+				// Reassemble wrapped JSON payloads spanning consecutive lines.
+				var pendingTag string
+				var pendingJSON strings.Builder
+				flushStructured := func() bool {
+					if pendingTag == "" {
+						return false
+					}
+					raw := pendingJSON.String()
+					switch pendingTag {
+					case "__HERMES_CHROME_STATE__:":
+						var cs ChromeState
+						if json.Unmarshal([]byte(raw), &cs) == nil {
+							s.chromeState = &cs
+							pendingTag = ""
+							pendingJSON.Reset()
+							return true
+						}
+					case "__HERMES_WELCOME_DATA__:":
+						var wd WelcomeData
+						if json.Unmarshal([]byte(raw), &wd) == nil {
+							s.welcomeData = &wd
+							pendingTag = ""
+							pendingJSON.Reset()
+							return true
+						}
+					case "__HERMES_DOCK_TODO__:":
+						var items []TodoItem
+						if json.Unmarshal([]byte(raw), &items) == nil {
+							if len(items) > 0 {
+								aboveLines = append(aboveLines, renderTodoPanel(items, false, working == nil, width, p)...)
+							}
+							pendingTag = ""
+							pendingJSON.Reset()
+							return true
+						}
+					case "__HERMES_DOCK_QUEUE__:":
+						var queued []string
+						if json.Unmarshal([]byte(raw), &queued) == nil {
+							if len(queued) > 0 {
+								aboveLines = append(aboveLines, renderQueuedMessages(queued, -1, width, p)...)
+							}
+							pendingTag = ""
+							pendingJSON.Reset()
+							return true
+						}
+					}
+					return false
+				}
 				for _, l := range v.Lines {
 					plain := strings.TrimSpace(stripANSI(l))
 					if strings.Contains(plain, "☤ hermes ·") {
 						continue
 					}
-					if raw, ok := strings.CutPrefix(plain, "__HERMES_DOCK_TODO__:"); ok {
-						var items []TodoItem
-						if json.Unmarshal([]byte(raw), &items) == nil && len(items) > 0 {
-							aboveLines = append(aboveLines, renderTodoPanel(items, false, working == nil, width, p)...)
+					matchedTag := ""
+					for _, tag := range []string{
+						"__HERMES_CHROME_STATE__:",
+						"__HERMES_WELCOME_DATA__:",
+						"__HERMES_DOCK_TODO__:",
+						"__HERMES_DOCK_QUEUE__:",
+					} {
+						if strings.HasPrefix(plain, tag) {
+							matchedTag = tag
+							break
 						}
+					}
+					if matchedTag != "" {
+						pendingTag = matchedTag
+						pendingJSON.Reset()
+						pendingJSON.WriteString(strings.TrimPrefix(plain, matchedTag))
+						flushStructured()
 						continue
 					}
-					if raw, ok := strings.CutPrefix(plain, "__HERMES_DOCK_QUEUE__:"); ok {
-						var queued []string
-						if json.Unmarshal([]byte(raw), &queued) == nil && len(queued) > 0 {
-							aboveLines = append(aboveLines, renderQueuedMessages(queued, -1, width, p)...)
-						}
+					if pendingTag != "" {
+						pendingJSON.WriteString(plain)
+						flushStructured()
 						continue
 					}
 					aboveLines = append(aboveLines, l)
@@ -1854,6 +1918,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 
 	// Render autocomplete FloatBox ABOVE the composer (exact hermes --tui placement!).
 	if len(completions) > 0 {
+		dock = append(dock, "")
 		dock = append(dock, renderCompletionsFloatBox(completions, width, p, isSlashCompletion)...)
 	}
 	// Hermes `?` Quick HelpHint rounded box above composer (matching ui-tui/src/components/helpHint.tsx).
@@ -1863,6 +1928,16 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	if s.rewind.Active {
 		if bar := renderRewindBrowseBar(s.rewind, width, p); bar != "" {
 			dock = append(dock, bar)
+		}
+	}
+	// ComposerHintRow: backtrack prime hint or sticky prompt `↳ <prompt>` when scrolled up.
+	if !s.rewind.Active && len(completions) == 0 && selector == nil && settings == nil && len(s.overlays) == 0 {
+		if !s.lastEscAt.IsZero() && time.Since(s.lastEscAt) <= 500*time.Millisecond {
+			dock = append(dock, truncateANSI(" "+fg(p.muted, "Press Esc again to browse earlier prompts (/rewind)"), width))
+		} else if s.scrollOffset > 0 {
+			if sticky := s.stickyPromptForScrollLocked(); sticky != "" {
+				dock = append(dock, truncateANSI(" "+fg(p.label, "↳ ")+fg(p.muted, sticky), width))
+			}
 		}
 	}
 
@@ -1877,15 +1952,25 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	// When structured autocomplete is open (live PiG runtime), upstream floats
 	// the completions FloatBox over the StatusRule directly above `❯ /...`.
 	hideStatusForCompletions := len(completions) > 0 && (editor != nil && editor.Autocomplete != nil)
-	if !hideStatusForCompletions {
-		if footer != nil || len(extFooterLines) == 0 {
-			statusLine := renderStatusRuleWithMeta(footer, working, s.spinFrame, width, p, s.startedAt, s.sessionCount)
-			if statusLine != "" {
-				dock = append(dock, statusLine)
-			}
-		} else {
-			dock = append(dock, renderMergedExtStatusRule(extFooterLines[0], working, s.spinFrame, width, p))
+	statusBarPos := "top"
+	statusBarHidden := false
+	if s.chromeState != nil {
+		if s.chromeState.StatusbarHidden || strings.EqualFold(s.chromeState.StatusbarPosition, "off") {
+			statusBarHidden = true
+		} else if strings.EqualFold(s.chromeState.StatusbarPosition, "bottom") {
+			statusBarPos = "bottom"
 		}
+	}
+	var statusRuleLine string
+	if !hideStatusForCompletions && !statusBarHidden {
+		if footer != nil || len(extFooterLines) == 0 {
+			statusRuleLine = renderStatusRuleFull(footer, working, s.chromeState, s.spinFrame, width, p, s.startedAt, s.sessionCount)
+		} else {
+			statusRuleLine = renderMergedExtStatusRule(extFooterLines[0], working, s.spinFrame, width, p)
+		}
+	}
+	if statusRuleLine != "" && statusBarPos == "top" {
+		dock = append(dock, statusRuleLine)
 	}
 
 	// Render composer, selector, or settings.
@@ -1908,6 +1993,9 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		selLo, selHi, hasSel := s.inputSel.selRange(len([]rune(editor.Text)))
 		composerLines, composerCurRow, composerCurCol = renderComposerWithCursorAndSel(*editor, width, p, ph, selLo, selHi, hasSel)
 		dock = append(dock, composerLines...)
+	}
+	if statusRuleLine != "" && statusBarPos == "bottom" {
+		dock = append(dock, statusRuleLine)
 	}
 	// Any extra trailing widgets below the composer (beyond the merged footer line).
 	if footer == nil && len(extFooterLines) > 1 {
@@ -1975,7 +2063,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		if len(extFooterLines) > 0 {
 			extFooter = stripANSI(extFooterLines[0])
 		}
-		transcript = renderEmptyStartupBanner(footer, extFooter, s.mark, width, transcriptH, p)
+		transcript = renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, transcriptH, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
 	}
 	if len(transcript) > transcriptH {
 		s.maxScroll = len(transcript) - transcriptH
@@ -2397,6 +2485,10 @@ func detectHermesHomeSummary() string {
 }
 
 func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark, width, maxRows int, p palette) []string {
+	return renderEmptyStartupBannerWithData(footer, extFooter, mark, nil, nil, "", width, maxRows, p, true, false)
+}
+
+func renderEmptyStartupBannerWithData(footer *fe.Footer, extFooter string, mark fe.Mark, welcome *WelcomeData, chrome *ChromeState, appVersion string, width, maxRows int, p palette, toolsOpen, skillsOpen bool) []string {
 	if maxRows <= 0 || width < 16 {
 		return nil
 	}
@@ -2444,7 +2536,7 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		}
 	}
 
-	if maxRows >= 24 {
+	if maxRows >= 12 {
 		out = append(out, "")
 	}
 
@@ -2472,123 +2564,18 @@ func renderEmptyStartupBanner(footer *fe.Footer, extFooter string, mark fe.Mark,
 		}
 		out = append(out, " "+fg("#B8860B", truncatePlain(subtitle, width-2)))
 	}
-	// Full-width bronze-bordered startup box matching real hermes --tui's clean
-	// typography (no embedded border title, no pixel mascot inside the box; the
-	// emerald-green PIG in the banner is the brand touch).
-	if maxRows-len(out) >= 7 && width >= 36 {
+	// Upstream SessionPanel: two-column rounded box with caduceus braille art +
+	// model/cwd/session on the left and brand header + Available Tools / Skills
+	// accordions on the right (matching ui-tui/src/components/branding.tsx).
+	if maxRows-len(out) >= 4 && width >= 36 {
 		out = append(out, "")
-		model := ""
-		cwd := ""
-		branch := ""
-		if footer != nil {
-			if m := strings.TrimSpace(footer.Routed.Model); m != "" {
-				model = m
-			} else if m := strings.TrimSpace(footer.Model); m != "" {
-				model = m
-			}
-			cwd = strings.TrimSpace(footer.Cwd)
-			branch = strings.TrimSpace(footer.GitBranch)
-		}
-		if extModel, extLoc := extractExtFooterMeta(extFooter); extModel != "" || extLoc != "" {
-			if isModelUnconfigured(model) && extModel != "" {
-				model = extModel
-			}
-			if cwd == "" && extLoc != "" {
-				cwd = extLoc
-			}
-		}
-
-		boxW := width
-		if boxW > 116 {
-			boxW = 116
-		}
-		innerW := boxW - 6
-		if innerW < 16 {
-			innerW = 16
-		}
-
-		actionRow := func(cmd, desc, color string) string {
-			colW := 16
-			if len(cmd) >= colW {
-				colW = len(cmd) + 2
-			}
-			return truncateANSI(fg(color, cmd)+strings.Repeat(" ", colW-len(cmd))+fg(p.muted, desc), innerW)
-		}
-
-		var inner []string
-		if isModelUnconfigured(model) {
-			centerTitle := "Setup Required"
-			padLeft := (innerW - visibleWidth(centerTitle)) / 2
-			if padLeft < 0 {
-				padLeft = 0
-			}
-			inner = append(inner, strings.Repeat(" ", padLeft)+fgBold(goldPrimary, centerTitle))
-			inner = append(inner, "")
-			inner = append(inner, fg(p.muted, truncatePlain("Hermes needs a model provider before the TUI can start a session.", innerW)))
-			inner = append(inner, "")
-			inner = append(inner, fgBold(goldAccent, "Actions"))
-			inner = append(inner, actionRow("/setup", "run the first-time setup wizard in-place (adds a provider)", goldAccent))
-			inner = append(inner, actionRow("/model", "pick a model (needs a session — add a provider first)", goldAccent))
-			inner = append(inner, actionRow("Ctrl+C", "exit and run `pig-hermes setup` manually", goldAccent))
-			inner = append(inner, "")
-			inner = append(inner, fg(p.dim, truncatePlain("Run `pig-hermes dashboard` to configure providers & models in the web UI.", innerW)))
-		} else {
-			centerTitle := "Welcome"
-			if isOMH {
-				centerTitle = "Oh-My-Hermes"
-			}
-			padLeft := (innerW - visibleWidth(centerTitle)) / 2
-			if padLeft < 0 {
-				padLeft = 0
-			}
-
-			inner = append(inner, strings.Repeat(" ", padLeft)+fgBold(goldPrimary, centerTitle))
-			inner = append(inner, "")
-			sessionLine := "Session ready on " + model
-			if cwd != "" {
-				loc := cwd
-				if branch != "" && !strings.Contains(loc, "("+branch+")") {
-					loc += " (" + branch + ")"
-				}
-				sessionLine += " · " + loc
-			} else if branch != "" {
-				sessionLine += " · " + branch
-			}
-			inner = append(inner, fg(p.muted, truncatePlain(sessionLine, innerW)))
-			if homeSummary := detectHermesHomeSummary(); homeSummary != "" {
-				inner = append(inner, fg(p.dim, truncatePlain(homeSummary, innerW)))
-			}
-			inner = append(inner, "")
-			inner = append(inner, fgBold(goldAccent, "Actions"))
-
-			if isOMH {
-				inner = append(inner, actionRow("/dag", "manage multi-agent DAG workflows and parallel runs", omhSky))
-				inner = append(inner, actionRow("/bots", "inspect and coordinate OMH agent teams", omhSky))
-				inner = append(inner, actionRow("/omh-model", "configure category model routing and defaults", omhSky))
-			} else {
-				inner = append(inner, actionRow("/setup", "configure provider, model, skin, or inspect ~/.hermes", goldAccent))
-				inner = append(inner, actionRow("/skin", "switch among Hermes skins and palettes", goldAccent))
-				inner = append(inner, actionRow("/memory", "inspect or update bounded MEMORY.md & USER.md", goldAccent))
-			}
-			inner = append(inner, actionRow("/model", "pick a model or thinking effort level", goldAccent))
-			inner = append(inner, actionRow("/status", "inspect session metrics, skills, and context", goldAccent))
-			inner = append(inner, actionRow("/help", "browse all commands and shortcuts", goldAccent))
-			inner = append(inner, actionRow("Ctrl+C", "exit the session", goldAccent))
-		}
-
-		box := renderRoundedBox("", inner, boxW, bronzeEdge, goldPrimary)
+		box := renderUpstreamSessionPanel(footer, extFooter, welcome, chrome, appVersion, isOMH, width, p, toolsOpen, skillsOpen)
 		if len(out)+len(box) <= maxRows {
 			out = append(out, box...)
-		} else if len(out)+len(box)-1 <= maxRows && len(inner) > 4 {
-			// Compact fallback when terminal height is tight (e.g. 24-row viewport):
-			// drop leading blank separator after title so the box still fits cleanly.
-			compactInner := make([]string, 0, len(inner)-1)
-			compactInner = append(compactInner, inner[0])
-			compactInner = append(compactInner, inner[2:]...)
-			compactBox := renderRoundedBox("", compactInner, boxW, bronzeEdge, goldPrimary)
-			if len(out)+len(compactBox) <= maxRows {
-				out = append(out, compactBox...)
-			}
+		} else if len(out)+len(box) > maxRows && maxRows > len(out)+2 {
+			// Clip cleanly to available rows (e.g. when a FloatBox overlay shrinks transcriptH,
+			// matching upstream slash_scroll.txt where the top of SessionPanel stays visible).
+			out = append(out, box[:maxRows-len(out)]...)
 		}
 	}
 

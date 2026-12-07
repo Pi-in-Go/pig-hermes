@@ -36,5 +36,5 @@
    Usage: /personality <name|none>  (or /personality show|set|clear for SOUL.md)
 
 
- ─ ready │ gpt 6.1 sol │ 1s                                                            ─ …/fleet-parity/pig-hermes/work
+ ─ ready │ gpt 6.1 sol │ 2s                                                            ─ …/fleet-parity/pig-hermes/work
  ❯

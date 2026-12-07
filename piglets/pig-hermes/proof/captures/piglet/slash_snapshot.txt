@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [hermes-surface]
+
+ Created snapshot snap-20261207-022134.372 (0 files, 0 B)
+
+
+ ─ ready │ gpt 6.1 sol │ 3s                                                            ─ …/fleet-parity/pig-hermes/work
+ ❯ /snapshot list
