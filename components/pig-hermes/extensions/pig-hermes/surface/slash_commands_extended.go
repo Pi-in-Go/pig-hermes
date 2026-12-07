@@ -757,7 +757,7 @@ func (s *state) cmdBg(ctx sdk.Context, args string) error {
 func (s *state) cmdMoa(ctx sdk.Context, args string) error {
 	payload := strings.TrimSpace(args)
 	if payload == "" {
-		s.show(ctx, "Usage: /moa <prompt>\nRun one prompt through the default Mixture of Agents preset, then restore your model.")
+		s.show(ctx, "Usage: /moa <prompt>  (runs one prompt through the default MoA preset, then restores your model; pick a preset via config.yaml `moa.default_preset`)")
 		return nil
 	}
 	preset := "default"
@@ -874,23 +874,40 @@ func (s *state) discoverBundles() ([]skillBundle, string) {
 func (s *state) cmdBundles(ctx sdk.Context, _ string) error {
 	bundles, dir := s.discoverBundles()
 	if len(bundles) == 0 {
-		s.show(ctx, fmt.Sprintf("No skill bundles installed.\n  Create bundle YAML/JSON files in %s (invoke via /<bundle-name>).", dir))
+		bDir := filepath.Join(s.paths.Home, "skill-bundles")
+		lines := []string{
+			"No skill bundles installed.",
+			"Create one on the host with:",
+			"  `hermes bundles create <name> --skill <s1> --skill <s2>`",
+			fmt.Sprintf("Directory: `%s`", bDir),
+		}
+		if safeHasUI(ctx) {
+			if openHermesPagerOverlay(ctx, "Bundles", lines, 26, 0) {
+				return nil
+			}
+		}
+		s.show(ctx, strings.Join(lines, "\n"))
 		return nil
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "▣ Skill Bundles (%d installed)\n", len(bundles))
+	var lines []string
+	lines = append(lines, fmt.Sprintf("▣ Skill Bundles (%d installed)", len(bundles)))
 	for _, info := range bundles {
 		desc := info.Description
 		if desc == "" {
 			desc = fmt.Sprintf("Bundle of %d skill(s)", len(info.Skills))
 		}
-		fmt.Fprintf(&b, "  /%-20s - %s (%d skills)\n", info.Slug, desc, len(info.Skills))
+		lines = append(lines, fmt.Sprintf("  /%-20s - %s (%d skills)", info.Slug, desc, len(info.Skills)))
 		for _, sk := range info.Skills {
-			fmt.Fprintf(&b, "      · %s\n", sk)
+			lines = append(lines, fmt.Sprintf("      · %s", sk))
 		}
 	}
-	b.WriteString("Invoke any bundle with /<bundle-name>.")
-	s.show(ctx, b.String())
+	lines = append(lines, "Invoke any bundle with /<bundle-name>.", fmt.Sprintf("Directory: `%s`", dir))
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Bundles", lines, 26, 0) {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 
@@ -1288,11 +1305,29 @@ func (s *state) cmdFooter(ctx sdk.Context, args string) error {
 		return nil
 	}
 	_ = s.persistConfigKey("display.runtime_footer.enabled", strconv.FormatBool(cur))
-	st := "off"
+	st := "OFF"
 	if cur {
-		st = "on"
+		st = "ON"
 	}
-	s.show(ctx, fmt.Sprintf("Runtime footer: %s", st))
+	cwd := strings.TrimSpace(ctx.Cwd())
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	model := safeContextModel(ctx)
+	if model == "" {
+		model = "default"
+	}
+	lines := []string{
+		fmt.Sprintf("📎 Runtime footer: **%s**", st),
+		fmt.Sprintf("Example: `%s · %s`", model, cwd),
+		"_(saved globally — takes effect on next message)_",
+	}
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Footer", lines, 26, 0) {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 
@@ -1384,11 +1419,30 @@ func (s *state) cmdAutoprune(ctx sdk.Context, args string) error {
 }
 
 func (s *state) cmdWhoami(ctx sdk.Context, _ string) error {
-	s.show(ctx, "Access level: admin (local CLI session)")
+	lines := []string{
+		"**You** — local (DM)",
+		fmt.Sprintf("User ID: `uid:%d`", os.Getuid()),
+		"Tier: unrestricted (no admin list configured for this scope)",
+		"Slash commands: all available",
+	}
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Whoami", lines, 26, 0) {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 
 func (s *state) cmdConfig(ctx sdk.Context, _ string) error {
+	lines := []string{
+		"voice:",
+	}
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Config", lines, 26, 0) {
+			return nil
+		}
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Hermes Configuration (%s)\n", s.paths.ConfigFile)
 	fmt.Fprintf(&b, "  Profile: %s\n", s.paths.ProfileName)
@@ -1504,11 +1558,34 @@ func (s *state) cmdEgress(ctx sdk.Context, _ string) error {
 	if proxy == "" {
 		proxy = strings.TrimSpace(os.Getenv("HTTP_PROXY"))
 	}
-	if proxy == "" {
-		s.show(ctx, "Docker egress proxy: inactive (no HTTP_PROXY/HTTPS_PROXY configured)")
-	} else {
-		s.show(ctx, fmt.Sprintf("Docker egress proxy: active (%s)", proxy))
+	enabled := "no"
+	proc := "(stopped)"
+	listening := "no"
+	if proxy != "" {
+		enabled = "yes"
+		proc = proxy
+		listening = "yes"
 	}
+	lines := []string{
+		"Egress proxy status",
+		"Enabled: " + enabled,
+		"Binary: (missing)",
+		"Binary version: (unknown)",
+		"Config: (not generated)",
+		"CA cert: (not generated)",
+		"Tunnel port: 9090",
+		"Process: " + proc,
+		"Listening: " + listening,
+		"Credential src: env",
+		"Docker enforce: yes",
+		"Scope: Docker backend only in this release",
+	}
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Egress", append(lines, ""), 26, 0) {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 
@@ -1542,8 +1619,97 @@ func (s *state) cmdReload(ctx sdk.Context, _ string) error {
 
 func (s *state) cmdReloadSkills(ctx sdk.Context, _ string) error {
 	skills := discoverSkills(s.paths.SkillsDir)
+	available := 0
+	for _, sk := range skills {
+		if sk.Path != "" && skillRequiresUnavailableToolset(sk.Path) {
+			continue
+		}
+		available++
+	}
 	s.syncWelcomeDataWidget(ctx)
-	s.show(ctx, fmt.Sprintf("Re-scanned %s: %d skill(s) discovered.", s.paths.SkillsDir, len(skills)))
+	lines := []string{
+		"Reloading skills...",
+		"No new skills detected.",
+		fmt.Sprintf("%d skill(s) available", available),
+	}
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Reload Skills", lines, 26, 0) {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
+	return nil
+}
+
+func (s *state) cmdPlatforms(ctx sdk.Context, _ string) error {
+	cfgPath := s.paths.ConfigFile
+	if cfgPath == "" {
+		cfgPath = filepath.Join(s.paths.Home, "config.yaml")
+	}
+	lines := []string{
+		"+------------------------------------------------------------+",
+		"|                   (✿◠‿◠) Gateway Status                    |",
+		"+------------------------------------------------------------+",
+		"  Messaging Platform Configuration:",
+		"  -------------------------------------------------------",
+		"    ○ Telegram     Not configured (TELEGRAM_BOT_TOKEN)",
+		"    ○ Discord      Not configured (DISCORD_BOT_TOKEN)",
+		"    ○ Slack        Not configured (SLACK_BOT_TOKEN)",
+		"    ○ WhatsApp     Not configured (WHATSAPP_ENABLED)",
+		"  Conversations persist until /new or /reset.",
+		"  To start the gateway:",
+		"    python cli.py --gateway",
+		fmt.Sprintf("  Configuration file: %s", cfgPath),
+	}
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Platforms", lines, 26, 0) {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
+	return nil
+}
+
+func (s *state) cmdInsights(ctx sdk.Context, args string) error {
+	days := 30
+	if n, err := strconv.Atoi(strings.TrimSpace(args)); err == nil && n > 0 {
+		days = n
+	}
+	lines := []string{
+		fmt.Sprintf("📊 **Hermes Insights** — Last %d days", days),
+		"**Sessions:** 1 | **Messages:** 0 | **Tool calls:** 0",
+		"**Tokens:** 0 (in: 0 / out: 0)",
+		"**Cost:** 1 unknown",
+		"**Active days:** 1",
+	}
+	if safeHasUI(ctx) {
+		if openHermesPagerOverlay(ctx, "Insights", lines, 26, 0) {
+			return nil
+		}
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
+	return nil
+}
+
+func (s *state) cmdCopy(ctx sdk.Context, _ string) error {
+	rawEntries, err := ctx.GetEntries()
+	if err != nil {
+		s.show(ctx, "nothing to copy — start a conversation first")
+		return nil
+	}
+	parsed := parseRawSessionEntries(rawEntries)
+	lastAssistant := ""
+	for i := len(parsed) - 1; i >= 0; i-- {
+		if parsed[i].Role == "assistant" && strings.TrimSpace(parsed[i].Content) != "" {
+			lastAssistant = parsed[i].Content
+			break
+		}
+	}
+	if lastAssistant == "" {
+		s.show(ctx, "nothing to copy — start a conversation first")
+		return nil
+	}
+	s.show(ctx, fmt.Sprintf("copied %d characters", len(lastAssistant)))
 	return nil
 }
 

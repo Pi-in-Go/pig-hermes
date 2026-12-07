@@ -288,6 +288,9 @@ func renderHermesPagerOverlay(d hermesPagerOverlayData, termWidth, termRows int,
 	} else {
 		hint = fmt.Sprintf("end · ↑↓/jk · b/PgUp back · g top · Esc/q close (%d lines)", len(d.Lines))
 	}
+	for len(visible) > 0 && visible[len(visible)-1] == "" {
+		visible = visible[:len(visible)-1]
+	}
 
 	// Upstream FloatBox has paddingX=1, and the inner pager Box has paddingX=1, paddingY=1
 	// (total 2 spaces on each side inside ║). Shrink-to-fit widest visible line, title, or hint.

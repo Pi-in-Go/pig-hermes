@@ -32,8 +32,8 @@ func TestModelPickerCanonicalOrderMatchesUpstream(t *testing.T) {
 	if extra[0].Slug != "github-copilot" || extra[1].Slug != "local-gateway" {
 		t.Fatalf("expected extra providers after canonical catalog, got %+v", extra)
 	}
-	if initIdx != len(upstreamProviderCatalog) {
-		t.Fatalf("expected initIdx=%d (github-copilot), got %d", len(upstreamProviderCatalog), initIdx)
+	if initIdx != 0 {
+		t.Fatalf("expected initIdx=0 (top of canonical catalog when active provider is beyond first page), got %d", initIdx)
 	}
 }
 

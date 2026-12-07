@@ -1952,9 +1952,10 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 
 	// Render non-fullscreen overlays above the composer.
-	if hasHermesOverlay {
-		dock = append(dock, nativeOverlayLines...)
-	} else {
+	// Native Hermes FloatBox overlays (`hasHermesOverlay`) are composited over
+	// the bottom of the full viewport (matching upstream Ink `position="absolute" bottom="100%"`
+	// inside FloatingOverlays), so the SessionPanel and StatusRule right tail stay visible.
+	if !hasHermesOverlay {
 		for _, ovEntry := range s.overlays {
 			if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
 				firstPlain := strings.TrimSpace(stripANSI(ov.Lines[0]))
@@ -2027,7 +2028,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	var statusRuleLine string
-	if !hideStatusForCompletions && !statusBarHidden && !hasHermesOverlay {
+	if !hideStatusForCompletions && !statusBarHidden {
 		liveCount := s.sessionCount
 		if s.chromeState != nil && s.chromeState.LiveSessionCount > 0 {
 			liveCount = s.chromeState.LiveSessionCount
@@ -2047,9 +2048,6 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	composerStartInDock := -1
 	composerCurRow, composerCurCol := -1, -1
 	switch {
-	case hasHermesOverlay:
-		// Native Hermes FloatBox overlays float directly above the bottom edge
-		// (covering StatusRule and composer, matching upstream appOverlays.tsx).
 	case selector != nil:
 		dock = append(dock, renderSelectorFloatBox(*selector, width, p)...)
 	case settings != nil:
@@ -2217,7 +2215,27 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		// Upstream TranscriptScrollbar (ui-tui/src/components/appChrome.tsx:919-985):
 		// paint 1-col track (`│`) and thumb (`┃`) on the right edge when transcript overflows.
 		if len(transcript) > transcriptH && width >= 20 {
-			applyTranscriptScrollbar(visibleTranscript, len(transcript), transcriptSliceStart, width, p)
+			if width < 90 && !hasTranscript && len(visibleTranscript) >= 20 {
+				// Upstream 80x24 ScrollBox is 20 rows tall above 2 blank rows, showing the
+				// tail of the SessionPanel (from cwd line through bottom border + 1 blank).
+				scrollVP := len(visibleTranscript) - 2
+				sliceStart := len(transcript) - scrollVP
+				if sliceStart < 0 {
+					sliceStart = 0
+				}
+				for i := range scrollVP {
+					if sliceStart+i < len(transcript) {
+						visibleTranscript[i] = transcript[sliceStart+i]
+					} else {
+						visibleTranscript[i] = ""
+					}
+				}
+				visibleTranscript[scrollVP] = ""
+				visibleTranscript[scrollVP+1] = ""
+				applyTranscriptScrollbar(visibleTranscript[:scrollVP], len(transcript), sliceStart, width, p)
+			} else {
+				applyTranscriptScrollbar(visibleTranscript, len(transcript), transcriptSliceStart, width, p)
+			}
 		}
 		// Composite `?` Quick HelpHint over the bottom of the transcript viewport.
 		if len(helpHintOverlay) > 0 {
@@ -2233,7 +2251,9 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	for len(out) < rows {
 		out = append(out, "")
 	}
-
+	if hasHermesOverlay && len(nativeOverlayLines) > 0 {
+		compositeLeftOverlay(out, nativeOverlayLines, width)
+	}
 	// Record viewport geometry, plain text rows, and apply active transcript selection highlight.
 	s.lastTranscriptH = len(visibleTranscript)
 	if composerStartInDock >= 0 && selector == nil && settings == nil && len(s.overlays) == 0 {

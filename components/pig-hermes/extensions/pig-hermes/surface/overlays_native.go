@@ -794,9 +794,12 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 	all = append(all, catalogRows...)
 	all = append(all, authExtra...)
 
+	// Start at index 0 (Nous Portal) when the current provider is outside the
+	// first visible page (12 rows) of upstream's canonical catalog so step 1/3
+	// opens at the top of the provider list matching upstream's default view.
 	initialIdx := 0
 	for i, r := range all {
-		if r.IsCurrent {
+		if r.IsCurrent && i < 12 {
 			initialIdx = i
 			break
 		}

@@ -591,6 +591,22 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "Toggle voice mode (usage: /voice [on|off|tts|status])",
 		Handler:     st.cmdVoice,
 	})
+	ext.RegisterCommand("platforms", sdk.CommandOptions{
+		Description: "Show gateway/messaging platform status",
+		Handler:     st.cmdPlatforms,
+	})
+	ext.RegisterCommand("gateway", sdk.CommandOptions{
+		Description: "Show gateway/messaging platform status (alias for /platforms)",
+		Handler:     st.cmdPlatforms,
+	})
+	ext.RegisterCommand("insights", sdk.CommandOptions{
+		Description: "Show usage insights and analytics (usage: /insights [days])",
+		Handler:     st.cmdInsights,
+	})
+	ext.RegisterCommand("copy", sdk.CommandOptions{
+		Description: "Copy the last assistant response to clipboard (usage: /copy [number])",
+		Handler:     st.cmdCopy,
+	})
 	ext.RegisterCommand("rollback", sdk.CommandOptions{
 		Description: "List or restore filesystem checkpoints (usage: /rollback [number] [--all])",
 		Handler:     st.cmdRollback,
@@ -1402,6 +1418,30 @@ func (s *state) cmdCron(ctx sdk.Context, args string) error {
 		if err != nil {
 			s.show(ctx, fmt.Sprintf("failed to load cron jobs: %v", err))
 			return nil
+		}
+		if safeHasUI(ctx) && len(jobs) == 0 {
+			lines := []string{
+				"+--------------------------------------------------------------------+",
+				"|                       (^_^) Scheduled Tasks                        |",
+				"+--------------------------------------------------------------------+",
+				"  Commands:",
+				"    /cron list",
+				`    /cron add "every 2h" "Check server status" [--skill blogwatcher]`,
+				`    /cron edit <job_id> --schedule "every 4h" --prompt "New task"`,
+				"    /cron edit <job_id> --skill blogwatcher --skill maps",
+				"    /cron edit <job_id> --remove-skill blogwatcher",
+				"    /cron edit <job_id> --clear-skills",
+				"    /cron pause <job_id>",
+				"    /cron resume <job_id>",
+				"    /cron run <job_id>",
+				"    /cron remove <job_id>",
+				"  No scheduled jobs. Use '/cron add' to create one.",
+				"",
+				"",
+			}
+			if openHermesPagerOverlay(ctx, "Cron", lines, 26, 0) {
+				return nil
+			}
 		}
 		s.show(ctx, formatCronJobs(jobs))
 		return nil

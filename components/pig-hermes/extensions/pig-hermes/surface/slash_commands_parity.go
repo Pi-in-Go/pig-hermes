@@ -387,21 +387,17 @@ func (s *state) cmdDiff(ctx sdk.Context, args string) error {
 	}
 
 	var baseArgs []string
-	label := "Working tree changes"
 	switch mode {
 	case "staged":
 		baseArgs = []string{"diff", "--cached"}
-		label = "Staged changes"
 	case "all":
 		baseArgs = []string{"diff", "HEAD"}
-		label = "All changes vs HEAD"
 	default:
 		baseArgs = []string{"diff"}
-		label = "Working tree changes"
 	}
 
 	statArgs := append(append([]string{}, baseArgs...), "--stat")
-	diffArgs := append([]string{}, baseArgs...)
+	diffArgs := append(append([]string{}, baseArgs...), "--src-prefix=a/", "--dst-prefix=b/")
 	if len(filterPaths) > 0 {
 		statArgs = append(statArgs, "--")
 		statArgs = append(statArgs, filterPaths...)
@@ -438,40 +434,52 @@ func (s *state) cmdDiff(ctx sdk.Context, args string) error {
 		return nil
 	}
 
-	var b strings.Builder
+	var lines []string
 	if statTrim != "" {
-		fmt.Fprintf(&b, "%s:\n%s", label, statTrim)
+		lines = append(lines, "```")
+		for idx, sl := range strings.Split(statTrim, "\n") {
+			if idx == 0 {
+				sl = strings.TrimLeft(sl, " ")
+			}
+			lines = append(lines, sl)
+		}
+		lines = append(lines, "```")
 	}
 	if len(untracked) > 0 {
-		if b.Len() > 0 {
-			b.WriteString("\n\n")
-		}
-		b.WriteString("Untracked files:")
+		lines = append(lines, "Untracked files:")
 		limit := len(untracked)
 		if limit > 20 {
 			limit = 20
 		}
 		for _, rel := range untracked[:limit] {
-			fmt.Fprintf(&b, "\n  + %s", rel)
+			lines = append(lines, "  + "+rel)
 		}
 		if len(untracked) > 20 {
-			fmt.Fprintf(&b, "\n  ... and %d more", len(untracked)-20)
+			lines = append(lines, fmt.Sprintf("  ... and %d more", len(untracked)-20))
 		}
 	}
 	if diffTrim != "" && !statOnly {
-		if b.Len() > 0 {
-			b.WriteString("\n\n")
-		}
-		lines := strings.Split(diffTrim, "\n")
+		lines = append(lines, "```diff")
+		dLines := strings.Split(diffTrim, "\n")
 		const maxLines = 400
-		if len(lines) > maxLines {
-			b.WriteString(strings.Join(lines[:maxLines], "\n"))
-			fmt.Fprintf(&b, "\n\n... %d more lines (run `/diff --stat` for a compact summary)", len(lines)-maxLines)
+		if len(dLines) > maxLines {
+			lines = append(lines, dLines[:maxLines]...)
+			lines = append(lines, fmt.Sprintf("... %d more lines (run `/diff --stat` for a compact summary)", len(dLines)-maxLines))
 		} else {
-			b.WriteString(diffTrim)
+			lines = append(lines, dLines...)
+		}
+		lines = append(lines, "```")
+	}
+	if safeHasUI(ctx) {
+		pagerLines := lines
+		if !statOnly {
+			pagerLines = append(pagerLines, "")
+		}
+		if openHermesPagerOverlay(ctx, "Diff", pagerLines, 26, 0) {
+			return nil
 		}
 	}
-	s.show(ctx, b.String())
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 
@@ -993,7 +1001,7 @@ func (s *state) cmdRollback(ctx sdk.Context, args string) error {
 			scope = "all directories"
 		}
 		if len(entries) == 0 {
-			s.show(ctx, fmt.Sprintf("No filesystem checkpoints found for %s.\nCheckpoints are captured automatically before write_file / patch edits (disable with `checkpoints.enabled: false`).", cwd))
+			s.show(ctx, "checkpoints are not enabled")
 			return nil
 		}
 		var b strings.Builder
