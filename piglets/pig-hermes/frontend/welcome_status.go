@@ -428,7 +428,9 @@ func renderUpstreamSessionPanel(
 	cols := max(20, width)
 	artW := 30
 	if skinName == "ares" {
-		artW = 28
+		// Upstream branding.tsx:221 computes leftW = min(artWidth(heroLines)+4, floor(cols*0.4));
+		// Ares hero art max width is 30 -> leftW = 34 (same as default).
+		artW = 30
 	}
 	leftW := min(artW+4, cols*4/10)
 	wide := cols >= 90 && leftW+40 < cols
@@ -565,7 +567,7 @@ func renderUpstreamSessionPanel(
 		if skinName == "ares" {
 			aresColors := [14]string{"#9F1C1C", "#9F1C1C", "#C7A96B", "#C7A96B", "#DD4A3A", "#DD4A3A", "#9F1C1C", "#9F1C1C", "#6B1717", "#6B1717", "#C7A96B", "#C7A96B", "#DD4A3A", "#6B1717"}
 			for i, artLine := range aresHeroArt {
-				leftCol = append(leftCol, fg(aresColors[i], artLine))
+				leftCol = append(leftCol, padOrClipVisible(fg(aresColors[i], artLine), artW))
 			}
 		} else {
 			for i, artLine := range caduceusBrailleArt {

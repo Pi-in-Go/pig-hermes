@@ -73,6 +73,11 @@ func registerPromptHooks(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.C
 		snap := memStore.LoadSnapshot()
 		state.frozenSnap = &snap
 		state.mu.Unlock()
+		if cwd := safeCwd(ctx); cwd != "" {
+			if notice := untrustedProjectNotice(ctx, cwd, p, cfg); notice != "" {
+				ctx.Notify(notice, "warning")
+			}
+		}
 		return nil, nil
 	})
 
@@ -155,12 +160,15 @@ func applyPromptSections(
 	toolsGuidance := buildToolsGuidanceSection(cfg)
 
 	// Tier 2 (Context): Project context files in strict Hermes priority order.
-	contextBlock := buildContextSection(cwd)
+	// Gated on explicit stored project trust so an untrusted repo cannot inject instructions.
+	contextBlock := ""
+	if IsProjectTrustedExplicit(ctx, cwd) {
+		contextBlock = buildContextSection(cwd)
+	}
 
 	// Tier 3 (Volatile): Skills index, Frozen Memory + External Provider Prefetch, Environment.
-	skills := DiscoverSkills(cwd, p, cfg)
+	skills := DiscoverSkillsWithTrust(cwd, p, cfg, IsProjectTrustedForSkills(ctx, cwd, cfg))
 	skillsBlock := buildSkillsSection(skills)
-
 	query := extractUserPrompt(data)
 	sessionID := safeSessionID(ctx)
 	memoryBlock := buildMemorySection(contextFromSDK(ctx), snap, memStore, sessionID, query)

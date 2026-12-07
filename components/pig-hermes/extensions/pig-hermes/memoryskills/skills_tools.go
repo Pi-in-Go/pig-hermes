@@ -229,6 +229,10 @@ func registerSkillsTools(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.C
 }
 
 func resolveSkillRoots(cwd string, p paths.ProfilePaths, cfg *config.Config) []skillRoot {
+	return resolveSkillRootsWithTrust(cwd, p, cfg, true)
+}
+
+func resolveSkillRootsWithTrust(cwd string, p paths.ProfilePaths, cfg *config.Config, projectTrusted bool) []skillRoot {
 	var roots []skillRoot
 	seen := make(map[string]bool)
 	addRoot := func(tier int, source, dir string) {
@@ -249,8 +253,9 @@ func resolveSkillRoots(cwd string, p paths.ProfilePaths, cfg *config.Config) []s
 
 	dropInDisabled := paths.IsDropInDiscoveryDisabled()
 
-	// Tier 0: project (.hermes/skills, .agents/skills) under git root or cwd.
-	if cwd != "" {
+	// Tier 0: project (.hermes/skills, .agents/skills) under git root or cwd —
+	// gated on project trust (matching upstream agent/skill_utils.py:567-601 and PiG trust).
+	if cwd != "" && projectTrusted {
 		projectBase := findGitRoot(cwd)
 		if projectBase == "" {
 			projectBase = cwd
@@ -289,10 +294,15 @@ func resolveSkillRoots(cwd string, p paths.ProfilePaths, cfg *config.Config) []s
 // DiscoverSkills scans skill roots in precedence order: project > local > extra.
 // Higher-precedence tiers shadow lower-precedence skills with the same name.
 func DiscoverSkills(cwd string, p paths.ProfilePaths, cfg *config.Config) []SkillMeta {
-	roots := resolveSkillRoots(cwd, p, cfg)
+	return DiscoverSkillsWithTrust(cwd, p, cfg, true)
+}
+
+// DiscoverSkillsWithTrust scans skill roots, skipping project-local skill dirs
+// (<repo>/.hermes/skills, <repo>/.agents/skills) when projectTrusted is false.
+func DiscoverSkillsWithTrust(cwd string, p paths.ProfilePaths, cfg *config.Config, projectTrusted bool) []SkillMeta {
+	roots := resolveSkillRootsWithTrust(cwd, p, cfg, projectTrusted)
 	byName := make(map[string]SkillMeta)
 	var order []string
-
 	for _, r := range roots {
 		info, err := os.Stat(r.Dir)
 		if err != nil || !info.IsDir() {
@@ -664,11 +674,9 @@ func resolveSafeSkillFile(skillDir, relPath string, requireSubdir bool) (string,
 
 	return target, nil
 }
-
 func handleSkillsList(ctx sdk.Context, p paths.ProfilePaths, cfg *config.Config, params map[string]any) sdk.ToolResult {
 	cwd := safeCwd(ctx)
-	skills := DiscoverSkills(cwd, p, cfg)
-
+	skills := DiscoverSkillsWithTrust(cwd, p, cfg, IsProjectTrustedForSkills(ctx, cwd, cfg))
 	catFilter := strings.ToLower(strings.TrimSpace(stringParam(params, "category")))
 	queryFilter := strings.ToLower(strings.TrimSpace(stringParam(params, "query")))
 
@@ -728,7 +736,7 @@ func handleSkillView(ctx sdk.Context, p paths.ProfilePaths, cfg *config.Config, 
 	}
 
 	cwd := safeCwd(ctx)
-	skills := DiscoverSkills(cwd, p, cfg)
+	skills := DiscoverSkillsWithTrust(cwd, p, cfg, IsProjectTrustedForSkills(ctx, cwd, cfg))
 	skill, found := findSkillByName(skills, name)
 	if !found {
 		return jsonToolError(fmt.Sprintf("Skill '%s' not found. Use skills_list() to see available skills.", name))

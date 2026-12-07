@@ -1938,6 +1938,19 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 							}
 						}
 					}
+					// Upstream ui-tui/src/app/createGatewayEventHandler.ts: when a user steers
+					// during approval (`steer queued`), upstream renders the steer line before
+					// the collapsed tool-calls block without the preceding thinking row or error mark.
+					if i+1 < len(s.mainNodes) && isSteerQueuedSystemNode(s.mainNodes[i+1].node) {
+						steerLines := s.renderMainNodeLocked(s.mainNodes[i+1].node, width, p)
+						transcript = append(transcript, steerLines...)
+						transcript = append(transcript, "")
+						i++
+						groupThink = nil
+						for k := range cards {
+							cards[k].Status = fe.ToolDone
+						}
+					}
 					base := len(transcript)
 					glines, gtoggles := renderToolTrailGroupToggleable(groupID, groupThink, cards, width, p, s.sectionExpanded)
 					for off, key := range gtoggles {
@@ -3684,4 +3697,17 @@ func sliceANSIFrom(s string, startCol int) string {
 		return ""
 	}
 	return activeSGR.String() + s[i:]
+}
+
+func isSteerQueuedSystemNode(n fe.Node) bool {
+	v, ok := n.(fe.Lines)
+	if !ok {
+		return false
+	}
+	for _, l := range v.Lines {
+		if strings.Contains(stripANSI(l), "steer queued — arrives after next tool call:") {
+			return true
+		}
+	}
+	return false
 }

@@ -13,7 +13,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `startup_empty_80x24` | (none, empty-dir) | 80x24 | 0 | yes | 0 | yes |  |
 | `startup_home_122x40` | (none, ~) | 122x40 | 4 | no | 0 | yes |  |
 | `startup_home_80x24` | (none, ~) | 80x24 | 0 | yes | 0 | yes |  |
-| `theme_ares` | skin: ares | 122x40 | 30 | no | 26 | no |  |
+| `theme_ares` | skin: ares | 122x40 | 12 | no | 8 | no |  |
 | `theme_mono` | skin: mono | 122x40 | 4 | no | 0 | yes |  |
 | `key_slash_menu` | `/` | 122x40 | 2 | no | 0 | yes |  |
 | `key_slash_scroll` | `/` + 5×Down | 122x40 | 4 | no | 2 | no |  |
@@ -136,6 +136,7 @@ A scenario is *identical apart from the name* when every differing line contains
 - `/export`: exports the current session transcript to JSON or Markdown (`surface/journey_export_import.go`); upstream shared gateway returns 'not available on the shared gateway yet'.
 - `/pet`: toggles and selects the Hermes Petdex companion in the status chrome (`surface/slash_commands_extended.go`); upstream shared gateway returns 'not available on the shared gateway yet'.
 - `picker_tools` (`/tools`): groups and labels pig-hermes's own live tool catalogue using upstream's layout (`overlays_native.go`); differs only because the piglet's real tool catalogue differs from upstream's.
+- Untrusted project `.env` & context files (`AGENTS.md`, `.hermes.md`, `CLAUDE.md`, `.cursorrules`): Hermes loads a project `.env` (`env_loader.py:967`) and project context files (`prompt_builder.py:142-1670`) without a trust prompt; pig-hermes ignores repo `.env` and gates project context files + skills on PiG's `ctx.IsProjectTrusted()` (`memoryskills/prompt.go:159`, `skills_tools.go:258`).
 
 ## Scripted Model Turns (Clean Synthetic HOME + Local OpenAI SSE Stub)
 
@@ -157,7 +158,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `approval_once_122x40` | 12 | no |  |
 | `approval_session_122x40` | 12 | no |  |
 | `approval_deny_122x40` | 14 | no |  |
-| `approval_tell_122x40` | 30 | no |  |
+| `approval_tell_122x40` | 20 | no |  |
 | `approval_multi_tool_122x40` | 18 | no |  |
 | `clarify_select_122x40` | 42 | no |  |
 | `clarify_cancel_122x40` | 26 | no |  |

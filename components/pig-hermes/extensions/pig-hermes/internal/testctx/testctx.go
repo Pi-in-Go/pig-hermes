@@ -17,6 +17,11 @@ import (
 // host responding to host RPCs with safe empty defaults, returning a real
 // sdk.Context wired to that host. The connection shuts down on t.Cleanup.
 func New(t *testing.T, cwd string) sdk.Context {
+	return NewWithTrust(t, cwd, false)
+}
+
+// NewWithTrust is like New but configures the fake host's isProjectTrusted RPC reply.
+func NewWithTrust(t *testing.T, cwd string, hostTrusted bool) sdk.Context {
 	t.Helper()
 	if cwd == "" {
 		cwd = t.TempDir()
@@ -104,6 +109,8 @@ func New(t *testing.T, cwd string) sdk.Context {
 					res = map[string]any{"tools": []any{}}
 				case "getActiveTools":
 					res = map[string]any{"tools": []string{}}
+				case "isProjectTrusted":
+					res = map[string]any{"trusted": hostTrusted}
 				}
 				_ = writeFrame(map[string]any{
 					"type": "call_result",
