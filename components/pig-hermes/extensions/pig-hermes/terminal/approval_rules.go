@@ -129,92 +129,63 @@ var hardlineRules = []commandRuleSpec{
 		description: "recursive delete of home directory",
 		hardline:    true,
 	},
+	// 5. mkfs* (tools/approval_detection.py:195)
 	{
-		re:          regexp.MustCompile(`(?i)` + reCmdPos + `find\s+(?:/|/\*|~/?|"?\$home"?)(?:\s+[^;&|\n]*)?\s+-delete\b`),
-		description: "recursive find -delete on root or home directory",
-		hardline:    true,
-	},
-	// 6. mkfs*
-	{
-		re:          regexp.MustCompile(`(?i)` + reCmdPos + `mkfs(?:\.[a-z0-9_-]+)?\b`),
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `mkfs(?:\.[a-z0-9]+)?\b`),
 		description: "format filesystem (mkfs)",
 		hardline:    true,
 	},
-	// 7. Disk partitioning / wipe
+	// 6. dd to raw block device (tools/approval_detection.py:199 — sd|nvme|hd|mmcblk|vd|xvd only)
 	{
-		re:          regexp.MustCompile(`(?i)` + reCmdPos + `(?:wipefs|fdisk|parted|gdisk|sfdisk|diskutil\s+erase(?:disk|volume))\b`),
-		description: "destructive disk partitioning or wipe",
-		hardline:    true,
-	},
-	// 8. dd to raw block device
-	{
-		re:          regexp.MustCompile(`(?i)` + reCmdPos + `dd\b[^\n]*\bof=/dev/(?:sd|nvme|hd|mmcblk|vd|xvd|r?disk)[a-z0-9]*`),
+		re:          regexp.MustCompile(`(?i)` + reCmdPos + `dd\b[^\n]*\bof=/dev/(?:sd|nvme|hd|mmcblk|vd|xvd)[a-z0-9]*`),
 		description: "dd to raw block device",
 		hardline:    true,
 	},
-	// 9. Direct redirect to raw block device (quote-masked so prose doesn't fire)
+	// 7. Direct redirect to raw block device (tools/approval_detection.py:208 — quote-masked)
 	{
-		re:          regexp.MustCompile(`(?i)>\s*/dev/(?:sd|nvme|hd|mmcblk|vd|xvd|r?disk)[a-z0-9]*\b`),
+		re:          regexp.MustCompile(`(?i)>\s*/dev/(?:sd|nvme|hd|mmcblk|vd|xvd)[a-z0-9]*\b`),
 		description: "redirect to raw block device",
 		hardline:    true,
 		quoteMasked: true,
 	},
-	// 10. Fork bomb (quote-masked)
+	// 8. Fork bomb (tools/approval_detection.py:209 — quote-masked)
 	{
 		re:          regexp.MustCompile(`:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:`),
 		description: "fork bomb",
 		hardline:    true,
 		quoteMasked: true,
 	},
-	// 11. Unbounded background fork loop (quote-masked)
-	{
-		re:          regexp.MustCompile(`(?i)\b(?:while\s+true|for\s*\(\s*;\s*;\s*\))\b[^;\n]*&\s*(?:done|\})`),
-		description: "unbounded background fork loop",
-		hardline:    true,
-		quoteMasked: true,
-	},
-	// 12. kill -9 -1 / kill all processes
+	// 9. kill -9 -1 / kill all processes (tools/approval_detection.py:212)
 	{
 		re:          regexp.MustCompile(`(?i)` + reCmdPos + `kill\s+(?:-\S+\s+)*-1\b`),
 		description: "kill all processes",
 		hardline:    true,
 	},
-	// 13. shutdown / reboot / halt / poweroff
+	// 10. shutdown / reboot / halt / poweroff (tools/approval_detection.py:213)
 	{
 		re:          regexp.MustCompile(`(?i)` + reCmdPos + `(?:shutdown|reboot|halt|poweroff)(?:\.exe)?\b`),
 		description: "system shutdown/reboot",
 		hardline:    true,
 	},
-	// 14. init 0 / init 6
+	// 11. init 0 / init 6 (tools/approval_detection.py:214)
 	{
 		re:          regexp.MustCompile(`(?i)` + reCmdPos + `init\s+[06]\b`),
 		description: "init 0/6 (shutdown/reboot)",
 		hardline:    true,
 	},
-	// 15. systemctl poweroff / reboot / halt / kexec
+	// 12. systemctl poweroff / reboot / halt / kexec (tools/approval_detection.py:215)
 	{
 		re:          regexp.MustCompile(`(?i)` + reCmdPos + `systemctl\s+(?:poweroff|reboot|halt|kexec)\b`),
 		description: "systemctl poweroff/reboot",
 		hardline:    true,
 	},
-	// 16. telinit 0 / 6
+	// 13. telinit 0 / 6 (tools/approval_detection.py:216)
 	{
 		re:          regexp.MustCompile(`(?i)` + reCmdPos + `telinit\s+[06]\b`),
 		description: "telinit 0/6 (shutdown/reboot)",
 		hardline:    true,
 	},
-	// 17. chmod -R 777 / & chown -R ... /
-	{
-		re:          regexp.MustCompile(`(?i)` + reCmdPos + `chmod\s+(?:-[a-z]*r[a-z]*|--recursive)\s+(?:0?777|a\+rwx)\s+/(?:\s|$|[;&|])`),
-		description: "recursive world-writable permissions on root filesystem (chmod -R 777 /)",
-		hardline:    true,
-	},
-	{
-		re:          regexp.MustCompile(`(?i)` + reCmdPos + `chown\s+(?:-[a-z]*r[a-z]*|--recursive)\s+\S+\s+/(?:\s|$|[;&|])`),
-		description: "recursive ownership change on root filesystem (chown -R /)",
-		hardline:    true,
-	},
-	// 18-23. Windows hardline rules (Restart-Computer/Stop-Computer, Format-Volume, format.com X:, Clear-Disk, PS/cmd recursive drive root delete)
+	// 14-19. Windows hardline rules (tools/approval_windows_hardline.py:62-78)
 	{
 		re:          regexp.MustCompile(`(?i)` + reWinCmdPos + `(?:restart|stop)-computer(?:\s|$|[;&|"'` + "`" + `)])`),
 		description: "system shutdown/reboot (PowerShell)",
@@ -429,8 +400,8 @@ var tier2DangerousRules = []commandRuleSpec{
 	{re: regexp.MustCompile(`(?i)\btruncate\s+(?:table\s+)?\w`), description: "SQL TRUNCATE"},
 	{re: regexp.MustCompile(`(?i)>\s*` + reSystemConfigPath), description: "overwrite system config"},
 	{re: regexp.MustCompile(`(?i)\bsystemctl\s+(?:-\S+\s+)*(?:stop|restart|disable|mask)\b`), description: "stop/restart system service"},
-	{re: regexp.MustCompile(`(?i)` + reCmdPos + `service\s+\S+\s+(?:stop|restart)\b`), description: "stop/restart system service (service)"},
 	{re: regexp.MustCompile(`(?i)\bkill\s+-9\s+-1\b`), description: "kill all processes"},
+	{re: regexp.MustCompile(`:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:`), description: "fork bomb"},
 	{re: regexp.MustCompile(`(?i)\bpkill\s+-9\b`), description: "force kill processes"},
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-(?:9|kill|sigkill)\b`), description: "force kill processes (killall -KILL)"},
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-s\s+(?:kill|sigkill|9)\b`), description: "force kill processes (killall -s KILL)"},
@@ -504,7 +475,6 @@ var tier2DangerousRules = []commandRuleSpec{
 	{re: regexp.MustCompile(`(?i)\bdocker(?:-compose|\s+compose)\s+` + reGlobalFlags + `rm\b`), description: "docker compose rm (container destruction)"},
 	{re: regexp.MustCompile(`(?i)\b(?:docker|podman)\s+` + reGlobalFlags + `volume\s+(?:rm|remove|prune)\b`), description: "docker/podman volume rm/prune (volume data destruction)"},
 	{re: regexp.MustCompile(`(?i)\b(?:docker|podman)\s+` + reGlobalFlags + `(?:container\s+prune|system\s+(?:prune|reset))\b`), description: "docker/podman container/system prune, podman system reset (deletes stopped containers and unused data)"},
-	{re: regexp.MustCompile(`(?i)\bkubectl\s+delete\b`), description: "Kubernetes resource deletion"},
 	{re: regexp.MustCompile(`(?i)gateway\s+run\b.*(?:&\s*$|&\s*;|\bdisown\b|\bsetsid\b)`), description: "start gateway outside systemd (use 'systemctl --user restart hermes-gateway')"},
 	{re: regexp.MustCompile(`(?i)\bnohup\b.*gateway\s+run\b`), description: "start gateway outside systemd (use 'systemctl --user restart hermes-gateway')"},
 	{re: regexp.MustCompile(`(?i)\b(?:pkill|killall)\b.*\b(?:hermes|gateway|cli\.py)\b`), description: "kill hermes/gateway process (self-termination)"},

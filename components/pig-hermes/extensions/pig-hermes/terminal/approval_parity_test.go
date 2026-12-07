@@ -110,7 +110,7 @@ func TestApprovalTier2RulesComprehensive(t *testing.T) {
 		{`icacls C:\data /grant Everyone:F`, "icacls"},
 		// Disk / SQL / Service / Process / Package manager
 		{`sqlite3 app.db "DELETE FROM users;"`, "SQL DELETE without WHERE"},
-		{`service nginx restart`, "stop/restart system service"},
+		{`systemctl restart nginx`, "stop/restart system service"},
 		{`killall -KILL worker`, "killall"},
 		{`killall -r "foo.*"`, "killall -r"},
 		{`sudo -S ls`, "sudo with privilege flag"},
