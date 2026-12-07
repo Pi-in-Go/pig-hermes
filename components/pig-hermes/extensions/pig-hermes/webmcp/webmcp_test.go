@@ -599,34 +599,35 @@ func TestExecuteCodeEnvScrubbingAndStdoutSpill(t *testing.T) {
 		t.Skip("bash not available")
 	}
 
-	// 1. Env scrubbing: sensitive keys must not leak, safe keys must remain.
+	// 1. Env scrubbing: Hermes blocklisted/internal keys must not leak; safe & user-owned keys remain
+	// (upstream tools/environments/local.py:282-313, local_env_policy.py:15-20).
 	t.Setenv("OPENAI_API_KEY", "sk-secret-openai")
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-secret")
 	t.Setenv("GITHUB_TOKEN", "ghp_secret")
 	t.Setenv("GH_TOKEN", "gho_secret")
-	t.Setenv("AWS_SECRET_ACCESS_KEY", "aws-secret")
-	t.Setenv("CUSTOM_SERVICE_SECRET", "top-secret")
-	t.Setenv("DB_PASSWORD", "pw-secret")
+	t.Setenv("AWS_BEARER_TOKEN_BEDROCK", "bedrock-secret")
+	t.Setenv("TAVILY_API_KEY", "tvly-secret")
+	t.Setenv("SUDO_PASSWORD", "pw-secret")
+	t.Setenv("NPM_TOKEN", "npm-user-token-keep")
 	t.Setenv("HERMES_PROFILE", "test-profile-keep")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	res := handleExecuteCode(ctx, map[string]any{
 		"language": "bash",
-		"code": `printf "OPENAI=%s|ANTHROPIC=%s|GITHUB=%s|GH=%s|AWS=%s|CUSTOM=%s|DB=%s|PROFILE=%s|PATH_NONEMPTY=%s\n" \
+		"code": `printf "OPENAI=%s|ANTHROPIC=%s|GITHUB=%s|GH=%s|BEDROCK=%s|TAVILY=%s|SUDO=%s|NPM=%s|PROFILE=%s|PATH_NONEMPTY=%s\n" \
 			"${OPENAI_API_KEY:-}" "${ANTHROPIC_API_KEY:-}" "${GITHUB_TOKEN:-}" "${GH_TOKEN:-}" \
-			"${AWS_SECRET_ACCESS_KEY:-}" "${CUSTOM_SERVICE_SECRET:-}" "${DB_PASSWORD:-}" \
-			"${HERMES_PROFILE:-}" "${PATH:+yes}"`,
+			"${AWS_BEARER_TOKEN_BEDROCK:-}" "${TAVILY_API_KEY:-}" "${SUDO_PASSWORD:-}" \
+			"${NPM_TOKEN:-}" "${HERMES_PROFILE:-}" "${PATH:+yes}"`,
 	}, 10, 50000)
 	if res.IsError {
 		t.Fatalf("env scrub test failed: %s", res.Content)
 	}
 	cr := res.StructuredContent.(CodeExecResult)
-	want := "OPENAI=|ANTHROPIC=|GITHUB=|GH=|AWS=|CUSTOM=|DB=|PROFILE=test-profile-keep|PATH_NONEMPTY=yes"
+	want := "OPENAI=|ANTHROPIC=|GITHUB=|GH=|BEDROCK=|TAVILY=|SUDO=|NPM=npm-user-token-keep|PROFILE=test-profile-keep|PATH_NONEMPTY=yes"
 	if strings.TrimSpace(cr.Output) != want {
 		t.Fatalf("env scrub mismatch:\ngot:  %q\nwant: %q", strings.TrimSpace(cr.Output), want)
 	}
-
 	// 2. Stdout spill: large stdout writes full output to temp spill file and returns head/tail preview.
 	res = handleExecuteCode(ctx, map[string]any{
 		"language": "bash",
@@ -668,25 +669,24 @@ func TestExecuteCodeEnvScrubbingAndStdoutSpill(t *testing.T) {
 func TestExecuteCodeSpillCapAndExtendedEnvScrub(t *testing.T) {
 	// 1. Extended sensitive env key blocking (upstream code_execution_env.py substrings).
 	blocked := []string{
-		"SENTRY_DSN",
-		"SLACK_WEBHOOK_URL",
+		"OPENAI_API_KEY",
+		"OPENAI_BASE_URL",
+		"ANTHROPIC_API_KEY",
 		"GOOGLE_APPLICATION_CREDENTIALS",
-		"SERVICE_CREDS",
-		"AUTH_HEADER",
-		"BEARER_HEADER",
-		"MY_APIKEY",
-		"SESSION_COOKIE",
-		"GITHUB_PAT",
-		"DATABASE_URL",
+		"TAVILY_API_KEY",
+		"TELEGRAM_BOT_TOKEN",
+		"SUDO_PASSWORD",
+		"HERMES_MODEL_API_KEY",
+		"AUXILIARY_VISION_API_KEY",
 	}
 	for _, k := range blocked {
 		if !isSensitiveExecEnvKey(k) {
 			t.Errorf("expected %q to be blocked by isSensitiveExecEnvKey", k)
 		}
 	}
-	for _, safe := range []string{"PATH", "HOME", "TMPDIR", "HERMES_HOME", "HERMES_PROFILE", "PATHEXT"} {
+	for _, safe := range []string{"PATH", "HOME", "TMPDIR", "HERMES_HOME", "HERMES_PROFILE", "PATHEXT", "NPM_TOKEN", "MY_CUSTOM_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"} {
 		if isSensitiveExecEnvKey(safe) {
-			t.Errorf("expected safe key %q to be kept by isSensitiveExecEnvKey", safe)
+			t.Errorf("expected safe/user key %q to be kept by isSensitiveExecEnvKey", safe)
 		}
 	}
 

@@ -354,7 +354,7 @@ func scrubbedExecEnv(environ []string) []string {
 }
 
 func isSensitiveExecEnvKey(key string) bool {
-	return safety.IsHermesInternalSecret(key) || safety.IsProviderEnvBlocklisted(key) || safety.IsCredentialShapedEnvKey(key)
+	return safety.IsHermesProviderCredential(key)
 }
 
 // spillingBuffer captures stdout in memory up to maxBytes; once stdout exceeds maxBytes,

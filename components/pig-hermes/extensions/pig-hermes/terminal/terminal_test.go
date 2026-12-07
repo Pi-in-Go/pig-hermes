@@ -371,22 +371,24 @@ func TestTerminalBackendSafetyRefusalAndEnvScrubbing(t *testing.T) {
 		t.Fatalf("unexpected ssh command: %q %v", sshCmd.Path, sshCmd.Args)
 	}
 
-	// Env scrubbing strips sensitive vars while keeping PATH/HOME.
+	// Env scrubbing strips Hermes-managed blocklisted/internal vars while keeping
+	// PATH/HOME and user-owned non-blocklisted vars (upstream local.py:282-313).
 	scrubbed := scrubbedTerminalEnv([]string{
 		"PATH=/usr/bin",
 		"HOME=/tmp/home",
 		"OPENAI_API_KEY=sk-secret",
 		"GITHUB_TOKEN=ghp_secret",
-		"MY_APP_SECRET=topsecret",
+		"OPENAI_BASE_URL=https://api.example.com",
+		"NPM_TOKEN=npm_user_token",
 		"SAFE_VAR=hello",
 	})
 	joined := strings.Join(scrubbed, "\n")
-	for _, keep := range []string{"PATH=/usr/bin", "HOME=/tmp/home", "SAFE_VAR=hello"} {
+	for _, keep := range []string{"PATH=/usr/bin", "HOME=/tmp/home", "NPM_TOKEN=npm_user_token", "SAFE_VAR=hello"} {
 		if !strings.Contains(joined, keep) {
 			t.Errorf("expected %q kept in scrubbed env, got:\n%s", keep, joined)
 		}
 	}
-	for _, drop := range []string{"OPENAI_API_KEY", "GITHUB_TOKEN", "MY_APP_SECRET"} {
+	for _, drop := range []string{"OPENAI_API_KEY", "GITHUB_TOKEN", "OPENAI_BASE_URL"} {
 		if strings.Contains(joined, drop) {
 			t.Errorf("expected %q scrubbed from env, got:\n%s", drop, joined)
 		}
