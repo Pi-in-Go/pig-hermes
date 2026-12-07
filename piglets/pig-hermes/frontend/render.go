@@ -2334,9 +2334,19 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	if statusRuleLine != "" && statusBarPos == "top" {
+		if hasTranscript && rows >= 10 {
+			if len(dock) == 0 {
+				// Match upstream appLayout.tsx: 1-row ComposerHintRow + 1 blank above StatusRule.
+				dock = append(dock, "", "")
+			} else if editor == nil {
+				// Inline prompt (approval / clarify) active in dock: upstream places 1 blank line
+				// above the card and 3 blank lines between the card and StatusRule (appLayout.tsx).
+				dock = append([]string{""}, dock...)
+				dock = append(dock, "", "", "")
+			}
+		}
 		dock = append(dock, statusRuleLine)
 	}
-
 	// Render composer, selector, or settings.
 	var composerLines []string
 	composerStartInDock := -1
@@ -2442,16 +2452,20 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		} else {
 			intro := renderEmptyStartupBannerWithData(footer, extFooter, s.mark, s.welcomeData, s.chromeState, s.env.Version, width, 40, p, s.welcomeToolsOpen, s.welcomeSkillsOpen)
 			if len(intro) > 0 {
-				introShift := len(intro) + 2
+				introShift := len(intro) + 1
 				shifted := make(map[int]string, len(transcriptToggles))
 				for idx, key := range transcriptToggles {
 					shifted[idx+introShift] = key
 				}
 				transcriptToggles = shifted
-				combined := make([]string, 0, len(intro)+2+len(transcript))
+				combined := make([]string, 0, len(intro)+1+len(transcript))
 				combined = append(combined, intro...)
-				combined = append(combined, "", "")
+				// Upstream SessionPanel + 1 blank line before first user prompt (not 2).
+				combined = append(combined, "")
 				combined = append(combined, transcript...)
+				for len(combined) > len(intro)+1 && combined[len(combined)-1] == "" {
+					combined = combined[:len(combined)-1]
+				}
 				transcript = combined
 			}
 		}

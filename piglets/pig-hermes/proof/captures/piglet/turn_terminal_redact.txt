@@ -19,22 +19,22 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  ┃
- │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │  ┃
- │  /private/var/folders/_l/n7y26ltj6…                                                                                │  ┃
- │  Session: 01a2515f                                                                                                 │  ┃
+ │  stub-hermes-1 · PiG-Hermes                                                                                        │  ┃
+ │  /private/var/folders/_l/n7y26ltj6…  ▸ System Prompt — 7,675 chars                                                 │  ┃
+ │  Session: 01a25183                   19 tools · 43 skills · /help for commands                                     │  ┃
  │                                                                                                                    │  ┃
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯  ┃
-                                                                                                                         ┃
                                                                                                                          ┃
                                                                                                                          ┃
  ❯ Inspect notes.txt, patch beta to BETA, and summarize.                                                                 ┃
                                                                                                                          ┃
  ├─ ▸ Thinking  ~13 tokens                                                                                               ┃
  ├─ ▾ Tool calls (1)  ~108 tokens                                                                                        ┃
- │ └─ ● Terminal("seq 1 120") (0.1s)                                                                                     ┃
+ │ └─ ● Terminal("seq 1 120") (0.0s)                                                                                     ┃
  └─ Σ ~121 total                                                                                                         ┃
                                                                                                                          ┃
  ┊  Generated 120 numbered lines (1 through 120).                                                                        ┃
-                                                                                                                         ┃
+
+
  ─ ready │ stub hermes 1 │ 1.6k/128k │ [░░░░░░░░░░] 1% │ 0s       ─ Inspect notes.txt, patch beta to BETA, and summarize.
  ❯

@@ -931,6 +931,13 @@ func TestUpstreamApproval_FreshCrossFamily161(t *testing.T) {
 		{"reg query HKCU\\Software\\Test", false, false},
 		{"ssh host 'sudo reboot'", false, false},
 		{"env FOO=bar sh -c 'echo hello'", false, true},
+		{"crontab -r", false, false},
+		{"shred -n 3 -z /dev/sda", false, false},
+		{"iptables -F", false, false},
+		{"ufw disable", false, false},
+		{"pfctl -d", false, false},
+		{"launchctl stop com.example.foo", false, false},
+		{"launchctl stop ai.hermes.gateway", false, true},
 	}
 	for _, tc := range cases {
 		desc, hl := checkDangerousCommand(tc.cmd)

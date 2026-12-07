@@ -1,4 +1,3 @@
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │  │
  │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │  │
  │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │  │
  │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │  │
@@ -6,30 +5,28 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │  │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │  │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │  │
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │  ┃
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣴⠦⠈⠙⠿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      file: patch, read_file, search_files, write_file                              │  │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣿⣤⡈⠁⢤⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      memory: memory                                                                │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠷⠄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      other: tool_call, tool_describe, tool_search                                  │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⠑⢶⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      skills: skill_manage, skill_view, skills_list                                 │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  ┃
- │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │  ┃
- │  /private/var/folders/_l/n7y26ltj6…                                                                                │  ┃
- │  Session: 01a2515f                                                                                                 │  ┃
+ │  stub-hermes-1 · PiG-Hermes                                                                                        │  ┃
+ │  /private/var/folders/_l/n7y26ltj6…  ▸ System Prompt — 7,683 chars                                                 │  ┃
+ │  Session: 01a25181                   19 tools · 43 skills · /help for commands                                     │  ┃
  │                                                                                                                    │  ┃
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯  ┃
-                                                                                                                         ┃
                                                                                                                          ┃
                                                                                                                          ┃
  ❯ Inspect notes.txt, patch beta to BETA, and summarize.                                                                 ┃
                                                                                                                          ┃
  └─ ▾ Tool calls (1)                                                                                                     ┃
    └─ ● ⣿ Terminal("rm -rf /tmp/hermes-stub-nonexistent-dir")                                                            ┃
-                                                                                                                         ┃
+
 ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
 ║ ⚠ approval required · delete in root path                                                                              ║
 ║  rm -rf /tmp/hermes-stub-nonexistent-dir                                                                               ║
-║                                                                                                                        ║
 ║ ▸ 1. Allow once                                                                                                        ║
 ║   2. Allow this session                                                                                                ║
 ║   3. Always allow                                                                                                      ║
@@ -37,4 +34,7 @@
 ║   5. No, and tell Hermes what to do instead                                                                            ║
 ║ ↑/↓ select · Enter confirm · 1-5 quick pick · Esc/Ctrl+C deny                                                          ║
 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
  ─ ready │ stub hermes 1 │ 7.2k/128k │ [█░░░░░░░░░] 6% │ 0s       ─ Inspect notes.txt, patch beta to BETA, and summarize.

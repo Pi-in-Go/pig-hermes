@@ -93,18 +93,19 @@ type WelcomeMCPEntry struct {
 // pig-hermes frontend renders upstream's `SessionPanel` (`Available Tools`,
 // `Available Skills (N) in M categories`, MCP servers, session ID, version).
 type WelcomeDataPayload struct {
-	Tools       []WelcomeToolEntry    `json:"tools"`
-	Toolsets    []WelcomeToolsetEntry `json:"toolsets"`
-	Skills      []WelcomeSkillEntry   `json:"skills"`
-	SkillsCount int                   `json:"skills_count"`
-	ToolsCount  int                   `json:"tools_count"`
-	MCPServers  []WelcomeMCPEntry     `json:"mcp_servers,omitempty"`
-	Version     string                `json:"version,omitempty"`
-	ReleaseDate string                `json:"release_date,omitempty"`
-	SessionID   string                `json:"session_id,omitempty"`
-	Profile     string                `json:"profile,omitempty"`
-	Skin        string                `json:"skin,omitempty"`
-	CWD         string                `json:"cwd,omitempty"`
+	Tools             []WelcomeToolEntry    `json:"tools"`
+	Toolsets          []WelcomeToolsetEntry `json:"toolsets"`
+	Skills            []WelcomeSkillEntry   `json:"skills"`
+	SkillsCount       int                   `json:"skills_count"`
+	ToolsCount        int                   `json:"tools_count"`
+	MCPServers        []WelcomeMCPEntry     `json:"mcp_servers,omitempty"`
+	Version           string                `json:"version,omitempty"`
+	ReleaseDate       string                `json:"release_date,omitempty"`
+	SessionID         string                `json:"session_id,omitempty"`
+	Profile           string                `json:"profile,omitempty"`
+	Skin              string                `json:"skin,omitempty"`
+	CWD               string                `json:"cwd,omitempty"`
+	SystemPromptChars int                   `json:"system_prompt_chars,omitempty"`
 }
 
 // batteryReading holds a lightweight OS battery probe result.
@@ -351,8 +352,8 @@ func (s *state) buildWelcomeDataPayload(ctx sdk.Context) WelcomeDataPayload {
 	cwd := s.cwd
 	skillsDir := s.paths.SkillsDir
 	toolsetName := s.toolset
+	sysPromptChars := s.systemPromptChars
 	s.mu.RUnlock()
-
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}
@@ -453,18 +454,19 @@ func (s *state) buildWelcomeDataPayload(ctx sdk.Context) WelcomeDataPayload {
 	}
 
 	return WelcomeDataPayload{
-		Tools:       tools,
-		Toolsets:    toolsets,
-		Skills:      skills,
-		SkillsCount: len(skills),
-		ToolsCount:  len(tools),
-		MCPServers:  mcpServers,
-		Version:     "2026.9.24",
-		ReleaseDate: "2026-09-24",
-		SessionID:   sid,
-		Profile:     profile,
-		Skin:        skin,
-		CWD:         cwd,
+		Tools:             tools,
+		Toolsets:          toolsets,
+		Skills:            skills,
+		SkillsCount:       len(skills),
+		ToolsCount:        len(tools),
+		MCPServers:        mcpServers,
+		Version:           "2026.9.24",
+		ReleaseDate:       "2026-09-24",
+		SessionID:         sid,
+		Profile:           profile,
+		Skin:              skin,
+		CWD:               cwd,
+		SystemPromptChars: sysPromptChars,
 	}
 }
 

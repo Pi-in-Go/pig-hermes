@@ -1,12 +1,10 @@
- ☤ PiG-Hermes · Messenger of the Digital Gods                                                                            │
-                                                                                                                         │
  ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮  │
  │                                                                                                                    │  │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⡀⠀⣀⣀⠀⢀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                           PiG-Hermes v2026.9.24 (2026-09-24)                       │  │
  │  ⠀⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣇⠸⣿⣿⠇⣸⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀⠀                                                                                    │  │
- │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │  ┃
- │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │  ┃
- │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │  ┃
+ │  ⠀⢀⣠⣴⣶⠿⠋⣩⡿⣿⡿⠻⣿⡇⢠⡄⢸⣿⠟⢿⣿⢿⣍⠙⠿⣶⣦⣄⡀⠀                                                                                    │  │
+ │  ⠀⠀⠉⠉⠁⠶⠟⠋⠀⠉⠀⢀⣈⣁⡈⢁⣈⣁⡀⠀⠉⠀⠙⠻⠶⠈⠉⠉⠀⠀      ▾ Available Tools                                                             │  │
+ │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⠛⢁⡈⠛⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      browser-use: browser_exec                                                     │  │
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠿⣿⣦⣤⣈⠁⢠⣴⣿⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      clarify: clarify                                                              │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠻⢿⣿⣦⡉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      code_execution: execute_code                                                  │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢷⣦⣈⠛⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      delegation: delegate_task                                                     │  ┃
@@ -17,19 +15,18 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠁⢰⡆⠈⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      (and 3 more toolsets…)                                                        │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⠈⣡⠞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀                                                                                    │  ┃
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  ┃
- │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │  ┃
- │  /private/var/folders/_l/n7y26ltj6…                                                                                │  ┃
- │  Session: 01a2515f                                                                                                 │  ┃
+ │  stub-hermes-1 · PiG-Hermes                                                                                        │  ┃
+ │  /private/var/folders/_l/n7y26ltj6…  ▸ System Prompt — 7,679 chars                                                 │  ┃
+ │  Session: 01a25181                   19 tools · 43 skills · /help for commands                                     │  ┃
  │                                                                                                                    │  ┃
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯  ┃
-                                                                                                                         ┃
                                                                                                                          ┃
                                                                                                                          ┃
  ❯ Inspect notes.txt, patch beta to BETA, and summarize.                                                                 ┃
                                                                                                                          ┃
  └─ ▾ Tool calls (1)                                                                                                     ┃
    └─ ● ⣿ Clarify("Which output format do you prefer?")                                                                  ┃
-                                                                                                                         ┃
+
  ask 1 question
  ▸ Which output format do you prefer?
    ▸ 1. Markdown table (Recommended)
@@ -37,4 +34,7 @@
      3. Plain text
      4. Other (type your answer)
  0/1 answered · ↑/↓ select · Enter confirm and continue · Tab/Shift+Tab switch question · Esc/Ctrl+C cancel
- ─ ready │ stub hermes 1 │ 7.3k/128k │ [█░░░░░░░░░] 6% │ 0s       ─ Inspect notes.txt, patch beta to BETA, and summarize.
+
+
+
+ ─ ready │ stub hermes 1 │ 7.2k/128k │ [█░░░░░░░░░] 6% │ 0s       ─ Inspect notes.txt, patch beta to BETA, and summarize.

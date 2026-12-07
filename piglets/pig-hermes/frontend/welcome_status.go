@@ -73,18 +73,38 @@ type WelcomeMCPEntry struct {
 // WelcomeData is the structured payload emitted by surface extension's
 // `hermes_welcome_data` widget (`__HERMES_WELCOME_DATA__:` + JSON).
 type WelcomeData struct {
-	Tools       []WelcomeToolEntry    `json:"tools"`
-	Toolsets    []WelcomeToolsetEntry `json:"toolsets"`
-	Skills      []WelcomeSkillEntry   `json:"skills"`
-	SkillsCount int                   `json:"skills_count"`
-	ToolsCount  int                   `json:"tools_count"`
-	MCPServers  []WelcomeMCPEntry     `json:"mcp_servers"`
-	Version     string                `json:"version"`
-	ReleaseDate string                `json:"release_date"`
-	SessionID   string                `json:"session_id"`
-	Profile     string                `json:"profile"`
-	Skin        string                `json:"skin"`
-	Cwd         string                `json:"cwd"`
+	Tools             []WelcomeToolEntry    `json:"tools"`
+	Toolsets          []WelcomeToolsetEntry `json:"toolsets"`
+	Skills            []WelcomeSkillEntry   `json:"skills"`
+	SkillsCount       int                   `json:"skills_count"`
+	ToolsCount        int                   `json:"tools_count"`
+	MCPServers        []WelcomeMCPEntry     `json:"mcp_servers"`
+	Version           string                `json:"version"`
+	ReleaseDate       string                `json:"release_date"`
+	SessionID         string                `json:"session_id"`
+	Profile           string                `json:"profile"`
+	Skin              string                `json:"skin"`
+	Cwd               string                `json:"cwd"`
+	SystemPromptChars int                   `json:"system_prompt_chars"`
+}
+
+func fmtCommaInt(n int) string {
+	s := fmt.Sprintf("%d", n)
+	if len(s) <= 3 {
+		return s
+	}
+	var b strings.Builder
+	rem := len(s) % 3
+	if rem > 0 {
+		b.WriteString(s[:rem])
+	}
+	for i := rem; i < len(s); i += 3 {
+		if b.Len() > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(s[i : i+3])
+	}
+	return b.String()
 }
 
 // Upstream caduceus braille art (ui-tui/src/banner.ts:55-71) and gradient.
@@ -494,6 +514,13 @@ func renderUpstreamSessionPanel(
 			rightCol = append(rightCol, fg(mutedGold, fmt.Sprintf("(and %d more categories…)", overflow)))
 		}
 	}
+	// System Prompt accordion (collapsed by default; matches upstream branding.tsx:448-461).
+	if welcome != nil && welcome.SystemPromptChars > 0 {
+		rightCol = append(rightCol, "")
+		sysHdr := fg(goldAccent, "▸ ") + fgBold(goldAccent, "System Prompt") +
+			fg(mutedGold, " — "+fmtCommaInt(welcome.SystemPromptChars)+" chars")
+		rightCol = append(rightCol, sysHdr)
+	}
 
 	// Summary line (matches upstream row 27: `19 tools · 43 skills · /help for commands`).
 	summary := fmt.Sprintf("%d tools · %d skills", toolsTotal, skillsTotal)
@@ -501,7 +528,6 @@ func renderUpstreamSessionPanel(
 		summary += fmt.Sprintf(" · %d MCP", mcpConnected)
 	}
 	rightCol = append(rightCol, fg(p.text, summary+" · ")+fg(mutedGold, "/help for commands"))
-
 	// Combine columns.
 	var inner []string
 	inner = append(inner, "") // paddingY=1 top

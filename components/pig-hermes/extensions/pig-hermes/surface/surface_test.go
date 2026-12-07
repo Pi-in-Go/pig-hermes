@@ -286,6 +286,37 @@ func (h *fakeHost) fireEvent(event string, data map[string]any) {
 	}
 }
 
+func (h *fakeHost) fireEventResult(event string, data map[string]any) any {
+	h.t.Helper()
+	if data == nil {
+		data = map[string]any{}
+	}
+	data["type"] = event
+	raw, _ := json.Marshal(data)
+	h.mu.Lock()
+	ids := append([]int(nil), h.handlers[event]...)
+	h.mu.Unlock()
+	var last any
+	for _, hid := range ids {
+		res, failure := h.roundTrip(map[string]any{
+			"method":     "event",
+			"event":      event,
+			"handler_id": hid,
+			"args":       json.RawMessage(raw),
+		})
+		if failure != "" {
+			h.t.Fatalf("event %s failed: %s", event, failure)
+		}
+		if len(res) > 0 && string(res) != "null" {
+			var decoded any
+			if err := json.Unmarshal(res, &decoded); err == nil {
+				last = decoded
+			}
+		}
+	}
+	return last
+}
+
 func (h *fakeHost) resolveToolRenderers(tool string) (string, string) {
 	h.t.Helper()
 	argv, _ := json.Marshal(map[string]any{"tool": tool, "next": nil})
@@ -1506,5 +1537,65 @@ func TestStartupAndSkinChangeDoNotPersistThemeToSharedSettings(t *testing.T) {
 	}
 	if doc["theme"] != "solarized-custom" {
 		t.Fatalf("shared settings.json theme was modified: got %v, want solarized-custom", doc["theme"])
+	}
+}
+
+func TestImageAttachmentReachesInputTransformAndUnsupportedCommands(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HERMES_HOME", home)
+	p := paths.ResolveProfilePaths("")
+	cfg := config.Default()
+	ext := sdk.New("pig-hermes-surface-image-test")
+	surface.Register(ext, p, cfg, nil)
+
+	var notices []string
+	host := startFakeHost(t, ext, func(method string, args map[string]any) (any, string) {
+		if method == "sendMessage" {
+			if msg, ok := args["message"].(map[string]any); ok {
+				if content, ok := msg["content"].(string); ok {
+					notices = append(notices, content)
+				}
+			} else if content, ok := args["content"].(string); ok {
+				notices = append(notices, content)
+			}
+		}
+		return nil, ""
+	})
+
+	// Write a minimal valid PNG header file and attach it via /image.
+	imgPath := filepath.Join(t.TempDir(), "sample.png")
+	pngBytes := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+	if err := os.WriteFile(imgPath, pngBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	host.runCommand("image", imgPath)
+
+	// Firing the next user input must transform the message with the base64 image block.
+	res := host.fireEventResult("input", map[string]any{"text": "describe this image"})
+	resMap, ok := res.(map[string]any)
+	if !ok || resMap["action"] != "transform" {
+		t.Fatalf("expected input transform with attached image, got %#v", res)
+	}
+	imgs, ok := resMap["images"].([]any)
+	if !ok || len(imgs) != 1 {
+		t.Fatalf("expected 1 image block in transform result, got %#v", resMap["images"])
+	}
+	block, _ := imgs[0].(map[string]any)
+	if block["type"] != "image" || block["mimeType"] != "image/png" || block["data"] == "" {
+		t.Fatalf("unexpected image block: %#v", block)
+	}
+
+	// Subsequent input must not re-attach already-consumed images.
+	if res2 := host.fireEventResult("input", map[string]any{"text": "second message"}); res2 != nil {
+		t.Fatalf("expected nil after pending images drained, got %#v", res2)
+	}
+
+	// Unsupported upstream commands emit one honest notice and do not invent features.
+	for _, cmd := range []string{"wake", "suggestions", "handoff", "kanban", "curator", "blueprint"} {
+		before := len(notices)
+		host.runCommand(cmd, "")
+		if len(notices) <= before || !strings.Contains(notices[len(notices)-1], "/"+cmd+" is not provided by pig-hermes.") {
+			t.Fatalf("expected honest unsupported notice for /%s, got %v", cmd, notices[before:])
+		}
 	}
 }

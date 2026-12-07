@@ -10,7 +10,7 @@
 | `startup_empty_80x24` | (none, empty-dir) | 80x24 | 0 | yes |
 | `startup_home_122x40` | (none, ~) | 122x40 | 0 | yes |
 | `startup_home_80x24` | (none, ~) | 80x24 | 0 | yes |
-| `theme_ares` | skin: ares | 122x40 | 39 | no |
+| `theme_ares` | skin: ares | 122x40 | 38 | no |
 | `theme_mono` | skin: mono | 122x40 | 0 | yes |
 | `key_slash_menu` | `/` | 122x40 | 0 | yes |
 | `key_slash_scroll` | `/` + 5×Down | 122x40 | 2 | no |
@@ -28,8 +28,8 @@
 | `picker_sessions` | `/sessions` + Enter | 122x40 | 0 | yes |
 | `picker_tools` | `/tools` + Enter | 122x40 | 66 | no |
 | `picker_approvals` | `/approvals` + Enter | 122x40 | 0 | yes |
-| `cmd_help` | `/help` + Enter | 122x40 | 6 | no |
-| `cmd_help_scroll` | `/help` + Enter + 10×Down | 122x40 | 6 | no |
+| `cmd_help` | `/help` + Enter | 122x40 | 4 | no |
+| `cmd_help_scroll` | `/help` + Enter + 10×Down | 122x40 | 4 | no |
 | `cmd_help_filter` | `/help model` + Enter | 122x40 | 72 | no |
 | `cmd_help_skills` | `/help skills` + Enter | 122x40 | 72 | no |
 | `cmd_status` | `/status` | 122x40 | 34 | no |
@@ -62,7 +62,7 @@
 | `cmd_autoprune` | `/autoprune` | 122x40 | 60 | no |
 | `cmd_indicator` | `/indicator` | 122x40 | 0 | yes |
 | `cmd_voice` | `/voice` | 122x40 | 68 | no |
-| `cmd_wake` | `/wake` | 122x40 | 8 | no |
+| `cmd_wake` | `/wake` | 122x40 | 4 | no |
 | `cmd_codex_runtime` | `/codex-runtime` | 122x40 | 60 | no |
 | `cmd_history` | `/history` | 122x40 | 0 | yes |
 | `cmd_save` | `/save` | 122x40 | 0 | yes |
@@ -73,11 +73,11 @@
 | `cmd_heartbeat` | `/heartbeat` | 122x40 | 0 | yes |
 | `cmd_loop` | `/loop` | 122x40 | 0 | yes |
 | `cmd_rollback` | `/rollback` | 122x40 | 0 | yes |
-| `cmd_snapshot` | `/snapshot` | 122x40 | 60 | no |
-| `cmd_worktree` | `/worktree` | 122x40 | 60 | no |
+| `cmd_snapshot` | `/snapshot` | 122x40 | 10 | no |
+| `cmd_worktree` | `/worktree` | 122x40 | 10 | no |
 | `cmd_journey` | `/journey` | 122x40 | 44 | no |
 | `cmd_cron` | `/cron` | 122x40 | 0 | yes |
-| `cmd_suggestions` | `/suggestions` | 122x40 | 64 | no |
+| `cmd_suggestions` | `/suggestions` | 122x40 | 60 | no |
 | `cmd_blueprint` | `/blueprint` | 122x40 | 76 | no |
 | `cmd_curator` | `/curator` | 122x40 | 34 | no |
 | `cmd_kanban` | `/kanban` | 122x40 | 54 | no |
@@ -97,10 +97,10 @@
 | `cmd_moa` | `/moa` | 122x40 | 60 | no |
 | `cmd_plan` | `/plan` | 122x40 | 66 | no |
 | `cmd_copy` | `/copy` | 122x40 | 0 | yes |
-| `cmd_image` | `/image` | 122x40 | 8 | no |
+| `cmd_image` | `/image` | 122x40 | 2 | no |
 | `cmd_export` | `/export` | 122x40 | 16 | no |
-| `cmd_import` | `/import` | 122x40 | 60 | no |
-| `cmd_handoff` | `/handoff` | 122x40 | 64 | no |
+| `cmd_import` | `/import` | 122x40 | 6 | no |
+| `cmd_handoff` | `/handoff` | 122x40 | 60 | no |
 | `cmd_resume` | `/resume` | 122x40 | 16 | no |
 | `cmd_reload` | `/reload` | 122x40 | 4 | no |
 | `cmd_reload_skills` | `/reload-skills` | 122x40 | 0 | yes |
@@ -121,17 +121,17 @@
 
 | Scenario | Diff Lines | Identical |
 |---|---:|---|
-| `full_turn_122x40` | 24 | no |
-| `full_turn_100x30` | 18 | no |
-| `full_turn_80x24` | 16 | no |
+| `full_turn_122x40` | 20 | no |
+| `full_turn_100x30` | 14 | no |
+| `full_turn_80x24` | 12 | no |
 | `mid_turn_122x40_mid` | 26 | no |
-| `mid_turn_122x40` | 22 | no |
-| `approval_turn_122x40` | 36 | no |
-| `clarify_turn_122x40` | 22 | no |
-| `failing_cmd_122x40` | 36 | no |
-| `long_output_122x40` | 24 | no |
-| `multi_patch_122x40` | 32 | no |
-| `interrupt_turn_122x40` | 74 | no |
-| `second_turn_122x40` | 18 | no |
+| `mid_turn_122x40` | 16 | no |
+| `approval_turn_122x40` | 30 | no |
+| `clarify_turn_122x40` | 12 | no |
+| `failing_cmd_122x40` | 30 | no |
+| `long_output_122x40` | 18 | no |
+| `multi_patch_122x40` | 26 | no |
+| `interrupt_turn_122x40` | 20 | no |
+| `second_turn_122x40` | 14 | no |
 
 **Scripted Turns Total: 0 / 12 identical**

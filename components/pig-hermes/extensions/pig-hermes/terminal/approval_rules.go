@@ -406,8 +406,6 @@ var tier2DangerousRules = []commandRuleSpec{
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-(?:9|kill|sigkill)\b`), description: "force kill processes (killall -KILL)"},
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-s\s+(?:kill|sigkill|9)\b`), description: "force kill processes (killall -s KILL)"},
 	{re: regexp.MustCompile(`(?i)\bkillall\s+(?:-\S*\s+)*-r\b`), description: "kill processes by regex (killall -r)"},
-	{re: regexp.MustCompile(`(?i)\b(?:iptables\s+-f|ufw\s+disable|pfctl\s+-d)\b`), description: "disable or flush host firewall"},
-	{re: regexp.MustCompile(`(?i)\b(?:crontab\s+-r|shred\b|srm\b)`), description: "destructive crontab wipe or secure file shred"},
 	{re: regexp.MustCompile(`(?i)\bsudo\b[^;|&\n]*\s+(?:-s\b|--st[a-z]*\b|-a\b|--a[a-z]*\b|-i\b|--login\b|-l\b|--list\b)`), description: "sudo with privilege flag (stdin/askpass/shell/list)"},
 	{re: regexp.MustCompile(`(?i)\bsudo\b[^;|&\n]*\s+-[a-z]*[sa][a-z]*\b`), description: "sudo with combined-flag privilege escalation"},
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `npm\s+` + rePkgOpts + `(?:uninstall|unlink|remove|rm|r|un)\b`), description: "package manager uninstall"},
@@ -480,7 +478,7 @@ var tier2DangerousRules = []commandRuleSpec{
 	{re: regexp.MustCompile(`(?i)\b(?:pkill|killall)\b.*\b(?:hermes|gateway|cli\.py)\b`), description: "kill hermes/gateway process (self-termination)"},
 	{re: regexp.MustCompile(`(?i)\bkill\b.*\$\(\s*(?:pgrep|pidof)\b`), description: "kill process via pgrep/pidof expansion (self-termination)"},
 	{re: regexp.MustCompile(`(?i)\bkill\b.*` + "`" + `\s*(?:pgrep|pidof)\b`), description: "kill process via backtick pgrep/pidof expansion (self-termination)"},
-	{re: regexp.MustCompile(`(?i)\blaunchctl\s+(?:stop|kickstart|bootout|unload|kill|disable|remove)\b`), description: "stop/restart launchd service"},
+	{re: regexp.MustCompile(`(?i)\blaunchctl\s+(?:stop|kickstart|bootout|unload|kill|disable|remove)\b[^\n]*\b(?:hermes|ai\.hermes)\b`), description: "stop/restart hermes launchd service (kills running agents)"},
 
 	// --- Shell heredoc ---
 	{re: regexp.MustCompile(`(?i)\b` + reShellNames + `\s+<<`), description: "shell execution via heredoc"},

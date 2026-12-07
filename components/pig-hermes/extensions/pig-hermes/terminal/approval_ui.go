@@ -179,7 +179,6 @@ func (c *approvalPromptComponent) Render(width int) []string {
 		pager := fmt.Sprintf("Lines %d-%d of %d · v for more", startIdx+1, endIdx, totalLines)
 		lines = append(lines, boxRow(dim+pager+approvalANSIReset))
 	}
-	lines = append(lines, boxRow(""))
 
 	if c.tellMode {
 		lines = append(lines, boxRow(accent+"Tell Hermes what to do instead:"+approvalANSIReset))

@@ -7,8 +7,8 @@
                                                                                                                          │
  └─ Response                                                                                                             │
                                                                                                                          │
- ┊    a//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-upstream-full_turn-7jfpeo53/work/notes.txt →       │
-      b//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-upstream-full_turn-7jfpeo53/work/notes.txt         │
+ ┊    a//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-upstream-full_turn-uv26tggy/work/notes.txt →       │
+      b//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-upstream-full_turn-uv26tggy/work/notes.txt         │
       @@ -1,3 +1,3 @@                                                                                                    │
        alpha                                                                                                             │
       -beta                                                                                                              │
@@ -36,5 +36,5 @@
       sample.py  checked  2                                                                                              ┃
 
 
- ─ ready │ stub hermes 1 │ 1.5k/256k │ [░░░░░░░░░░] 1% │ 3s │ ◷ 0.2s      ─  Inspect notes.txt, patch beta to BETA, and…
+ ─ ready │ stub hermes 1 │ 1.5k/256k │ [░░░░░░░░░░] 1% │ 2s │ ◷ 0.1s      ─  Inspect notes.txt, patch beta to BETA, and…
  ❯

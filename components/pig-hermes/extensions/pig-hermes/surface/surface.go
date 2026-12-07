@@ -4,6 +4,7 @@ package surface
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
@@ -62,6 +63,8 @@ type state struct {
 	petEnabled           bool
 	petSlug              string
 	sessionTitle         string
+	systemPromptChars    int
+	pendingImages        []pendingImageAttachment
 	compressions         int
 	goal                 *goalState
 	bgTaskCounter        int
@@ -238,10 +241,41 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 			st.sessionTitle = title
 		}
 		title := st.sessionTitle
+		imgs := st.pendingImages
+		st.pendingImages = nil
 		st.mu.Unlock()
 		if needTitle && title != "" {
 			_ = ctx.SetSessionName(title)
 			st.syncChromeStateWidget(ctx)
+		}
+		if len(imgs) > 0 {
+			existing, _ := ev["images"].([]any)
+			merged := make([]any, 0, len(existing)+len(imgs))
+			merged = append(merged, existing...)
+			for _, img := range imgs {
+				merged = append(merged, map[string]any{
+					"type":     "image",
+					"data":     img.DataBase64,
+					"mimeType": img.MimeType,
+				})
+			}
+			return map[string]any{
+				"action": "transform",
+				"text":   text,
+				"images": merged,
+			}, nil
+		}
+		return nil, nil
+	})
+	ext.OnEvent(sdk.EventBeforeAgentStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
+		if sp, err := ctx.GetSystemPrompt(); err == nil && len(sp) > 0 {
+			st.mu.Lock()
+			changed := st.systemPromptChars != len(sp)
+			st.systemPromptChars = len(sp)
+			st.mu.Unlock()
+			if changed {
+				st.syncWelcomeDataWidget(ctx)
+			}
 		}
 		return nil, nil
 	})
@@ -1032,6 +1066,23 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "Re-scan ~/.hermes/skills/ for newly installed or removed skills (alias for /reload-skills)",
 		Handler:     st.cmdReloadSkills,
 	})
+	ext.RegisterCommand("image", sdk.CommandOptions{
+		Description: "Attach an image file to your next message",
+		Handler:     st.cmdImage,
+	})
+	// Upstream Hermes commands from hermes_cli/commands.py and ui-tui/src/app/slash/commands/
+	// that pig-hermes does not provide: register them with a single honest notice so typing
+	// them does not fall through to the model as a user prompt.
+	for _, name := range unsupportedUpstreamCommands {
+		cmdName := name
+		ext.RegisterCommand(cmdName, sdk.CommandOptions{
+			Description: fmt.Sprintf("Not provided in pig-hermes (upstream /%s)", cmdName),
+			Handler: func(ctx sdk.Context, _ string) error {
+				st.show(ctx, fmt.Sprintf("/%s is not provided by pig-hermes.", cmdName))
+				return nil
+			},
+		})
+	}
 	ext.RegisterCommand("init", sdk.CommandOptions{
 		Description: "Generate or update AGENTS.md project instructions from a repo scan",
 		Handler:     st.cmdInit,
@@ -2113,5 +2164,83 @@ func (s *state) cmdTodos(ctx sdk.Context, _ string) error {
 		body = strings.Join(header, " · ") + "\n" + body
 	}
 	s.show(ctx, body)
+	return nil
+}
+
+type pendingImageAttachment struct {
+	Path       string
+	MimeType   string
+	DataBase64 string
+}
+
+// unsupportedUpstreamCommands lists upstream Hermes slash commands (from
+// hermes-upstream/hermes_cli/commands.py:108,283-292 and
+// hermes-upstream/ui-tui/src/app/slash/commands/wake.ts) that pig-hermes does not implement.
+var unsupportedUpstreamCommands = []string{
+	"wake",
+	"suggestions",
+	"handoff",
+	"kanban",
+	"curator",
+	"blueprint",
+}
+
+func detectImageMime(path string, data []byte) string {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".gif":
+		return "image/gif"
+	case ".webp":
+		return "image/webp"
+	}
+	if len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n" {
+		return "image/png"
+	}
+	if len(data) >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff {
+		return "image/jpeg"
+	}
+	if len(data) >= 6 && (string(data[:6]) == "GIF87a" || string(data[:6]) == "GIF89a") {
+		return "image/gif"
+	}
+	if len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
+		return "image/webp"
+	}
+	return ""
+}
+
+func (s *state) cmdImage(ctx sdk.Context, args string) error {
+	rawPath := strings.TrimSpace(args)
+	if rawPath == "" {
+		s.show(ctx, "usage: /image <path>")
+		return nil
+	}
+	if strings.HasPrefix(rawPath, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			rawPath = filepath.Join(home, rawPath[2:])
+		}
+	}
+	data, err := os.ReadFile(rawPath)
+	if err != nil {
+		s.show(ctx, fmt.Sprintf("image: cannot read %s (%v)", rawPath, err))
+		return nil
+	}
+	mime := detectImageMime(rawPath, data)
+	if mime == "" {
+		s.show(ctx, fmt.Sprintf("image: unsupported image format for %s (supported: png, jpg, gif, webp)", rawPath))
+		return nil
+	}
+	enc := base64.StdEncoding.EncodeToString(data)
+	s.mu.Lock()
+	s.pendingImages = append(s.pendingImages, pendingImageAttachment{
+		Path:       rawPath,
+		MimeType:   mime,
+		DataBase64: enc,
+	})
+	count := len(s.pendingImages)
+	s.mu.Unlock()
+	s.show(ctx, fmt.Sprintf("attached image %s (%s, %d pending for next message)", filepath.Base(rawPath), mime, count))
 	return nil
 }

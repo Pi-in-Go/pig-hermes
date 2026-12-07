@@ -1,10 +1,9 @@
  │  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀      ▸ Available Skills (43) in 11 categories                                      │  │
- │  stub-hermes-1 · PiG-Hermes          19 tools · 43 skills · /help for commands                                     │  │
- │  /private/var/folders/_l/n7y26ltj6…                                                                                │  │
- │  Session: 01a2515f                                                                                                 │  │
+ │  stub-hermes-1 · PiG-Hermes                                                                                        │  │
+ │  /private/var/folders/_l/n7y26ltj6…  ▸ System Prompt — 7,675 chars                                                 │  │
+ │  Session: 01a25182                   19 tools · 43 skills · /help for commands                                     │  │
  │                                                                                                                    │  │
  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯  │
-                                                                                                                         │
                                                                                                                          │
                                                                                                                          │
  ❯ Inspect notes.txt, patch beta to BETA, and summarize.                                                                 │
@@ -13,9 +12,9 @@
    └─ ● Patch("notes.txt") (0.2s)                                                                                        │
                                                                                                                          │
  └─ Response                                                                                                             │
-                                                                                                                         ┃
- ┊    a//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-f3sy6qw0/work/notes.txt →       ┃
-      b//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-f3sy6qw0/work/notes.txt         ┃
+                                                                                                                         │
+ ┊    a//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-570hmd86/work/notes.txt →       ┃
+      b//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-570hmd86/work/notes.txt         ┃
       @@ -1,3 +1,3 @@                                                                                                    ┃
        alpha                                                                                                             ┃
       -beta                                                                                                              ┃
@@ -27,14 +26,15 @@
                                                                                                                          ┃
  └─ Response                                                                                                             ┃
                                                                                                                          ┃
- ┊    a//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-f3sy6qw0/work/sample.py →       ┃
-      b//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-f3sy6qw0/work/sample.py         ┃
+ ┊    a//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-570hmd86/work/sample.py →       ┃
+      b//private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/turn-piglet-multi_patch-570hmd86/work/sample.py         ┃
       @@ -1,2 +1,2 @@                                                                                                    ┃
        def greet(name):                                                                                                  ┃
       -    return f'hello {name}'                                                                                        ┃
       +    return f'greetings {name}'                                                                                    ┃
                                                                                                                          ┃
  ┊  Patched both notes.txt and sample.py.                                                                                ┃
-                                                                                                                         ┃
+
+
  ─ ready │ stub hermes 1 │ 1.6k/128k │ [░░░░░░░░░░] 1% │ 1s       ─ Inspect notes.txt, patch beta to BETA, and summarize.
  ❯
