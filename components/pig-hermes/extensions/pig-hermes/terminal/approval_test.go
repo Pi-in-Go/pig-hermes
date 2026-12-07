@@ -611,7 +611,10 @@ func TestApprovalPromptComponentRenderPagingHotkeysAndTell(t *testing.T) {
 		t.Fatalf("expected double-bordered modal lines, got %d", len(rendered))
 	}
 	topPlain := approvalStripANSI(rendered[0])
-	botPlain := approvalStripANSI(rendered[len(rendered)-1])
+	if !strings.HasPrefix(rendered[len(rendered)-1], "__HERMES_INLINE_END__:") {
+		t.Errorf("expected trailing __HERMES_INLINE_END__ marker, got %q", rendered[len(rendered)-1])
+	}
+	botPlain := approvalStripANSI(rendered[len(rendered)-2])
 	if !strings.HasPrefix(topPlain, "╔") || !strings.HasSuffix(topPlain, "╗") {
 		t.Errorf("expected double-bordered top line, got %q", topPlain)
 	}
@@ -735,6 +738,9 @@ func TestApprovalPromptSanitizationAndKittyKeys(t *testing.T) {
 		t.Errorf("expected visible escape replacements in rendered modal, got:\n%s", joined)
 	}
 	for i, line := range lines {
+		if strings.HasPrefix(line, "__HERMES_INLINE_END__:") {
+			continue
+		}
 		if w := approvalVisibleWidth(line); w != 80 {
 			t.Errorf("row %d visible width = %d, want 80 (%q)", i, w, approvalStripANSI(line))
 		}

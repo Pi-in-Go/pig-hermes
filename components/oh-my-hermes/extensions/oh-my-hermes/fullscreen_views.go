@@ -2646,9 +2646,6 @@ func (c *modelTableComponent) loadLocked() {
 			c.ring = append(c.ring, m)
 		}
 	}
-	for _, p := range omhModelPresets {
-		addModel(p.Model)
-	}
 	for _, spec := range chains {
 		for _, hop := range spec.Chain {
 			addModel(hop.Model)

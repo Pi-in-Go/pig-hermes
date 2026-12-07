@@ -1,6 +1,8 @@
 package agents
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -63,6 +65,14 @@ func (c *clarifyPromptComponent) Render(width int) []string {
 	if c.typing || len(c.choices) == 0 {
 		lines = append(lines, fmt.Sprintf("   %s> %s%s%s█%s", clarifyAccentANSI, clarifyResetANSI, clarifyTextANSI, c.custom, clarifyResetANSI))
 		lines = append(lines, fmt.Sprintf(" %s0/1 answered · Enter confirm and continue · Esc cancel%s", clarifyMutedANSI, clarifyResetANSI))
+		meta, _ := json.Marshal(map[string]any{
+			"kind":     "clarify",
+			"title":    c.question,
+			"typing":   true,
+			"custom":   c.custom,
+			"selected": c.sel,
+		})
+		lines = append(lines, "__HERMES_INLINE_END__:b64:"+base64.StdEncoding.EncodeToString(meta))
 		return lines
 	}
 
@@ -91,6 +101,14 @@ func (c *clarifyPromptComponent) Render(width int) []string {
 		hint = "Space toggle · " + hint
 	}
 	lines = append(lines, fmt.Sprintf(" %s0/1 answered · %s%s", clarifyMutedANSI, hint, clarifyResetANSI))
+	meta, _ := json.Marshal(map[string]any{
+		"kind":           "clarify",
+		"title":          c.question,
+		"choices":        allOpts,
+		"selected":       c.sel,
+		"allow_multiple": c.allowMultiple,
+	})
+	lines = append(lines, "__HERMES_INLINE_END__:b64:"+base64.StdEncoding.EncodeToString(meta))
 	return lines
 }
 

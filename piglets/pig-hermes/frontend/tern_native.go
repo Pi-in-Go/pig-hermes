@@ -35,6 +35,7 @@ type hermesNativeUIState struct {
 	refresh func()
 	welcome *WelcomeData
 	chrome  *ChromeState
+	act     func(fe.Action)
 }
 
 func (u *hermesNativeUIState) setRefresh(fn func()) {
@@ -43,6 +44,20 @@ func (u *hermesNativeUIState) setRefresh(fn func()) {
 	u.mu.Unlock()
 }
 
+func (u *hermesNativeUIState) setAct(fn func(fe.Action)) {
+	u.mu.Lock()
+	u.act = fn
+	u.mu.Unlock()
+}
+
+func (u *hermesNativeUIState) invokeAct(a fe.Action) {
+	u.mu.Lock()
+	fn := u.act
+	u.mu.Unlock()
+	if fn != nil {
+		fn(a)
+	}
+}
 func (u *hermesNativeUIState) cachedWelcome() (WelcomeData, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -65,12 +80,14 @@ func (u *hermesNativeUIState) cachedChrome() (ChromeState, bool) {
 //   - PIG_HERMES_STOCK_TUI=1 declines both native and ANSI (falling back to PiG's stock TUI).
 //   - A nil Getenv on fe.Env (used by some unit tests) declines cleanly.
 type hermesNativeFrontend struct {
-	inner fe.Frontend
+	inner   fe.Frontend
+	uiState *hermesNativeUIState
 }
 
 func newHermesNativeFrontend() fe.Frontend {
 	uiState := &hermesNativeUIState{}
 	return hermesNativeFrontend{
+		uiState: uiState,
 		inner: ternfe.FrontendWith(ternfe.Options{
 			Brand: &ternfe.Brand{
 				Name:    hermesBrandName,
@@ -124,6 +141,9 @@ func (f hermesNativeFrontend) Open(env fe.Env) (fe.Session, error) {
 	}
 	if env.Getenv("PIG_HERMES_STOCK_TUI") == "1" {
 		return nil, nil
+	}
+	if f.uiState != nil {
+		f.uiState.setAct(env.Act)
 	}
 	return f.inner.Open(env)
 }

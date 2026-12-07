@@ -700,6 +700,16 @@ func TestInteractiveOverlaysWithAndWithoutUI(t *testing.T) {
 		HasUI: sdk.Bool(true),
 		Cwd:   t.TempDir(),
 		OnCall: func(method string, args map[string]any) (map[string]any, string) {
+			if method == "getModelRegistryState" {
+				return map[string]any{
+					"models": []map[string]any{
+						{"id": "test-model-fast", "provider": "test-provider"},
+					},
+					"providers": map[string]any{
+						"test-provider": map[string]any{"name": "test-provider", "configured": true},
+					},
+				}, ""
+			}
 			if method != "ui.select" {
 				return map[string]any{}, ""
 			}

@@ -803,3 +803,93 @@ func TestTernNativeOverlayMapperKeyboardMirror(t *testing.T) {
 		t.Fatalf("Host.IgnoredActions() = %#v, want empty", ignored)
 	}
 }
+
+func TestTernNativeInlineClarifyAndApprovalCards(t *testing.T) {
+	var acts []fe.Action
+	uiState := &hermesNativeUIState{
+		act: func(a fe.Action) { acts = append(acts, a) },
+	}
+
+	encodeInline := func(v any) string {
+		raw, _ := json.Marshal(v)
+		return hermesInlineEndPrefix + "b64:" + base64.StdEncoding.EncodeToString(raw)
+	}
+
+	clarifyLines := []string{
+		" ask 1 question",
+		" ▸ Which output format?",
+		encodeInline(map[string]any{
+			"kind":     "clarify",
+			"title":    "Which output format?",
+			"choices":  []string{"Markdown table", "JSON summary"},
+			"selected": 0,
+		}),
+		"/private/tmp/work (main)",
+		"☤ default · default · mem 0%",
+	}
+	host := terntest.NewHost(t)
+	host.OpenReady(Frontend(), nil)
+	ops := host.ApplyOps(fe.Op{
+		Kind:   fe.Insert,
+		Region: fe.RegionDock,
+		ID:     "dock",
+		Index:  0,
+		Node:   fe.Lines{Lines: clarifyLines},
+	})
+	assertNoHermesMarkers(t, ops)
+	if cards := terntest.NodesByRole(ops, "hermes.inline.clarify"); len(cards) != 1 {
+		t.Fatalf("expected 1 hermes.inline.clarify card in Tern ops, got %#v", cards)
+	}
+	if btns := terntest.NodesByRole(ops, "hermes.inline.clarify.choice"); len(btns) != 2 {
+		t.Fatalf("expected 2 choice buttons in Tern ops, got %#v", btns)
+	}
+	rawOps, _ := json.Marshal(ops)
+	if !strings.Contains(string(rawOps), "JSON summary") {
+		t.Fatalf("expected JSON summary in Tern ops, got %s", string(rawOps))
+	}
+	card, ok := decodeHermesInlinePromptCard("dock", clarifyLines, uiState)
+	if !ok {
+		t.Fatalf("expected inline clarify card decode")
+	}
+	if rawCard, _ := json.Marshal(card); !strings.Contains(string(rawCard), "Which output format?") {
+		t.Fatalf("expected title in decoded card, got %s", string(rawCard))
+	}
+	uiState.invokeAct(fe.Action{Node: "dock", Kind: fe.Choose, Item: "2"})
+	if len(acts) != 1 || acts[0].Kind != fe.Choose || acts[0].Item != "2" || acts[0].Node != "dock" {
+		t.Fatalf("unexpected clarify click action: %+v", acts)
+	}
+
+	// 2. Inline Approval prompt decodes as a native Tern Card with command + choice buttons and drops trailing footer.
+	acts = nil
+	approvalLines := []string{
+		"╔═ ⚠ approval required · delete in root path ═╗",
+		"║ rm -rf /tmp/x                               ║",
+		"╚═════════════════════════════════════════════╝",
+		encodeInline(map[string]any{
+			"kind":     "approval",
+			"title":    "⚠ approval required · delete in root path",
+			"command":  "rm -rf /tmp/x",
+			"choices":  []string{"Allow once", "Deny"},
+			"selected": 0,
+		}),
+		"/private/tmp/work (main)",
+		"☤ default · default · mem 0%",
+	}
+	ops2 := host.ApplyOps(fe.Op{
+		Kind:   fe.Update,
+		Region: fe.RegionDock,
+		ID:     "dock",
+		Node:   fe.Lines{Lines: approvalLines},
+	})
+	assertNoHermesMarkers(t, ops2)
+	if cards := terntest.NodesByRole(ops2, "hermes.inline.approval"); len(cards) != 1 {
+		t.Fatalf("expected 1 hermes.inline.approval card in Tern ops, got %#v", cards)
+	}
+	if btns := terntest.NodesByRole(ops2, "hermes.inline.approval.choice"); len(btns) != 2 {
+		t.Fatalf("expected 2 approval choice buttons in Tern ops, got %#v", btns)
+	}
+	uiState.invokeAct(fe.Action{Node: "dock", Kind: fe.Choose, Item: "1"})
+	if len(acts) != 1 || acts[0].Kind != fe.Choose || acts[0].Item != "1" {
+		t.Fatalf("unexpected approval click action: %+v", acts)
+	}
+}

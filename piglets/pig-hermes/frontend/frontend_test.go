@@ -1328,3 +1328,132 @@ func TestRound5TurnParityRendering(t *testing.T) {
 		t.Fatalf("expected 3 unwrapped double-bordered lines, got %#v", unwrapped)
 	}
 }
+
+func TestRound7InlineDialogFooterStripAndSigmaGrouping(t *testing.T) {
+	// 1a. trimInlineDialogAtMarker cuts strictly at __HERMES_INLINE_END__: and preserves
+	//     dialog lines that look like paths (e.g. "/etc/hosts (system)").
+	blob := []string{
+		" ask 1 question",
+		" ▸ /etc/hosts (system)",
+		" 0/1 answered · ↑/↓ select · Enter confirm and continue · Esc cancel",
+		"__HERMES_INLINE_END__:b64:eyJraW5kIjoiY2xhcmlmeSJ9",
+		"/private/tmp/work (main) • Inspect notes.txt",
+		"↑1.2k ↓85 1.0%/128k (auto)                    (stub) stub-hermes-1 • medium",
+		"☤ default · default · mem 0%",
+	}
+	got := trimInlineDialogAtMarker(blob)
+	if len(got) != 3 || got[1] != " ▸ /etc/hosts (system)" {
+		t.Fatalf("expected 3 dialog lines preserving path-like row, got %d: %#v", len(got), got)
+	}
+	// 1b. Marker at very end with no trailing footer after it.
+	noFooter := []string{
+		" ▸ /etc/hosts (system)",
+		"__HERMES_INLINE_END__:b64:eyJraW5kIjoiY2xhcmlmeSJ9",
+	}
+	gotNoFooter := trimInlineDialogAtMarker(noFooter)
+	if len(gotNoFooter) != 1 || gotNoFooter[0] != " ▸ /etc/hosts (system)" {
+		t.Fatalf("expected 1 line with no footer after marker, got %#v", gotNoFooter)
+	}
+	// 1c. No marker present leaves lines untouched (even if last line looks like a path).
+	noMarker := []string{"/etc/hosts (system)"}
+	if gotUnchanged := trimInlineDialogAtMarker(noMarker); len(gotUnchanged) != 1 {
+		t.Fatalf("expected lines without marker untouched, got %#v", gotUnchanged)
+	}
+	// 2. Thinking-only AssistantTurn groups with following ToolCard into `├─ ▸ Thinking / ├─ ▾ Tool calls / └─ Σ ~N total`.
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	if err := sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "a1", Index: 0, Node: fe.AssistantTurn{
+				Parts: []fe.AssistantPart{{Thinking: &fe.Thinking{Text: "Let me inspect notes.txt first."}}},
+			}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "t1", Index: 1, Node: fe.ToolCard{
+				Name: "read_file", Arguments: map[string]any{"path": "notes.txt"}, Output: "alpha\nbeta\n", Status: fe.ToolDone,
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{Model: "stub-hermes-1", Cwd: "/tmp/work"}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 1, Node: fe.Editor{Text: "", Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	plain := stripANSI(buf.String())
+	for _, want := range []string{"├─ ▸ Thinking", "├─ ▾ Tool calls (1)", "└─ Σ ~"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("expected grouped ToolTrail containing %q, got:\n%s", want, plain)
+		}
+	}
+}
+
+func TestCtrlCThreeWayComposerRule(t *testing.T) {
+	// 1. Draft while idle -> clears draft (does not interrupt or exit).
+	var edits []fe.Edit
+	interrupts := 0
+	var buf bytes.Buffer
+	sess, err := Frontend().Open(fe.Env{
+		Out:       &buf,
+		Columns:   100,
+		Edit:      func(e fe.Edit) { edits = append(edits, e) },
+		Interrupt: func() { interrupts++ },
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = sess.Close() }()
+	_ = sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "hello draft", Cursor: 11, Sendable: true}},
+		},
+	})
+	if consumed := sess.HandleInput("\x03"); !consumed {
+		t.Fatalf("draft while idle: expected Ctrl+C consumed")
+	}
+	if len(edits) != 1 || edits[0].Text != "" || edits[0].To != 11 || interrupts != 0 {
+		t.Fatalf("draft while idle: edits=%+v interrupts=%d", edits, interrupts)
+	}
+
+	// 2. Draft while busy -> STILL clears draft (never interrupts mid-stream).
+	edits = nil
+	_ = sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "working", Index: 1, Node: fe.Working{Message: "Working"}},
+		},
+	})
+	if consumed := sess.HandleInput("\x03"); !consumed {
+		t.Fatalf("draft while busy: expected Ctrl+C consumed")
+	}
+	if len(edits) != 1 || edits[0].Text != "" || interrupts != 0 {
+		t.Fatalf("draft while busy: edits=%+v interrupts=%d (want clear, 0 interrupts)", edits, interrupts)
+	}
+
+	// 3. Empty composer while busy -> interrupts active turn.
+	edits = nil
+	_ = sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "editor", Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+		},
+	})
+	if consumed := sess.HandleInput("\x03"); !consumed {
+		t.Fatalf("empty while busy: expected Ctrl+C consumed")
+	}
+	if interrupts != 1 || len(edits) != 0 {
+		t.Fatalf("empty while busy: interrupts=%d edits=%+v (want 1 interrupt)", interrupts, edits)
+	}
+
+	// 4. Empty composer while idle -> falls through (returns false) for PiG exit path.
+	interrupts = 0
+	_ = sess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Remove, Region: fe.RegionDock, ID: "working"},
+		},
+	})
+	if consumed := sess.HandleInput("\x03"); consumed {
+		t.Fatalf("empty while idle: expected Ctrl+C to fall through (false) to exit path")
+	}
+	if interrupts != 0 || len(edits) != 0 {
+		t.Fatalf("empty while idle: interrupts=%d edits=%+v", interrupts, edits)
+	}
+}

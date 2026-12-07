@@ -284,6 +284,26 @@ func isTerminalQueryResponse(data string) bool {
 	return false
 }
 
+type ctrlCComposerAction int
+
+const (
+	ctrlCActionClear ctrlCComposerAction = iota
+	ctrlCActionInterrupt
+	ctrlCActionExit
+)
+
+// resolveCtrlCComposerAction ports upstream ui-tui/src/app/useInputHandlers.ts:86-100:
+// non-empty composer always clears (even mid-stream), else busy interrupts, else exit.
+func resolveCtrlCComposerAction(hasDraft, busy bool) ctrlCComposerAction {
+	if hasDraft {
+		return ctrlCActionClear
+	}
+	if busy {
+		return ctrlCActionInterrupt
+	}
+	return ctrlCActionExit
+}
+
 func (s *session) HandleInput(data string) bool {
 	// DEC 1004 focus reporting (CSI I = focused, CSI O = blurred).
 	if data == "\x1b[I" || data == "\x1b[O" {
@@ -362,6 +382,40 @@ func (s *session) HandleInput(data string) bool {
 					s.lastEscAt = now
 				}
 			}
+		}
+	}
+
+	// Upstream ui-tui/src/app/useInputHandlers.ts:resolveCtrlCComposerAction:
+	//   2) empty draft while busy -> interrupt active turn via env.Interrupt()
+	//   3) empty draft while idle -> fall through to PiG's Ctrl+C exit path.
+	if data == "\x03" || tui.MatchesKey(data, tui.Key.Ctrl("c")) {
+		hasDraft := false
+		var draftLen int
+		if ed, hasEd := s.findEditorLocked(); hasEd && ed.Text != "" {
+			hasDraft = true
+			draftLen = len([]rune(ed.Text))
+		}
+		_, isBusy := s.findWorkingLocked()
+		switch resolveCtrlCComposerAction(hasDraft, isBusy) {
+		case ctrlCActionClear:
+			s.inputSel.clear()
+			editFn := s.env.Edit
+			s.mu.Unlock()
+			if editFn != nil {
+				editFn(fe.Edit{From: 0, To: draftLen, Text: "", Cursor: 0, Len: draftLen})
+				return true
+			}
+			return false
+		case ctrlCActionInterrupt:
+			intFn := s.env.Interrupt
+			s.mu.Unlock()
+			if intFn != nil {
+				intFn()
+				return true
+			}
+			return false
+		case ctrlCActionExit:
+			// Let PiG's stock Ctrl+C clear/exit escalation handle idle empty composer.
 		}
 	}
 

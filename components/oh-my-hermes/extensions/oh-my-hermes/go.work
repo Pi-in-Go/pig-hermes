@@ -2,5 +2,5 @@ go 1.26
 
 use (
 	.
-	../../../../../pig-hermes/packages/pig-hermes-core
+	../../../pig-hermes-core
 )

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
 	"github.com/stencil-hq/tern-sdk/go/tern"
 	"github.com/stencil-hq/tern-sdk/go/tern/ui"
@@ -91,6 +92,14 @@ func hermesDockLinesMapper(ctx ternfe.DockLinesContext, uiState *hermesNativeUIS
 		return false
 	}
 
+	// Check for an explicit inline prompt marker (__HERMES_INLINE_END__:<payload>)
+	// emitted by approvalPromptComponent or clarifyPromptComponent in Overlay: false mode.
+	// When present, render a native Tern card with clickable choice buttons and drop
+	// any trailing PiG stock footer lines appended after the marker.
+	if inlineCard, ok := decodeHermesInlinePromptCard(ctx.ID, ctx.Lines.Lines, uiState); ok {
+		return []tern.Element{inlineCard}, true
+	}
+
 	for _, raw := range ctx.Lines.Lines {
 		plain := strings.TrimSpace(stripANSI(raw))
 		if strings.Contains(plain, "☤ hermes ·") {
@@ -137,6 +146,111 @@ func hermesDockLinesMapper(ctx ternfe.DockLinesContext, uiState *hermesNativeUIS
 		})
 	}
 	return els, true
+}
+
+type hermesInlinePromptData struct {
+	Kind          string   `json:"kind"` // "approval" | "clarify"
+	Title         string   `json:"title"`
+	Command       string   `json:"command,omitempty"`
+	Choices       []string `json:"choices,omitempty"`
+	Selected      int      `json:"selected"`
+	TellMode      bool     `json:"tell_mode,omitempty"`
+	Typing        bool     `json:"typing,omitempty"`
+	Custom        string   `json:"custom,omitempty"`
+	AllowMultiple bool     `json:"allow_multiple,omitempty"`
+}
+
+func decodeHermesInlinePromptCard(nodeID string, lines []string, uiState *hermesNativeUIState) (tern.Element, bool) {
+	for _, raw := range lines {
+		plain := strings.TrimSpace(stripANSI(raw))
+		if !strings.HasPrefix(plain, hermesInlineEndPrefix) {
+			continue
+		}
+		payload := decodeHermesPayload(strings.TrimPrefix(plain, hermesInlineEndPrefix))
+		if len(payload) == 0 {
+			return nil, false
+		}
+		var d hermesInlinePromptData
+		if err := json.Unmarshal(payload, &d); err != nil || d.Kind == "" {
+			return nil, false
+		}
+		return buildHermesInlinePromptCard(nodeID, d, uiState), true
+	}
+	return nil, false
+}
+
+func buildHermesInlinePromptCard(nodeID string, d hermesInlinePromptData, uiState *hermesNativeUIState) tern.Element {
+	role := "hermes.inline." + d.Kind
+	head := strings.TrimSpace(d.Title)
+	if head == "" {
+		if d.Kind == "approval" {
+			head = "Approval Required"
+		} else {
+			head = "Clarify"
+		}
+	}
+	var children []tern.Element
+	if d.Command != "" {
+		children = append(children, ui.Code{
+			Common: ui.Common{Key: "command", Role: role + ".command"},
+			Text:   d.Command,
+		})
+	}
+	if len(d.Choices) > 0 {
+		btns := make([]tern.Element, 0, len(d.Choices))
+		for i, ch := range d.Choices {
+			choiceIdx := i
+			choiceLabel := ch
+			variant := ui.ButtonQuiet
+			if i == d.Selected {
+				variant = ui.ButtonPrimary
+			}
+			btns = append(btns, ui.Button{
+				Common: ui.Common{
+					Key:  fmt.Sprintf("choice-%d", choiceIdx+1),
+					Role: role + ".choice",
+					OnClick: func(*tern.Action) {
+						if uiState != nil {
+							uiState.invokeAct(fe.Action{
+								Node: nodeID,
+								Kind: fe.Choose,
+								Item: strconv.Itoa(choiceIdx + 1),
+							})
+						}
+					},
+				},
+				Text:    fmt.Sprintf("%d. %s", choiceIdx+1, choiceLabel),
+				Variant: variant,
+				Size:    ui.SizeSM,
+			})
+		}
+		children = append(children, ui.Row{
+			Common:   ui.Common{Key: "choices", Role: role + ".choices"},
+			Gap:      ui.GapSM,
+			Children: btns,
+		})
+	}
+	foot := ui.Button{
+		Common: ui.Common{
+			Key:  "cancel",
+			Role: role + ".cancel",
+			OnClick: func(*tern.Action) {
+				if uiState != nil {
+					uiState.invokeAct(fe.Action{Node: nodeID, Kind: fe.Dismiss})
+				}
+			},
+		},
+		Text:    "Cancel",
+		Keys:    []string{"escape"},
+		Variant: ui.ButtonQuiet,
+		Size:    ui.SizeSM,
+	}
+	children = append(children, foot)
+	return ui.Card{
+		Common:   ui.Common{Key: d.Kind, Role: role},
+		Head:     ui.T(head),
+		Children: children,
+	}
 }
 
 func buildHermesDockTodoChecklist(items []TodoItem) tern.Element {

@@ -22,18 +22,32 @@ type modelPreset struct {
 	Thinking string
 }
 
-var omhModelPresets = []modelPreset{
-	{Label: "claude-opus-5-5 (high) — Deep / Ultrabrain / Architect", Model: "claude-opus-5-5", Thinking: "high"},
-	{Label: "claude-sonnet-5-5 (medium) — Balanced / Deep / Default", Model: "claude-sonnet-5-5", Thinking: "medium"},
-	{Label: "claude-haiku-5-5 (low) — Fast / Quick", Model: "claude-haiku-5-5", Thinking: "low"},
-	{Label: "claude-fable-5-2 (medium) — Artistry / Writing", Model: "claude-fable-5-2", Thinking: "medium"},
-	{Label: "gpt-6.2-astra (high) — Ultrabrain / Reasoning", Model: "gpt-6.2-astra", Thinking: "high"},
-	{Label: "gpt-6.1-sol (high) — Review / Deep", Model: "gpt-6.1-sol", Thinking: "high"},
-	{Label: "gpt-6.2-sol (high) — Forensics", Model: "gpt-6.2-sol", Thinking: "high"},
-	{Label: "gemini-3.1-pro (medium) — Visual / Research", Model: "gemini-3.1-pro", Thinking: "medium"},
-	{Label: "gemini-4-argon (low) — Quick / Utility", Model: "gemini-4-argon", Thinking: "low"},
+// availableModelPresets queries PiG's live configured model catalog rather than
+// presenting hardcoded model IDs that may not exist on this machine.
+func availableModelPresets(ctx sdk.Context) []modelPreset {
+	avail, err := ctx.ModelRegistry().GetAvailable()
+	if err != nil || len(avail) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(avail))
+	presets := make([]modelPreset, 0, len(avail))
+	for _, m := range avail {
+		id, _ := m["id"].(string)
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		prov, _ := m["provider"].(string)
+		label := id
+		if prov = strings.TrimSpace(prov); prov != "" {
+			label = fmt.Sprintf("%s (%s)", id, prov)
+		}
+		presets = append(presets, modelPreset{Label: label, Model: id, Thinking: "medium"})
+	}
+	sort.Slice(presets, func(i, j int) bool { return presets[i].Model < presets[j].Model })
+	return presets
 }
-
 func selectString(ctx sdk.Context, title string, options []string) (string, bool, error) {
 	val, ok, err := ctx.Select(title, options)
 	if err != nil || !ok {
@@ -132,9 +146,10 @@ func (s *surfaceState) runInteractiveModelOverlay(ctx sdk.Context) error {
 }
 
 func (s *surfaceState) editCategoryModelChain(ctx sdk.Context, cat string, isOverridden bool) error {
-	options := make([]string, 0, len(omhModelPresets)+3)
-	presetByLabel := make(map[string]modelPreset, len(omhModelPresets))
-	for _, p := range omhModelPresets {
+	presets := availableModelPresets(ctx)
+	options := make([]string, 0, len(presets)+3)
+	presetByLabel := make(map[string]modelPreset, len(presets))
+	for _, p := range presets {
 		options = append(options, p.Label)
 		presetByLabel[p.Label] = p
 	}

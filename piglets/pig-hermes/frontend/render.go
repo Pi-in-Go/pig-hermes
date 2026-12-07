@@ -1314,6 +1314,23 @@ func stripOuterHostBoxIfDoubleFramed(lines []string) []string {
 	return out
 }
 
+const hermesInlineEndPrefix = "__HERMES_INLINE_END__:"
+
+// trimInlineDialogAtMarker cuts a dock blob at the explicit
+// `__HERMES_INLINE_END__:<payload>` marker emitted by pig-hermes inline
+// components (approval/clarify), dropping the marker and anything PiG's host
+// appended after it (such as PiG's stock 3-line footer) without guessing from
+// content. If no marker is present, lines are returned unchanged.
+func trimInlineDialogAtMarker(lines []string) []string {
+	for i, raw := range lines {
+		plain := strings.TrimSpace(stripANSI(raw))
+		if strings.HasPrefix(plain, hermesInlineEndPrefix) {
+			return lines[:i]
+		}
+	}
+	return lines
+}
+
 // hermesToolDisplayName ports upstream ui-tui/src/lib/text.ts:toolTrailLabel.
 func hermesToolDisplayName(name string) string {
 	parts := strings.Split(name, "_")
@@ -1799,6 +1816,44 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	hasTranscript := false
 	for i := 0; i < len(s.mainNodes); i++ {
 		groupID := s.mainNodes[i].id
+		// PiG emits Thinking inside fe.AssistantTurn (or standalone fe.Thinking) followed
+		// by fe.ToolCard nodes. Extract a thinking-only AssistantTurn so it groups with
+		// its following ToolCard(s) into upstream's `├─ ▸ Thinking / ├─ ▾ Tool calls / └─ Σ ~N total` tree.
+		if turn, ok := s.mainNodes[i].node.(fe.AssistantTurn); ok {
+			var onlyThink *fe.Thinking
+			hasOther := len(turn.TerminalError) > 0
+			for _, part := range turn.Parts {
+				if part.Markdown != nil && strings.TrimSpace(part.Markdown.Text) != "" {
+					hasOther = true
+					break
+				}
+				if part.Thinking != nil && onlyThink == nil {
+					cp := *part.Thinking
+					onlyThink = &cp
+				}
+			}
+			if onlyThink != nil && !hasOther && i+1 < len(s.mainNodes) {
+				if _, nextIsTool := s.mainNodes[i+1].node.(fe.ToolCard); nextIsTool {
+					hasTranscript = true
+					var cards []fe.ToolCard
+					for i+1 < len(s.mainNodes) {
+						nextTC, ok := s.mainNodes[i+1].node.(fe.ToolCard)
+						if !ok {
+							break
+						}
+						cards = append(cards, nextTC)
+						i++
+					}
+					base := len(transcript)
+					glines, gtoggles := renderToolTrailGroupToggleable(groupID, onlyThink, cards, width, p, s.sectionExpanded)
+					for off, key := range gtoggles {
+						transcriptToggles[base+off] = key
+					}
+					transcript = append(transcript, glines...)
+					continue
+				}
+			}
+		}
 		if th, ok := s.mainNodes[i].node.(fe.Thinking); ok {
 			hasTranscript = true
 			var cards []fe.ToolCard
@@ -2074,15 +2129,20 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	if !hasHermesOverlay && !hasDoubleFramedOverlay {
-		for _, l := range aboveLines {
+		// When an inline dialog (Overlay: false) replaces the editor slot, PiG's
+		// TuiSurface falls back to a single `dock` fe.Lines blob containing the
+		// dialog lines, our explicit `__HERMES_INLINE_END__:` marker, and PiG's
+		// trailing stock footer. Cut at the marker; never guess from content.
+		filteredAbove := aboveLines
+		if editor == nil && len(filteredAbove) > 0 {
+			filteredAbove = trimInlineDialogAtMarker(filteredAbove)
+		}
+		for _, l := range filteredAbove {
 			if strings.TrimSpace(stripANSI(l)) != "" {
 				dock = append(dock, l)
 			}
 		}
 	}
-	// When an inline dialog (Overlay: false) replaces the editor slot, PiG's
-	// host footer lines in dock.below (`trailingBelow`) are redundant with
-	// Hermes's StatusRule — suppress them when the inline dialog is open.
 	if editor == nil && len(trailingBelow) > 0 {
 		trailingBelow = nil
 	}

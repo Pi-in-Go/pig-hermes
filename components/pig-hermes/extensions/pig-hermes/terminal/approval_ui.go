@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
@@ -207,6 +209,20 @@ func (c *approvalPromptComponent) Render(width int) []string {
 	}
 
 	lines = append(lines, botLine)
+	opts := c.activeOptions()
+	choiceLabels := make([]string, 0, len(opts))
+	for _, o := range opts {
+		choiceLabels = append(choiceLabels, o.label)
+	}
+	meta, _ := json.Marshal(map[string]any{
+		"kind":      "approval",
+		"title":     header,
+		"command":   c.command,
+		"choices":   choiceLabels,
+		"selected":  c.cursor,
+		"tell_mode": c.tellMode,
+	})
+	lines = append(lines, "__HERMES_INLINE_END__:b64:"+base64.StdEncoding.EncodeToString(meta))
 	return lines
 }
 

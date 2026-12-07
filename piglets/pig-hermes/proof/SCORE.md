@@ -123,17 +123,18 @@ Normalised in recorder diff only (never in product): elapsed times `(<DUR>)`, ro
 
 | Scenario | Diff Lines | Identical | Notes |
 |---|---:|---|---|
-| `full_turn_122x40` | 28 | no | todo_list fixed; Thinking collapsed; markdown/table/diff match; remaining: tool/thinking tree grouping & Σ total |
-| `full_turn_100x30` | 18 | no | same as 122x40 at 100x30 |
-| `full_turn_80x24` | 16 | no | same as 122x40 at 80x24 |
-| `mid_turn_122x40_mid` | 32 | no | working row, `sleep 4 + 1 command`, `Ctrl+C to interrupt…` match; remaining: spinner frame & tool-running icon |
-| `mid_turn_122x40` | 34 | no | settled mid_turn; remaining: tool/thinking grouping & footer segments |
-| `approval_turn_122x40` | 80 | no | inline `╔═ ⚠ approval required` box + exact hint; remaining: PiG host emits 3 stock footer lines in dock when editor=nil |
-| `clarify_turn_122x40` | 60 | no | upstream-style inline `ask 1 question` prompt ported; upstream auto-settled while piglet holds open waiting for answer |
-| `failing_cmd_122x40` | 52 | no | upstream prompts approval on `sh -c`; piglet executes & shows `✗ Terminal` |
-| `long_output_122x40` | 34 | no | 120-line output settled; remaining: tool/thinking grouping & footer |
-| `multi_patch_122x40` | 44 | no | both `notes.txt` and `sample.py` inline diffs rendered; remaining: Σ total & footer |
-| `interrupt_turn_122x40` | 78 | no | upstream shows `·  interrupted`; piglet Ctrl+C during shell wait did not abort immediately |
-| `second_turn_122x40` | 36 | no | `───` turn separator & session title right-label match; remaining: Thinking+ToolCard Σ grouping |
+| `full_turn_122x40` | 30 | no | Thinking+ToolCard grouped with `Σ ~N total`; markdown/table/diff match |
+| `full_turn_100x30` | 16 | no | same as 122x40 at 100x30 |
+| `full_turn_80x24` | 14 | no | same as 122x40 at 80x24 |
+| `mid_turn_122x40_mid` | 54 | no | working row, `sleep 4 + 1 command`, `Ctrl+C to interrupt…` match |
+| `mid_turn_122x40` | 52 | no | settled mid_turn with `Σ ~N total` |
+| `approval_turn_122x40` | 80 | no | inline `╔═ ⚠ approval required` box trimmed at `__HERMES_INLINE_END__` marker (no content guessing); Tern decodes native card + choice buttons |
+| `clarify_turn_122x40` | 50 | no | inline `ask 1 question` trimmed at `__HERMES_INLINE_END__` marker; Tern decodes native card + choice buttons |
+| `failing_cmd_122x40` | 48 | no | upstream prompts approval on `sh -c`; piglet executes & shows `✗ Terminal` |
+| `long_output_122x40` | 54 | no | 120-line output settled with `Σ ~N total` |
+| `multi_patch_122x40` | 44 | no | both `notes.txt` and `sample.py` inline diffs rendered with `Σ ~N total` |
+| `interrupt_turn_122x40` | 78 | no | 3-way Ctrl+C (`resolveCtrlCComposerAction`) aborts `sleep 12` in 2s via `env.Interrupt()`, shows `⊘ Terminal` + `✗ Operation aborted` + `─ ready` |
+| `second_turn_122x40` | 42 | no | `───` turn separator, session title right-label, and `Σ ~N total` match |
+| `draft_busy_ctrlc_122x40` | 32 | no | both sides clear mid-stream draft on Ctrl+C and remain busy (`Ctrl+C to interrupt…`) |
 
-**Scripted Turns Total: 0 / 12 identical** (combined suite: 56 / 124 identical)
+**Scripted Turns Total: 0 / 13 identical** (combined suite: 56 / 125 identical)
