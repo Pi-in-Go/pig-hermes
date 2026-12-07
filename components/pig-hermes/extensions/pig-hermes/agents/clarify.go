@@ -155,6 +155,9 @@ func executeClarifySingle(ui clarifyUI, params map[string]any) sdk.ToolResult {
 		Custom(factory any, options any) (any, error)
 	}); ok {
 		comp := newClarifyPromptComponent(question, choices, allowMultiple, defaultVal)
+		if feUI, ok := ui.(interface{ HasCustomFrontend() bool }); ok {
+			comp.emitInlineEnd = feUI.HasCustomFrontend()
+		}
 		raw, err := customUI.Custom(comp, sdk.RemoteOverlayOptions{
 			Overlay: false,
 			Blocked: &sdk.RemoteOverlayBlocked{

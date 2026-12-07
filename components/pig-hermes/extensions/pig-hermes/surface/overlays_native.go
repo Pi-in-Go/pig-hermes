@@ -116,7 +116,15 @@ func (c *hermesPagerComponent) HandleInput(data string) (sdk.RemoteComponentResu
 	}
 	return sdk.RemoteComponentResult{}, nil
 }
+func safeHasCustomFrontend(ctx sdk.Context) bool {
+	defer func() { _ = recover() }()
+	return ctx.HasCustomFrontend()
+}
+
 func openHermesPagerOverlay(ctx sdk.Context, title string, lines []string, pageSize int, width int) bool {
+	if !safeHasCustomFrontend(ctx) {
+		return false
+	}
 	comp := &hermesPagerComponent{
 		title:    title,
 		lines:    lines,
@@ -810,6 +818,9 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 }
 
 func openHermesModelPickerOverlay(ctx sdk.Context, available []map[string]any, curProvider, curModel string) (map[string]any, bool) {
+	if !safeHasCustomFrontend(ctx) {
+		return nil, false
+	}
 	rows, initIdx := buildUpstreamModelPickerProviders(available, curProvider, curModel)
 	comp := &modelPickerComponent{
 		stage:        "provider",

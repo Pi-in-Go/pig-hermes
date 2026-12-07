@@ -738,6 +738,15 @@ func detectExecutionFlagFindings(command string) string {
 					return "script execution via -e/-c flag"
 				}
 			}
+		case prog == "sh" || prog == "bash" || prog == "zsh" || prog == "dash" || prog == "ksh":
+			for _, a := range args {
+				if a == "--" || !strings.HasPrefix(a, "-") {
+					break
+				}
+				if a == "-c" || a == "-lc" || a == "-cl" || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.ContainsRune(a[1:], 'c')) {
+					return "shell command via -c/-lc flag"
+				}
+			}
 		}
 	}
 	return ""

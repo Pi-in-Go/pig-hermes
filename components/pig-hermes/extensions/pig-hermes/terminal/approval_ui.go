@@ -43,17 +43,18 @@ type approvalResult struct {
 // approvalPromptComponent renders Hermes's double-bordered dangerous-command approval
 // modal as an sdk.RemoteComponent matching upstream ui-tui/src/components/prompts.tsx.
 type approvalPromptComponent struct {
-	command     string
-	reason      string
-	title       string
-	options     []approvalChoiceOption
-	oneShot     bool
-	smartDenied bool
-	cursor      int
-	page        int
-	tellMode    bool
-	tellInput   string
-	invalidate  func()
+	command       string
+	reason        string
+	title         string
+	options       []approvalChoiceOption
+	oneShot       bool
+	smartDenied   bool
+	emitInlineEnd bool
+	cursor        int
+	page          int
+	tellMode      bool
+	tellInput     string
+	invalidate    func()
 }
 
 var (
@@ -209,20 +210,22 @@ func (c *approvalPromptComponent) Render(width int) []string {
 	}
 
 	lines = append(lines, botLine)
-	opts := c.activeOptions()
-	choiceLabels := make([]string, 0, len(opts))
-	for _, o := range opts {
-		choiceLabels = append(choiceLabels, o.label)
+	if c.emitInlineEnd {
+		opts := c.activeOptions()
+		choiceLabels := make([]string, 0, len(opts))
+		for _, o := range opts {
+			choiceLabels = append(choiceLabels, o.label)
+		}
+		meta, _ := json.Marshal(map[string]any{
+			"kind":      "approval",
+			"title":     header,
+			"command":   c.command,
+			"choices":   choiceLabels,
+			"selected":  c.cursor,
+			"tell_mode": c.tellMode,
+		})
+		lines = append(lines, "__HERMES_INLINE_END__:b64:"+base64.StdEncoding.EncodeToString(meta))
 	}
-	meta, _ := json.Marshal(map[string]any{
-		"kind":      "approval",
-		"title":     header,
-		"command":   c.command,
-		"choices":   choiceLabels,
-		"selected":  c.cursor,
-		"tell_mode": c.tellMode,
-	})
-	lines = append(lines, "__HERMES_INLINE_END__:b64:"+base64.StdEncoding.EncodeToString(meta))
 	return lines
 }
 

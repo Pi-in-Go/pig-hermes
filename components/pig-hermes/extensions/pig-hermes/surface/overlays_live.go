@@ -473,6 +473,9 @@ func (c *skillsHubComponent) HandleInput(data string) (sdk.RemoteComponentResult
 }
 
 func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string]any, bool) {
+	if !safeHasCustomFrontend(ctx) {
+		return nil, false
+	}
 	byCat := make(map[string][]discoveredSkill)
 	for _, sk := range skills {
 		cat := filepath.Base(filepath.Dir(filepath.Dir(sk.Path)))
@@ -614,6 +617,9 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 }
 
 func openSessionsOverlay(ctx sdk.Context, live, stored []sessionListItem) (map[string]any, bool) {
+	if !safeHasCustomFrontend(ctx) {
+		return nil, false
+	}
 	initSel := 0
 	if len(live) > 0 {
 		initSel = 1 // Upstream highlights row 1 (current live session) on open.

@@ -1480,15 +1480,27 @@ func renderToolTrailGroupToggleable(groupID string, thinking *fe.Thinking, cards
 	const mutedGold = "#B8860B"
 	var out []string
 
+	hasRunningTool := false
+	for _, tc := range cards {
+		if tc.Status == fe.ToolPending || tc.Status == fe.ToolRunning {
+			hasRunningTool = true
+			break
+		}
+	}
+	// Upstream thinking.tsx: while a tool call is still running mid-turn,
+	// show only `└─ ▾ Tool calls (N)` with live running tool rows; Thinking
+	// and `└─ Σ ~N total` appear once the step settles.
 	thinkTokens := 0
-	if thinking != nil && strings.TrimSpace(thinking.Text) != "" {
+	if !hasRunningTool && thinking != nil && strings.TrimSpace(thinking.Text) != "" {
 		thinkTokens = estimateRoughTokens(thinking.Text)
 	}
 	toolTokens := 0
-	for _, tc := range cards {
-		toolTokens += estimateToolCardTokens(tc)
+	if !hasRunningTool {
+		for _, tc := range cards {
+			toolTokens += estimateToolCardTokens(tc)
+		}
 	}
-	showTotal := thinkTokens > 0 && toolTokens > 0
+	showTotal := !hasRunningTool && thinkTokens > 0 && toolTokens > 0
 
 	type panelKind int
 	const (
@@ -1496,7 +1508,7 @@ func renderToolTrailGroupToggleable(groupID string, thinking *fe.Thinking, cards
 		panelTools
 	)
 	var panels []panelKind
-	if thinking != nil {
+	if !hasRunningTool && thinking != nil {
 		panels = append(panels, panelThinking)
 	}
 	if len(cards) > 0 {
@@ -1814,9 +1826,9 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	var transcript []string
 	transcriptToggles := make(map[int]string)
 	hasTranscript := false
+	hasUserTurn := false
 	for i := 0; i < len(s.mainNodes); i++ {
 		groupID := s.mainNodes[i].id
-		// PiG emits Thinking inside fe.AssistantTurn (or standalone fe.Thinking) followed
 		// by fe.ToolCard nodes. Extract a thinking-only AssistantTurn so it groups with
 		// its following ToolCard(s) into upstream's `├─ ▸ Thinking / ├─ ▾ Tool calls / └─ Σ ~N total` tree.
 		if turn, ok := s.mainNodes[i].node.(fe.AssistantTurn); ok {
@@ -1893,8 +1905,11 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			continue
 		}
 		nodeID := s.mainNodes[i].id
-		if md, ok := s.mainNodes[i].node.(fe.MarkdownText); ok && md.Role == fe.RoleUser && hasTranscript {
-			transcript = append(transcript, " "+fg(p.border, "───"), "")
+		if md, ok := s.mainNodes[i].node.(fe.MarkdownText); ok && md.Role == fe.RoleUser {
+			if hasUserTurn {
+				transcript = append(transcript, " "+fg(p.border, "───"), "")
+			}
+			hasUserTurn = true
 		}
 		lines := s.renderMainNodeLocked(s.mainNodes[i].node, width, p)
 		if len(lines) > 0 {

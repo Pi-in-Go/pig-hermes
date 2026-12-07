@@ -150,6 +150,8 @@ func TestApprovalTier2RulesComprehensive(t *testing.T) {
 		{`bash <<EOF` + "\n" + `echo hi` + "\n" + `EOF`, "shell execution via heredoc"},
 		{`python3 -c "print(1)"`, "script execution via -e/-c flag"},
 		{`node -e "console.log(1)"`, "script execution via -e/-c flag"},
+		{`sh -c 'echo FAIL_DETAIL >&2; exit 2'`, "shell command via -c/-lc flag"},
+		{`bash -lc 'echo hi'`, "shell command via -c/-lc flag"},
 		{`sort --compress-program=sh file.txt`, "sort --compress-program"},
 		{`rg --pre=sh pattern .`, "rg --pre"},
 		// AppleScript / JXA

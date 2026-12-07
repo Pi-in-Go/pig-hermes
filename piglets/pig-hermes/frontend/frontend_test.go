@@ -1457,3 +1457,26 @@ func TestCtrlCThreeWayComposerRule(t *testing.T) {
 		t.Fatalf("empty while idle: interrupts=%d edits=%+v", interrupts, edits)
 	}
 }
+
+func TestRound8MidTurnToolTrailHidesThinkingAndSigmaUntilSettled(t *testing.T) {
+	p := paletteFromTheme(&fe.Theme{})
+	th := &fe.Thinking{Text: "Checking workspace."}
+	running := []fe.ToolCard{{Name: "terminal", Arguments: map[string]any{"command": "sleep 4"}, Status: fe.ToolRunning}}
+	midLines := renderToolTrailGroup(th, running, 100, p)
+	midPlain := stripANSI(strings.Join(midLines, "\n"))
+	if strings.Contains(midPlain, "Thinking") || strings.Contains(midPlain, "Σ") {
+		t.Fatalf("mid-turn running tool must hide Thinking and Σ total, got:\n%s", midPlain)
+	}
+	if !strings.Contains(midPlain, "└─ ▾ Tool calls (1)") {
+		t.Fatalf("mid-turn running tool expected `└─ ▾ Tool calls (1)`, got:\n%s", midPlain)
+	}
+
+	done := []fe.ToolCard{{Name: "terminal", Arguments: map[string]any{"command": "sleep 4"}, Output: "MID_OK\n", Status: fe.ToolDone}}
+	doneLines := renderToolTrailGroup(th, done, 100, p)
+	donePlain := stripANSI(strings.Join(doneLines, "\n"))
+	for _, want := range []string{"├─ ▸ Thinking", "├─ ▾ Tool calls (1)", "└─ Σ ~"} {
+		if !strings.Contains(donePlain, want) {
+			t.Fatalf("settled tool expected %q, got:\n%s", want, donePlain)
+		}
+	}
+}
