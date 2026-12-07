@@ -12,7 +12,7 @@ import (
 func TestModelPickerCanonicalOrderMatchesUpstream(t *testing.T) {
 	available := []map[string]any{
 		{"provider": "github-copilot", "id": "gpt-6.1-sol"},
-		{"provider": "mainstai", "id": "m1"},
+		{"provider": "local-gateway", "id": "m1"},
 		{"provider": "anthropic", "id": "claude-sonnet-4-5"},
 	}
 	rows, initIdx := buildUpstreamModelPickerProviders(available, "github-copilot", "gpt-6.1-sol")
@@ -29,7 +29,7 @@ func TestModelPickerCanonicalOrderMatchesUpstream(t *testing.T) {
 	}
 	// Non-canonical PiG providers appear after the 50 canonical rows.
 	extra := rows[len(upstreamProviderCatalog):]
-	if extra[0].Slug != "github-copilot" || extra[1].Slug != "mainstai" {
+	if extra[0].Slug != "github-copilot" || extra[1].Slug != "local-gateway" {
 		t.Fatalf("expected extra providers after canonical catalog, got %+v", extra)
 	}
 	if initIdx != len(upstreamProviderCatalog) {
