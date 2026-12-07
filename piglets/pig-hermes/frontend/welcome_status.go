@@ -762,17 +762,34 @@ func renderStatusRuleFull(
 			}
 		}
 
-		// Compute tail budget so lower-priority segments drop cleanly without mid-segment truncation.
-		rightReserved := 0
-		if rightLabel != "" {
-			rl := rightLabel
-			if !rightIsTitle && visibleWidth(rl) > 30 {
-				rl = truncateLeftCwd(rl, 30)
-			}
-			rightReserved = visibleWidth(rl) + 4
+		// Compute left/right widths matching upstream appChrome.tsx:statusRuleWidths (lines 315-334):
+		// reserve essentialWidth on the left so rightLabel yields first on narrow terminals.
+		if rightLabel != "" && !rightIsTitle && visibleWidth(rightLabel) > 28 {
+			rightLabel = truncateLeftCwd(rightLabel, 28)
 		}
-		usedW := 3 + visibleWidth(strings.Join(leftParts, sep))
-		tailBudget := max(0, width-usedW-rightReserved-2)
+		rightDisplay := rightLabel
+		if rightIsTitle && rightLabel != "" {
+			rightDisplay = " " + rightLabel + " "
+		}
+		essentialWidth := 2 + visibleWidth(strings.Join(leftParts, sep)) // "─ " + essentials
+		desiredSepW := 3
+		baseMinLeft := 8
+		if width < 24 {
+			desiredSepW = 1
+			baseMinLeft = 1
+		}
+		minLeftW := min(width, max(baseMinLeft, essentialWidth))
+		maxRightW := max(0, width-desiredSepW-minLeftW)
+		rightW := 0
+		sepRuleW := 0
+		if rightDisplay != "" && maxRightW > 0 {
+			rightW = min(visibleWidth(rightDisplay), maxRightW)
+			if rightW > 0 {
+				sepRuleW = desiredSepW
+			}
+		}
+		leftW := max(1, width-sepRuleW-rightW)
+		tailBudget := max(0, leftW-essentialWidth)
 		fits := func(segText string) bool {
 			need := sepW + visibleWidth(segText)
 			if tailBudget >= need {
@@ -928,26 +945,40 @@ func renderStatusRuleFull(
 	if rightLabel == "" {
 		return truncateANSI(left, width)
 	}
-	if !rightIsTitle && visibleWidth(rightLabel) > 28 {
-		rightLabel = truncateLeftCwd(rightLabel, 28)
-	}
-	rightStyled := fg(p.label, rightLabel)
+	// Upstream appChrome.tsx:624,880-889: sessionTitle is wrapped in spaces and
+	// rendered with Ink `wrap="truncate-end"` (right-truncation with `…`), while
+	// cwdLabel is pre-shortened with left-truncation (`…/tail`).
+	rightDisplay := rightLabel + " "
 	if rightIsTitle {
-		rightStyled = fgBold(p.accent, rightLabel)
+		rightDisplay = " " + rightLabel + " "
 	}
-	right := " " + fg(p.border, "─") + " " + rightStyled + " "
-	leftW := visibleWidth(left)
-	rightW := visibleWidth(right)
-	gap := width - leftW - rightW
-	if gap >= 2 {
-		return left + strings.Repeat(" ", gap) + right
+	leftVis := visibleWidth(left)
+	sepStr := " " + fg(p.border, "─") + " "
+	sepVis := 3
+	if width < 24 {
+		sepStr = " "
+		sepVis = 1
 	}
-	availRight := width - leftW - 4
-	if availRight >= 8 {
-		clipped := truncateLeftCwd(rightLabel, availRight)
-		return left + " " + fg(p.border, "─") + " " + fg(p.label, clipped)
+	availRight := width - leftVis - sepVis
+	if availRight <= 0 {
+		return truncateANSI(left, width)
 	}
-	return truncateANSI(left, width)
+	if visibleWidth(rightDisplay) > availRight {
+		if rightIsTitle {
+			rightDisplay = truncatePlain(rightDisplay, availRight)
+		} else {
+			rightDisplay = truncateLeftCwd(rightDisplay, availRight)
+		}
+	}
+	rightStyled := fg(p.label, rightDisplay)
+	if rightIsTitle {
+		rightStyled = fgBold(p.accent, rightDisplay)
+	}
+	gap := width - leftVis - sepVis - visibleWidth(rightDisplay)
+	if gap < 0 {
+		gap = 0
+	}
+	return left + strings.Repeat(" ", gap) + sepStr + rightStyled
 }
 
 // formatUserDisplayText ports upstream ui-tui/src/domain/messages.ts:userDisplay

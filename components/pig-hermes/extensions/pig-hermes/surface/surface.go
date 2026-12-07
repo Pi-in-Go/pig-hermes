@@ -234,9 +234,23 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 		st.mu.Lock()
 		needTitle := strings.TrimSpace(st.sessionTitle) == ""
 		if needTitle {
-			title := strings.Join(strings.Fields(text), " ")
-			if r := []rune(title); len(r) > 60 {
-				title = string(r[:59]) + "…"
+			// Upstream agent/title_generator.py:56,368-379 (MAX_DERIVED_TITLE_CHARS = 48):
+			// first non-empty line, whitespace-collapsed, word-boundary truncated with "…".
+			const maxDerivedTitleChars = 48
+			firstLine := ""
+			for _, ln := range strings.Split(text, "\n") {
+				if t := strings.TrimSpace(ln); t != "" {
+					firstLine = t
+					break
+				}
+			}
+			title := strings.Join(strings.Fields(firstLine), " ")
+			if r := []rune(title); len(r) > maxDerivedTitleChars {
+				cut := string(r[:maxDerivedTitleChars])
+				if sp := strings.LastIndexByte(cut, ' '); sp > maxDerivedTitleChars/2 {
+					cut = cut[:sp]
+				}
+				title = strings.TrimRight(cut, " ,.;:—-") + "…"
 			}
 			st.sessionTitle = title
 		}
@@ -1285,19 +1299,11 @@ func (s *state) cmdSkills(ctx sdk.Context, args string) error {
 }
 
 func (s *state) cmdProfile(ctx sdk.Context, _ string) error {
-	names := listProfileNames(s.paths)
+	// Upstream gateway/slash_commands.py:310-332: show active profile and home.
 	var b strings.Builder
-	fmt.Fprintf(&b, "Active Profile: %s\n", s.paths.ProfileName)
-	fmt.Fprintf(&b, "HERMES_HOME:    %s\n", s.paths.Home)
-	fmt.Fprintf(&b, "Available Profiles:\n")
-	for _, n := range names {
-		marker := " "
-		if n == s.paths.ProfileName {
-			marker = "*"
-		}
-		fmt.Fprintf(&b, "  %s %s\n", marker, n)
-	}
-	s.show(ctx, strings.TrimRight(b.String(), "\n"))
+	fmt.Fprintf(&b, "👤 **Profile:** `%s`\n", s.paths.ProfileName)
+	fmt.Fprintf(&b, "📂 **Home:** `%s`", s.paths.Home)
+	s.show(ctx, b.String())
 	return nil
 }
 
@@ -1756,9 +1762,10 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil && cu.Tokens != nil {
 		tokTotal = *cu.Tokens
 	}
+	// Upstream gateway/session_tui_reads.py:75-78 (`Hermes TUI Status` followed
+	// directly by Session ID / Path / Model / Created / Last Activity / Tokens / Agent Running).
 	lines := []string{
 		"Hermes TUI Status",
-		"",
 		fmt.Sprintf("Session ID: %s", sid),
 		fmt.Sprintf("Path: %s", home),
 		fmt.Sprintf("Model: %s", modelLine),
@@ -1768,7 +1775,7 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 		"Agent Running: No",
 	}
 	if ctx.HasUI() {
-		if openHermesPagerOverlay(ctx, "Status", lines, 26, 84) {
+		if openHermesPagerOverlay(ctx, "Status", lines, 26, 0) {
 			return nil
 		}
 	}

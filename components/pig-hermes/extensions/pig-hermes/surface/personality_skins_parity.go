@@ -108,29 +108,20 @@ func (s *state) cmdPersonalityV2(ctx sdk.Context, args string) error {
 
 	personalities := AvailablePersonalities(s.cfg)
 	if trimmed == "" || strings.EqualFold(trimmed, "list") {
+		// Upstream gateway/slash_commands_model.py:887-896.
 		current := s.activePersonalityName()
 		var b strings.Builder
-		b.WriteString("+" + strings.Repeat("-", 50) + "+\n")
-		title := "Available Personalities"
-		pad := (50 - len(title)) / 2
-		b.WriteString("|" + strings.Repeat(" ", pad) + title + strings.Repeat(" ", 50-pad-len(title)) + "|\n")
-		b.WriteString("+" + strings.Repeat("-", 50) + "+\n\n")
-		noneMarker := "  "
-		if current == "" {
-			noneMarker = " *"
-		}
-		fmt.Fprintf(&b, " %s%-12s - No personality overlay (neutral)\n", noneMarker, "none")
-
-		// Emit built-ins in canonical order, then any custom sorted.
+		b.WriteString("🎭 **Available Personalities**\n")
+		b.WriteString("• `none` — No personality overlay (neutral)\n")
 		seen := make(map[string]bool, len(builtinPersonalityOrder))
 		for _, name := range builtinPersonalityOrder {
 			if prompt, ok := personalities[name]; ok {
 				seen[name] = true
-				marker := "  "
+				marker := ""
 				if name == current {
-					marker = " *"
+					marker = " ✓"
 				}
-				fmt.Fprintf(&b, " %s%-12s - %s\n", marker, name, describePersonality(prompt, 50))
+				fmt.Fprintf(&b, "• `%s%s` — %s\n", name, marker, describePersonality(prompt, 50))
 			}
 		}
 		var customNames []string
@@ -141,13 +132,13 @@ func (s *state) cmdPersonalityV2(ctx sdk.Context, args string) error {
 		}
 		sort.Strings(customNames)
 		for _, name := range customNames {
-			marker := "  "
+			marker := ""
 			if name == current {
-				marker = " *"
+				marker = " ✓"
 			}
-			fmt.Fprintf(&b, " %s%-12s - %s\n", marker, name, describePersonality(personalities[name], 50))
+			fmt.Fprintf(&b, "• `%s%s` — %s\n", name, marker, describePersonality(personalities[name], 50))
 		}
-		b.WriteString("\n  Usage: /personality <name|none>  (or /personality show|set|clear for SOUL.md)")
+		b.WriteString("\nUsage: `/personality <name|none>` (or `/personality show|set|clear` for SOUL.md)")
 		s.show(ctx, b.String())
 		return nil
 	}

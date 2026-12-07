@@ -1,6 +1,6 @@
 # pig-hermes Parity Scoreboard
 
-**Total: 63 / 112 identical**
+**Total: 65 / 112 identical**
 
 | Scenario | Keys / Trigger | Size | Diff lines | Identical |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 | `key_slash_menu` | `/` | 122x40 | 0 | yes |
 | `key_slash_scroll` | `/` + 5×Down | 122x40 | 2 | no |
 | `key_slash_filter_mo` | `/mo` | 122x40 | 0 | yes |
-| `key_slash_esc` | `/` + Esc | 122x40 | 48 | no |
+| `key_slash_esc` | `/` + Esc | 122x40 | 0 | yes |
 | `key_file_mention` | `@not` | 122x40 | 0 | yes |
 | `key_shell_mode` | `!echo hi` | 122x40 | 0 | yes |
 | `key_quick_help` | `?` | 122x40 | 0 | yes |
@@ -32,25 +32,25 @@
 | `cmd_help_scroll` | `/help` + Enter + 10×Down | 122x40 | 4 | no |
 | `cmd_help_filter` | `/help model` + Enter | 122x40 | 72 | no |
 | `cmd_help_skills` | `/help skills` + Enter | 122x40 | 72 | no |
-| `cmd_status` | `/status` | 122x40 | 34 | no |
+| `cmd_status` | `/status` | 122x40 | 32 | no |
 | `cmd_context` | `/context` | 122x40 | 80 | no |
-| `cmd_config` | `/config` | 122x40 | 10 | no |
-| `cmd_version` | `/version` | 122x40 | 2 | no |
-| `cmd_profile` | `/profile` | 122x40 | 14 | no |
+| `cmd_config` | `/config` | 122x40 | 0 | yes |
+| `cmd_version` | `/version` | 122x40 | 4 | no |
+| `cmd_profile` | `/profile` | 122x40 | 60 | no |
 | `cmd_whoami` | `/whoami` | 122x40 | 0 | yes |
 | `cmd_usage` | `/usage` | 122x40 | 64 | no |
-| `cmd_insights` | `/insights` | 122x40 | 10 | no |
+| `cmd_insights` | `/insights` | 122x40 | 4 | no |
 | `cmd_toolsets` | `/toolsets` | 122x40 | 78 | no |
 | `cmd_skills` | `/skills` | 122x40 | 18 | no |
-| `cmd_bundles` | `/bundles` | 122x40 | 26 | no |
+| `cmd_bundles` | `/bundles` | 122x40 | 24 | no |
 | `cmd_memory` | `/memory` | 122x40 | 68 | no |
 | `cmd_plugins` | `/plugins` | 122x40 | 6 | no |
-| `cmd_platforms` | `/platforms` | 122x40 | 44 | no |
+| `cmd_platforms` | `/platforms` | 122x40 | 42 | no |
 | `cmd_diff` | `/diff` | 122x40 | 0 | yes |
 | `cmd_diff_stat` | `/diff --stat` | 122x40 | 0 | yes |
 | `cmd_reasoning` | `/reasoning` | 122x40 | 0 | yes |
 | `cmd_fast` | `/fast` | 122x40 | 0 | yes |
-| `cmd_personality` | `/personality` | 122x40 | 76 | no |
+| `cmd_personality` | `/personality` | 122x40 | 4 | no |
 | `cmd_yolo` | `/yolo` | 122x40 | 0 | yes |
 | `cmd_verbose` | `/verbose` | 122x40 | 0 | yes |
 | `cmd_statusbar` | `/statusbar` | 122x40 | 0 | yes |
@@ -86,7 +86,7 @@
 | `cmd_egress` | `/egress` | 122x40 | 0 | yes |
 | `cmd_debug` | `/debug` | 122x40 | 26 | no |
 | `cmd_title` | `/title` | 122x40 | 0 | yes |
-| `cmd_compress_preview` | `/compress --preview` | 122x40 | 16 | no |
+| `cmd_compress_preview` | `/compress --preview` | 122x40 | 6 | no |
 | `cmd_rewind` | `/rewind` | 122x40 | 0 | yes |
 | `cmd_undo` | `/undo` | 122x40 | 0 | yes |
 | `cmd_retry` | `/retry` | 122x40 | 0 | yes |
@@ -117,21 +117,30 @@
 | `picker_model_closed` | `/model` + Enter + Esc | 122x40 | 4 | no |
 | `picker_sessions_closed` | `/sessions` + Enter + Esc | 122x40 | 0 | yes |
 
+## Intended Differences (Implemented in pig-hermes; Upstream Shared Gateway Returns 'not available on the shared gateway yet')
+
+- `/worktree`: creates, lists, switches, and removes isolated git worktrees for the session (`surface/slash_commands_parity.go`).
+- `/snapshot`: saves, lists, and restores named workspace/session snapshots (`surface/slash_commands_extended.go`).
+- `/import`: imports an exported Hermes session JSON/Markdown transcript into the active session (`surface/journey_export_import.go`).
+- `/export`: exports the current session transcript to JSON or Markdown (`surface/journey_export_import.go`).
+- `/pet`: toggles and selects the Hermes Petdex companion in the status chrome (`surface/slash_commands_extended.go`).
+
 ## Scripted Model Turns (Clean Synthetic HOME + Local OpenAI SSE Stub)
 
-| Scenario | Diff Lines | Identical |
-|---|---:|---|
-| `full_turn_122x40` | 14 | no |
-| `full_turn_100x30` | 6 | no |
-| `full_turn_80x24` | 4 | no |
-| `mid_turn_122x40_mid` | 26 | no |
-| `mid_turn_122x40` | 16 | no |
-| `approval_turn_122x40` | 30 | no |
-| `clarify_turn_122x40` | 12 | no |
-| `failing_cmd_122x40` | 30 | no |
-| `long_output_122x40` | 18 | no |
-| `multi_patch_122x40` | 26 | no |
-| `interrupt_turn_122x40` | 20 | no |
-| `second_turn_122x40` | 14 | no |
+| Scenario | Diff Lines | Identical | Notes |
+|---|---:|---|---|
+| `full_turn_122x40` | 14 | no |  |
+| `full_turn_100x30` | 6 | no |  |
+| `full_turn_80x24` | 4 | no |  |
+| `mid_turn_122x40_mid` | 26 | no |  |
+| `mid_turn_122x40` | 16 | no |  |
+| `approval_turn_122x40` | 12 | no |  |
+| `clarify_turn_122x40` | 12 | no |  |
+| `failing_cmd_122x40` | 12 | no |  |
+| `long_output_122x40` | 18 | no |  |
+| `multi_patch_122x40` | 26 | no |  |
+| `interrupt_turn_122x40` | 20 | no |  |
+| `second_turn_122x40` | 14 | no |  |
+| `image_turn_122x40` | 24 | no | stub image part received: upstream=True, piglet=True |
 
-**Scripted Turns Total: 0 / 12 identical**
+**Scripted Turns Total: 0 / 13 identical**

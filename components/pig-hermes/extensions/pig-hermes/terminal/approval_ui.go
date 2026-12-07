@@ -121,7 +121,15 @@ func (c *approvalPromptComponent) Render(width int) []string {
 	if width < 24 {
 		width = 24
 	}
-	innerWidth := width - 2 // inside '║' ... '║'
+	// Upstream FloatBox (appChrome.tsx:894-907) sits inside the 1-col left/right
+	// horizontal margin of the app container (`paddingX={1}` -> width-2 outer box).
+	boxW := width
+	padLeft := ""
+	if width >= 26 {
+		boxW = width - 2
+		padLeft = " "
+	}
+	innerWidth := boxW - 2 // inside '║' ... '║'
 	contentWidth := innerWidth - 2
 	if contentWidth < 10 {
 		contentWidth = 10
@@ -141,8 +149,8 @@ func (c *approvalPromptComponent) Render(width int) []string {
 	if c.reason != "" {
 		header += " · " + c.reason
 	}
-	topLine := gold + "╔" + strings.Repeat("═", innerWidth) + "╗" + approvalANSIReset
-	botLine := gold + "╚" + strings.Repeat("═", innerWidth) + "╝" + approvalANSIReset
+	topLine := padLeft + gold + "╔" + strings.Repeat("═", innerWidth) + "╗" + approvalANSIReset
+	botLine := padLeft + gold + "╚" + strings.Repeat("═", innerWidth) + "╝" + approvalANSIReset
 
 	boxRow := func(colored string) string {
 		clipped := approvalTruncateANSI(colored, contentWidth)
@@ -150,7 +158,7 @@ func (c *approvalPromptComponent) Render(width int) []string {
 		if pad < 0 {
 			pad = 0
 		}
-		return gold + "║" + approvalANSIReset + " " + clipped + strings.Repeat(" ", pad) + " " + gold + "║" + approvalANSIReset
+		return padLeft + gold + "║" + approvalANSIReset + " " + clipped + strings.Repeat(" ", pad) + " " + gold + "║" + approvalANSIReset
 	}
 
 	wrappedCmd := wrapApprovalLines(c.command, contentWidth)

@@ -237,6 +237,13 @@ func ParseCompressArgs(raw string) CompressRequest {
 // with upstream Hermes `/compress [here [N] | focus topic | --preview|--dry-run]` forms.
 func RunCompressCommand(ctx sdk.Context, st *state, args string) error {
 	show := func(msg string) {
+		if st != nil {
+			st.show(ctx, msg)
+			return
+		}
+		ctx.Notify(msg, "info")
+	}
+	showCompact := func(msg string) {
 		ctx.Notify(msg, "info")
 		if st != nil {
 			st.show(ctx, msg)
@@ -294,17 +301,17 @@ func RunCompressCommand(ctx sdk.Context, st *state, args string) error {
 			}
 		}
 		var b strings.Builder
-		b.WriteString("🗜️  Preview — no changes made.\n")
-		fmt.Fprintf(&b, "🗜️  Would compress %d of %d message(s) (~%d tokens currently in context).", headCount, total, approxTokens)
+		b.WriteString("Preview — no changes made.\n")
+		fmt.Fprintf(&b, "Would compress %d of %d message(s) (~%d tokens currently in context).", headCount, total, approxTokens)
 		if effectivePartial {
-			fmt.Fprintf(&b, "\n🗜️  Boundary: keeping the last %d exchange(s) (%d message(s)) verbatim.", req.KeepLast, tailCount)
+			fmt.Fprintf(&b, "\nBoundary: keeping the last %d exchange(s) (%d message(s)) verbatim.", req.KeepLast, tailCount)
 		} else if req.Partial {
-			b.WriteString("\n🗜️  Boundary: 'here' split would keep everything — falling back to full compression.")
+			b.WriteString("\nBoundary: 'here' split would keep everything — falling back to full compression.")
 		}
 		if req.FocusTopic != "" {
-			fmt.Fprintf(&b, "\n🗜️  Focus topic: %q", req.FocusTopic)
+			fmt.Fprintf(&b, "\nFocus topic: %q", req.FocusTopic)
 		}
-		b.WriteString("\n🗜️  Run the command again without --preview to apply.")
+		b.WriteString("\nRun the command again without --preview to apply.")
 		show(b.String())
 		return nil
 	}
@@ -336,7 +343,7 @@ func RunCompressCommand(ctx sdk.Context, st *state, args string) error {
 	if beforeLine != "" {
 		fmt.Fprintf(&b, "\n%s", beforeLine)
 	}
-	show(b.String())
+	showCompact(b.String())
 	return nil
 }
 

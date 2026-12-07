@@ -3420,6 +3420,22 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 	if len(bodyLines) > 0 && strings.TrimSpace(bodyLines[0]) == "HERMES:HELP_PANEL" {
 		return renderHermesHelpPanel(bodyLines[1:], width, p), true
 	}
+	// Upstream ui-tui/src/components/messageLine.tsx:27,88,197-208:
+	// system messages longer than SYSTEM_COLLAPSE_CHARS (400) collapse by default
+	// to ` ·  ▸ <firstLine> — <N> chars`.
+	const systemCollapseChars = 400
+	fullText := strings.TrimSpace(strings.Join(bodyLines, "\n"))
+	if len([]rune(fullText)) > systemCollapseChars {
+		firstLine := strings.TrimSpace(bodyLines[0])
+		if r := []rune(firstLine); len(r) > 120 {
+			firstLine = string(r[:120])
+		}
+		if firstLine == "" {
+			firstLine = "System message"
+		}
+		summary := fmt.Sprintf("%s — %s chars", firstLine, fmtCommaInt(len([]rune(fullText))))
+		return []string{" " + fg(p.muted, "·") + "  " + fg(p.accent, "▸ ") + fg(p.muted, truncatePlain(summary, max(10, bodyW-2)))}, true
+	}
 	var out []string
 	firstContent := true
 	for _, raw := range lines[firstIdx+1:] {

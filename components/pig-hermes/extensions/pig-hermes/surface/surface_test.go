@@ -744,7 +744,7 @@ func TestSlashCommandsAndSessionLifecycle(t *testing.T) {
 
 	// /profile
 	host.runCommand("profile", "")
-	if got := lastMsg(); !strings.Contains(got, "Active Profile:") {
+	if got := lastMsg(); !strings.Contains(got, "**Profile:**") || !strings.Contains(got, "**Home:**") {
 		t.Errorf("/profile unexpected output: %q", got)
 	}
 

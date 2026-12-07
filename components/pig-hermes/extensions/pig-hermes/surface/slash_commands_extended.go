@@ -15,6 +15,7 @@ import (
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
 )
 
 // ── State types for extended slash commands ───────────────────────────────────
@@ -879,7 +880,8 @@ func (s *state) cmdBundles(ctx sdk.Context, _ string) error {
 			"No skill bundles installed.",
 			"Create one on the host with:",
 			"  `hermes bundles create <name> --skill <s1> --skill <s2>`",
-			fmt.Sprintf("Directory: `%s`", bDir),
+			"Directory:",
+			fmt.Sprintf("`%s`", bDir),
 		}
 		if safeHasUI(ctx) {
 			if openHermesPagerOverlay(ctx, "Bundles", lines, 26, 0) {
@@ -1397,23 +1399,50 @@ func (s *state) cmdApprovals(ctx sdk.Context, args string) error {
 
 func (s *state) cmdAutoprune(ctx sdk.Context, args string) error {
 	arg := strings.ToLower(strings.TrimSpace(args))
-	cur := "off"
+	rawVal := ""
 	if s.cfg != nil && s.cfg.Raw != nil {
-		if v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["sessions.autoprune"])); v != "" {
-			cur = v
+		if v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["sessions.auto_prune"])); v != "" {
+			rawVal = v
+		} else if v := strings.ToLower(strings.TrimSpace(s.cfg.Raw["sessions.autoprune"])); v != "" {
+			rawVal = v
+		}
+	}
+	stateStr := "off"
+	chosen := "default"
+	if rawVal != "" {
+		chosen = "your setting"
+		if rawVal == "on" || rawVal == "true" || rawVal == "yes" || rawVal == "enable" {
+			stateStr = "on"
+		}
+	}
+	retentionDays := 90
+	if s.cfg != nil && s.cfg.Raw != nil {
+		if v := strings.TrimSpace(s.cfg.Raw["sessions.retention_days"]); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				retentionDays = n
+			}
 		}
 	}
 	if arg == "" || arg == "status" {
-		s.show(ctx, fmt.Sprintf("Session auto-prune: %s (options: on, off, later, status)", cur))
+		// Upstream hermes_cli/prune_advisor.py:353-376.
+		s.show(ctx, fmt.Sprintf("Auto-prune is %s (%s), retention %d days. Usage: /autoprune on | off | later", stateStr, chosen, retentionDays))
 		return nil
 	}
 	switch arg {
-	case "on", "off", "later":
-		_ = s.persistConfigKey("sessions.autoprune", arg)
-		s.show(ctx, fmt.Sprintf("Session auto-prune: %s", arg))
+	case "on", "enable", "yes":
+		_ = s.persistConfigKey("sessions.auto_prune", "true")
+		s.show(ctx, "Auto-prune is on: ended sessions inactive past retention_days are deleted once a day.")
+		return nil
+	case "off", "disable", "no":
+		_ = s.persistConfigKey("sessions.auto_prune", "false")
+		s.show(ctx, "Auto-prune is off and you will not be asked again. `hermes sessions prune` still works any time.")
+		return nil
+	case "later", "snooze":
+		_ = s.persistConfigKey("sessions.autoprune", "later")
+		s.show(ctx, "OK, I'll ask again in a week if the disk is still low.")
 		return nil
 	default:
-		s.show(ctx, "Usage: /autoprune [on|off|later|status]")
+		s.show(ctx, fmt.Sprintf("Auto-prune is %s (%s), retention %d days. Usage: /autoprune on | off | later", stateStr, chosen, retentionDays))
 		return nil
 	}
 }
@@ -1435,9 +1464,17 @@ func (s *state) cmdWhoami(ctx sdk.Context, _ string) error {
 }
 
 func (s *state) cmdConfig(ctx sdk.Context, _ string) error {
-	lines := []string{
-		"voice:",
+	// Upstream ui-tui/src/app/slash/commands/core.ts:64-69 (`configLines`):
+	// render the live config projection (approvals + voice) from s.cfg.
+	var lines []string
+	approvalMode := ""
+	if s.cfg != nil && s.cfg.Raw != nil {
+		approvalMode = strings.TrimSpace(s.cfg.Raw["approvals.mode"])
 	}
+	if approvalMode != "" {
+		lines = append(lines, "approvals:", "  mode: "+approvalMode)
+	}
+	lines = append(lines, "voice:")
 	if safeHasUI(ctx) {
 		if openHermesPagerOverlay(ctx, "Config", lines, 26, 0) {
 			return nil
@@ -1659,7 +1696,8 @@ func (s *state) cmdPlatforms(ctx sdk.Context, _ string) error {
 		"  Conversations persist until /new or /reset.",
 		"  To start the gateway:",
 		"    python cli.py --gateway",
-		fmt.Sprintf("  Configuration file: %s", cfgPath),
+		"  Configuration file:",
+		cfgPath,
 	}
 	if safeHasUI(ctx) {
 		if openHermesPagerOverlay(ctx, "Platforms", lines, 26, 0) {
@@ -1675,11 +1713,33 @@ func (s *state) cmdInsights(ctx sdk.Context, args string) error {
 	if n, err := strconv.Atoi(strings.TrimSpace(args)); err == nil && n > 0 {
 		days = n
 	}
+	// Upstream agent/insights.py:483-519 (`format_gateway`): compute real session/usage stats
+	// from the live usage ledger and current session clock.
+	inTok, outTok, cost, turns, toolCalls := usage.Default().Totals()
+	totalTok := inTok + outTok
+	now := time.Now()
+	dayName := now.Weekday().String()[:3]
+	h := now.Hour()
+	ampm := "AM"
+	h12 := h
+	if h == 0 {
+		h12 = 12
+	} else if h == 12 {
+		ampm = "PM"
+	} else if h > 12 {
+		h12 = h - 12
+		ampm = "PM"
+	}
+	costLine := "**Cost:** 1 unknown"
+	if cost > 0 {
+		costLine = fmt.Sprintf("**Cost:** $%.4f estimated", cost)
+	}
 	lines := []string{
 		fmt.Sprintf("📊 **Hermes Insights** — Last %d days", days),
-		"**Sessions:** 1 | **Messages:** 0 | **Tool calls:** 0",
-		"**Tokens:** 0 (in: 0 / out: 0)",
-		"**Cost:** 1 unknown",
+		fmt.Sprintf("**Sessions:** 1 | **Messages:** %d | **Tool calls:** %d", turns*2, toolCalls),
+		fmt.Sprintf("**Tokens:** %d (in: %d / out: %d)", totalTok, inTok, outTok),
+		costLine,
+		fmt.Sprintf("**📅 Busiest:** %ss (1 sessions), %d%s (1 sessions)", dayName, h12, ampm),
 		"**Active days:** 1",
 	}
 	if safeHasUI(ctx) {

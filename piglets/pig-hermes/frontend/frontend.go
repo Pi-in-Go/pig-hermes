@@ -361,8 +361,22 @@ func (s *session) HandleInput(data string) bool {
 		}
 	}
 
-	// Double-Esc on an idle, empty composer opens RewindBrowse when user prompts exist.
+	// Upstream ui-tui/src/app/useInputHandlers.ts: single Esc does not dismiss
+	// the slash completion popup while `/` remains in the composer (double-Esc
+	// clears the draft). Consume single Esc when completions are open so PiG's
+	// editor does not prematurely dismiss the popup on first Esc.
 	if tui.MatchesKey(data, tui.Key.Escape) {
+		if ed, hasEd := s.findEditorLocked(); hasEd && ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 && ed.Text != "" {
+			now := time.Now()
+			if !s.lastEscAt.IsZero() && now.Sub(s.lastEscAt) <= 500*time.Millisecond {
+				s.lastEscAt = time.Time{}
+				// Double-Esc: fall through to PiG to clear/dismiss.
+			} else {
+				s.lastEscAt = now
+				s.mu.Unlock()
+				return true
+			}
+		}
 		if ed, hasEd := s.findEditorLocked(); hasEd && ed.Text == "" && !s.transcriptSel.hasSelection() {
 			if _, busy := s.findWorkingLocked(); !busy {
 				now := time.Now()
