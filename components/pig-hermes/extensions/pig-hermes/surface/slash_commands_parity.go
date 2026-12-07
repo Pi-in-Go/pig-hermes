@@ -232,9 +232,15 @@ func (s *state) cmdFast(ctx sdk.Context, args string) error {
 		feature = "Ultrafast mode"
 	}
 
+	if err := ctx.SetServiceTier(spec.serviceTier); err != nil {
+		s.show(ctx, fmt.Sprintf("Failed to set %s: %v", feature, err))
+		return nil
+	}
+
 	s.mu.Lock()
 	s.serviceTier = spec.serviceTier
 	s.mu.Unlock()
+	s.syncFrontendChrome(ctx, false)
 
 	saved := false
 	if explicitGlobal && s.paths.ConfigFile != "" {

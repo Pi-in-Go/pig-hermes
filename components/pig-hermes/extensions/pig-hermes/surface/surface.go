@@ -211,7 +211,7 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 			}
 			_ = ctx.RegisterSprite(HermesSpriteDefinition())
 			_ = ctx.SetLogin(HermesLoginDefinition())
-			_, _ = ctx.SetTheme(HermesThemeName(st.currentSkin().Name))
+			_, _ = ctx.SetTheme(HermesThemeName(st.currentSkin().Name), sdk.SetThemeOptions{NoPersist: true})
 			st.installInputRuleWidget(ctx)
 			st.installFooterRenderer(ctx)
 			st.installSlashAutocompleteProvider(ctx)
@@ -1252,7 +1252,7 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 		_ = EnsureThemeFiles(agentDir)
 		_ = EnsureSkinThemeFile(agentDir, sk)
 	}
-	_, _ = ctx.SetTheme("hermes-" + strings.ToLower(sk.Name))
+	_, _ = ctx.SetTheme("hermes-"+strings.ToLower(sk.Name), sdk.SetThemeOptions{NoPersist: true})
 	_ = config.SetKey(s.paths.ConfigFile, "display.skin", sk.Name)
 	s.updateStatusBar(ctx)
 	s.installInputRuleWidget(ctx)
@@ -1600,7 +1600,7 @@ func (s *state) cmdSetup(ctx sdk.Context, args string) error {
 			if agentDir := resolveAgentDir(); agentDir != "" {
 				_ = EnsureThemeFiles(agentDir)
 			}
-			_, _ = ctx.SetTheme(HermesThemeName(sk.Name))
+			_, _ = ctx.SetTheme(HermesThemeName(sk.Name), sdk.SetThemeOptions{NoPersist: true})
 			changes = append(changes, "skin="+sk.Name)
 		}
 		if flagProvider != "" {

@@ -1413,3 +1413,94 @@ func TestWave3SessionAndContextSlashCommands(t *testing.T) {
 		t.Errorf("/undo unexpected output: %q", got)
 	}
 }
+
+func TestStartupAndSkinChangeDoNotPersistThemeToSharedSettings(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
+	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+
+	settingsPath := filepath.Join(agentDir, "settings.json")
+	initialSettings := `{"theme":"solarized-custom","onboardingCompleted":true}`
+	if err := os.WriteFile(settingsPath, []byte(initialSettings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	t.Setenv("HERMES_HOME", root)
+	t.Setenv("HERMES_PROFILE", "")
+
+	p := paths.ResolveProfilePaths("")
+	cfg := config.Default()
+	memStore := memory.NewStore(p.MemoriesDir, cfg.MemoryLimit, cfg.UserLimit)
+	ext := sdk.New("pig-hermes-theme-nopersist-test")
+	surface.Register(ext, p, cfg, memStore)
+
+	var themeCalls []map[string]any
+	host := startFakeHost(t, ext, func(method string, args map[string]any) (any, string) {
+		if method == "ui.setTheme" {
+			cp := make(map[string]any, len(args))
+			for k, v := range args {
+				cp[k] = v
+			}
+			themeCalls = append(themeCalls, cp)
+			// Simulate real host behavior: persist to settings.json unless persist == false.
+			if persist, ok := args["persist"].(bool); !ok || persist {
+				var doc map[string]any
+				raw, _ := os.ReadFile(settingsPath)
+				_ = json.Unmarshal(raw, &doc)
+				if doc == nil {
+					doc = map[string]any{}
+				}
+				doc["theme"] = args["theme"]
+				out, _ := json.Marshal(doc)
+				_ = os.WriteFile(settingsPath, out, 0o600)
+			}
+			return map[string]any{"success": true}, ""
+		}
+		return map[string]any{}, ""
+	})
+
+	// 1. Startup applies Hermes skin theme with NoPersist (persist: false).
+	host.fireEvent("session_start", map[string]any{})
+	if len(themeCalls) != 1 {
+		t.Fatalf("expected 1 ui.setTheme call on session_start, got %d (%v)", len(themeCalls), themeCalls)
+	}
+	if persist, ok := themeCalls[0]["persist"].(bool); !ok || persist {
+		t.Fatalf("expected startup ui.setTheme persist=false, got %v", themeCalls[0])
+	}
+
+	// 2. /skin persists display.skin to Hermes config.yaml and calls SetTheme with NoPersist.
+	host.runCommand("skin", "ares")
+	if len(themeCalls) != 2 {
+		t.Fatalf("expected 2 ui.setTheme calls after /skin, got %d (%v)", len(themeCalls), themeCalls)
+	}
+	if persist, ok := themeCalls[1]["persist"].(bool); !ok || persist {
+		t.Fatalf("expected /skin ui.setTheme persist=false, got %v", themeCalls[1])
+	}
+	hermesCfg, err := os.ReadFile(p.ConfigFile)
+	if err != nil || !strings.Contains(string(hermesCfg), "skin: ares") {
+		t.Fatalf("expected display.skin persisted to Hermes config.yaml, got %q (err=%v)", string(hermesCfg), err)
+	}
+
+	// 3. /setup --skin persists display.skin to Hermes config.yaml and calls SetTheme with NoPersist.
+	host.runCommand("setup", "--skin mono")
+	if len(themeCalls) != 3 {
+		t.Fatalf("expected 3 ui.setTheme calls after /setup --skin, got %d (%v)", len(themeCalls), themeCalls)
+	}
+	if persist, ok := themeCalls[2]["persist"].(bool); !ok || persist {
+		t.Fatalf("expected /setup --skin ui.setTheme persist=false, got %v", themeCalls[2])
+	}
+
+	// 4. Shared settings.json theme value must remain completely unchanged.
+	afterSettings, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(afterSettings, &doc); err != nil {
+		t.Fatalf("unmarshal settings.json: %v", err)
+	}
+	if doc["theme"] != "solarized-custom" {
+		t.Fatalf("shared settings.json theme was modified: got %v, want solarized-custom", doc["theme"])
+	}
+}

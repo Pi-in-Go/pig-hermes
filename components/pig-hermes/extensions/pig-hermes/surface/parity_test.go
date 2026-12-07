@@ -56,6 +56,7 @@ func lastShownText(h *fakeHost) string {
 
 func TestSlashParity_ReasoningAndFast(t *testing.T) {
 	var thinkingLevels []string
+	var serviceTiers []string
 	h, p := setupParitySurface(t, func(method string, args map[string]any) (any, string) {
 		switch method {
 		case "setThinkingLevel":
@@ -65,6 +66,10 @@ func TestSlashParity_ReasoningAndFast(t *testing.T) {
 			return map[string]any{}, ""
 		case "getThinkingLevel":
 			return map[string]any{"level": "medium"}, ""
+		case "setServiceTier":
+			tier, _ := args["serviceTier"].(string)
+			serviceTiers = append(serviceTiers, tier)
+			return map[string]any{}, ""
 		}
 		return map[string]any{}, ""
 	})
@@ -101,17 +106,31 @@ func TestSlashParity_ReasoningAndFast(t *testing.T) {
 		t.Fatalf("expected full + hidden note, got %q", got)
 	}
 
-	// /fast fast --global persists agent.service_tier
+	// /fast fast --global persists agent.service_tier and forwards priority via Context.SetServiceTier
 	h.runCommand("fast", "fast --global")
 	rawCfg, _ = os.ReadFile(p.ConfigFile)
 	if !strings.Contains(string(rawCfg), "service_tier: fast") {
 		t.Fatalf("expected agent.service_tier: fast in config.yaml, got %q", string(rawCfg))
 	}
+	if len(serviceTiers) != 1 || serviceTiers[0] != "priority" {
+		t.Fatalf("expected setServiceTier('priority'), got %v", serviceTiers)
+	}
 	h.runCommand("fast", "status")
 	if got := lastShownText(h); !strings.Contains(got, ": fast") {
 		t.Fatalf("expected fast status, got %q", got)
 	}
+	// upstream has no `toggle` argument: it is rejected and the tier is left alone
+	h.runCommand("fast", "toggle")
+	if got := lastShownText(h); !strings.Contains(got, "Unknown argument: toggle") {
+		t.Fatalf("expected /fast toggle to be rejected, got %q", got)
+	}
+	if len(serviceTiers) != 1 {
+		t.Fatalf("a rejected argument must not reach the host, got %v", serviceTiers)
+	}
 	h.runCommand("fast", "normal")
+	if len(serviceTiers) != 2 || serviceTiers[1] != "" {
+		t.Fatalf("expected /fast normal to clear serviceTier, got %v", serviceTiers)
+	}
 	h.runCommand("fast", "status")
 	if got := lastShownText(h); !strings.Contains(got, ": normal") {
 		t.Fatalf("expected normal status, got %q", got)

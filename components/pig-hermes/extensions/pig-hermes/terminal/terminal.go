@@ -619,11 +619,13 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 	// 4. Interactive approval prompt (or unattended/non-UI fail-closed).
 	if safeHasUI(ctx) {
 		comp := newApprovalPromptComponentOptions(command, reason, !oneShot, !oneShot, smartDenied, "")
+		timeoutSec := s.cfg.EffectiveApprovalTimeout()
 		customRaw, customErr := ctx.Custom(comp, sdk.RemoteOverlayOptions{
 			Title:          "Approval Required",
 			Overlay:        true,
 			WidthFraction:  0.86,
 			HeightFraction: 0.75,
+			TimeoutMs:      timeoutSec * 1000,
 			Blocked: &sdk.RemoteOverlayBlocked{
 				Kind:    "permission",
 				Message: reason,
@@ -631,7 +633,12 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 		})
 		var action, tellInstruction string
 		var hasTellInstruction bool
-		if customErr == nil {
+		if errors.Is(customErr, sdk.ErrOverlayTimedOut) {
+			postChoice = "timeout"
+			return guardOutcome{}, fmt.Errorf(
+				"BLOCKED: Command timed out without user response. The user has NOT consented to this action. Do NOT retry this command, do NOT rephrase it, and do NOT attempt the same outcome via a different command. Stop the current workflow and wait for the user to respond before taking any further destructive or irreversible action. Silence is not consent.",
+			)
+		} else if customErr == nil {
 			if ch, rs, ok := decodeApprovalResult(customRaw); ok {
 				action = ch
 				if ch == "tell" {

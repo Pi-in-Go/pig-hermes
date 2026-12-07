@@ -767,3 +767,65 @@ func TestApprovalPromptSanitizationAndKittyKeys(t *testing.T) {
 		t.Fatalf("unexpected Kitty tell result: %+v", ar)
 	}
 }
+
+func TestApprovalOverlayTimeoutPassThroughAndFailClosed(t *testing.T) {
+	cfg := config.Default()
+	cfg.ApprovalTimeoutSec = 45
+	ext := sdk.New("test-approval-timeout")
+	Register(ext, cfg)
+
+	var seenTimeoutMs float64
+	var customCalls int
+	host := startApprovalHost(t, ext, true, func(method string, args map[string]any) any {
+		if method == "ui.custom" {
+			customCalls++
+			seenTimeoutMs, _ = args["timeoutMs"].(float64)
+			return map[string]any{"ok": true, "timedOut": true}
+		}
+		return map[string]any{}
+	})
+	defer host.close()
+
+	res := host.callTool("terminal", map[string]any{
+		"command": "rm -rf ./timeout_test_nonexistent",
+	})
+	if customCalls != 1 {
+		t.Fatalf("expected 1 ui.custom call, got %d", customCalls)
+	}
+	if seenTimeoutMs != 45000 {
+		t.Fatalf("expected timeoutMs=45000 from approvals.timeout=45, got %v", seenTimeoutMs)
+	}
+	if host.selectCalls() != 0 {
+		t.Fatalf("expected no fallback ui.select call on overlay timeout, got %d", host.selectCalls())
+	}
+	if !res.IsError {
+		t.Fatalf("expected error result on approval timeout, got %+v", res)
+	}
+	if !strings.Contains(res.Content, "BLOCKED: Command timed out without user response.") ||
+		!strings.Contains(res.Content, "Silence is not consent.") {
+		t.Fatalf("unexpected timeout message: %q", res.Content)
+	}
+}
+
+func TestApprovalOverlayTimeoutDefault300s(t *testing.T) {
+	cfg := config.Default()
+	ext := sdk.New("test-approval-timeout-default")
+	Register(ext, cfg)
+
+	var seenTimeoutMs float64
+	host := startApprovalHost(t, ext, true, func(method string, args map[string]any) any {
+		if method == "ui.custom" {
+			seenTimeoutMs, _ = args["timeoutMs"].(float64)
+			return map[string]any{"ok": true, "result": map[string]any{"choice": "deny"}}
+		}
+		return map[string]any{}
+	})
+	defer host.close()
+
+	_ = host.callTool("terminal", map[string]any{
+		"command": "rm -rf ./timeout_default_nonexistent",
+	})
+	if seenTimeoutMs != 300000 {
+		t.Fatalf("expected default timeoutMs=300000 (300s), got %v", seenTimeoutMs)
+	}
+}

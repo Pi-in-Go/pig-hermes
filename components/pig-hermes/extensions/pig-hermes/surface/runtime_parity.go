@@ -80,6 +80,14 @@ func ApplyRuntimeConfig(ctx sdk.Context, st *state) {
 			}
 		}
 	}
+	if !alreadyApplied {
+		st.mu.RLock()
+		tier := st.serviceTier
+		st.mu.RUnlock()
+		if tier != "" {
+			_ = ctx.SetServiceTier(tier)
+		}
+	}
 	// 3. Apply default hermes-cli active toolset (matching upstream's 19 active tools
 	// when optional/deferred tools are not explicitly requested) and DisabledTools filter.
 	if allTools, err := ctx.GetAllTools(); err == nil && len(allTools) > 0 {
