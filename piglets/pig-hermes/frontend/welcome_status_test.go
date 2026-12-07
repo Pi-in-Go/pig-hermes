@@ -78,7 +78,7 @@ func TestUpstreamSessionPanelAndWelcomeDataWidget(t *testing.T) {
 func TestChromeStateStatusbarHideBottomAndSegments(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	var buf bytes.Buffer
-	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 120})
+	sess, err := Frontend().Open(fe.Env{Out: &buf, Columns: 132})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

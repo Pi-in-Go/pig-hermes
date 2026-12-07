@@ -395,13 +395,8 @@ func RunToolsCommand(ctx sdk.Context, st *state, args string) error {
 			}
 		}
 		if ctx.HasUI() {
-			if resp, err := ctx.ShowDialog(sdk.ModalDialogRequest{
-				Title:      "Tools",
-				Lines:      lines,
-				FooterHint: "↑↓/jk line · Enter/Space/PgDn page · b/PgUp back · g/G top/bottom · Esc/q close",
-				Backdrop:   "dim",
-				Width:      112,
-			}); err == nil && resp.Dismissed {
+			pagerLines := formatUpstreamToolsLines(allTools, activeSet)
+			if openHermesPagerOverlay(ctx, "Tools", pagerLines, 26, 112) {
 				return nil
 			}
 		}

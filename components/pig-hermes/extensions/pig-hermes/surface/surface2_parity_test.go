@@ -203,12 +203,21 @@ func TestSlashProviderIncludesNewCommands(t *testing.T) {
 	}
 	wrapped := surface.WrapHermesAutocompleteProvider(base)
 	res, err := wrapped.GetSuggestions(sdk.Context{}, []string{"/"}, 0, 1, false)
-	if err != nil || res == nil || len(res.Items) != 15 {
-		t.Fatalf("expected 15 ranked items, got res=%+v err=%v", res, err)
+	// 12 of the 15 commands are in upstream's bare `/` browse set (through /focus);
+	// browser, pet, hatch are hidden from bare `/` browsing but remain searchable.
+	if err != nil || res == nil || len(res.Items) != 12 {
+		t.Fatalf("expected 12 upstream-browsable ranked items, got res=%+v err=%v", res, err)
 	}
 	for _, it := range res.Items {
 		if it.Description == "" {
 			t.Errorf("command /%s missing upstream description", it.Value)
+		}
+	}
+	for _, extra := range []string{"browser", "pet", "hatch"} {
+		q := "/" + extra[:3]
+		f, ferr := wrapped.GetSuggestions(sdk.Context{}, []string{q}, 0, len(q), false)
+		if ferr != nil || f == nil || len(f.Items) == 0 {
+			t.Errorf("expected %s to match /%s, got %+v (err=%v)", q, extra, f, ferr)
 		}
 	}
 }

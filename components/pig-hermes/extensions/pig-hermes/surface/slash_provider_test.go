@@ -32,12 +32,21 @@ func TestWrapHermesAutocompleteProviderOrderingAndUpstreamScoring(t *testing.T) 
 		t.Fatalf("GetSuggestions(/): sugg=%v err=%v", sugg, err)
 	}
 	// Upstream bare / order: GATEWAY_KNOWN_COMMANDS first (new, reset, save, status, model, memory),
-	// then cli_only (clear), then PiG settings.
-	wantOrder := []string{"new", "reset", "save", "status", "model", "memory", "clear", "settings"}
+	// then cli_only (clear); non-upstream PiG built-ins like `settings` are hidden from bare `/`
+	// browsing (matching upstream ending at /focus) while staying searchable via `/set`.
+	wantOrder := []string{"new", "reset", "save", "status", "model", "memory", "clear"}
+	if len(sugg.Items) != len(wantOrder) {
+		t.Fatalf("len(sugg.Items) = %d, want %d (all=%+v)", len(sugg.Items), len(wantOrder), sugg.Items)
+	}
 	for i, want := range wantOrder {
 		if sugg.Items[i].Value != want {
 			t.Fatalf("item[%d] = %q, want %q (all=%+v)", i, sugg.Items[i].Value, want, sugg.Items)
 		}
+	}
+	// Typing `/set` still finds `settings`.
+	setFiltered, err := wrapped.GetSuggestions(sdk.Context{}, []string{"/set"}, 0, 4, false)
+	if err != nil || setFiltered == nil || len(setFiltered.Items) == 0 || setFiltered.Items[0].Value != "settings" {
+		t.Fatalf("expected /set to find settings, got %+v (err=%v)", setFiltered, err)
 	}
 	if !strings.Contains(sugg.Items[0].Description, "(usage: /new [name])") {
 		t.Fatalf("expected upstream usage suffix on /new, got %q", sugg.Items[0].Description)

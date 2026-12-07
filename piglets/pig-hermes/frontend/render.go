@@ -1836,9 +1836,13 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		case fe.Footer:
 			f := v
 			footer = &f
+			s.lastFooter = &f
 		}
 	}
-
+	if footer == nil && s.lastFooter != nil {
+		cp := *s.lastFooter
+		footer = &cp
+	}
 	// Prefer PiG's structured fe.Editor.Autocomplete node (no line scraping);
 	// fall back to parseAutocompleteLines only for legacy/unit-test frames.
 	var completions []completionItem
@@ -1890,30 +1894,45 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	}
 
 	var dock []string
-	// Render any non-empty widgets above the dock.
-	for _, l := range aboveLines {
-		if strings.TrimSpace(stripANSI(l)) != "" {
-			dock = append(dock, l)
+	hasHermesOverlay := false
+	var nativeOverlayLines []string
+	for _, ovEntry := range s.overlays {
+		if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
+			if nl, ok := tryRenderHermesOverlay(ov.Lines, width, rows, p); ok {
+				hasHermesOverlay = true
+				nativeOverlayLines = append(nativeOverlayLines, nl...)
+			}
+		}
+	}
+	// Render any non-empty widgets above the dock (suppressed while a native
+	// Hermes overlay is open so host editor-frame lines don't leak above it).
+	if !hasHermesOverlay {
+		for _, l := range aboveLines {
+			if strings.TrimSpace(stripANSI(l)) != "" {
+				dock = append(dock, l)
+			}
 		}
 	}
 
 	// Render non-fullscreen overlays above the composer.
-	// Skip FloatBox wrapping when the overlay already draws its own box frame
-	// (e.g. PiG's host-rendered ModalDialog or Custom overlay box with ┌/╭/╔ borders).
-	for _, ovEntry := range s.overlays {
-		if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
-			firstPlain := strings.TrimSpace(stripANSI(ov.Lines[0]))
-			alreadyFramed := strings.HasPrefix(firstPlain, "┌") || strings.HasPrefix(firstPlain, "╭") || strings.HasPrefix(firstPlain, "╔")
-			maxLineW := 0
-			for _, l := range ov.Lines {
-				if lw := visibleWidth(l); lw > maxLineW {
-					maxLineW = lw
+	if hasHermesOverlay {
+		dock = append(dock, nativeOverlayLines...)
+	} else {
+		for _, ovEntry := range s.overlays {
+			if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
+				firstPlain := strings.TrimSpace(stripANSI(ov.Lines[0]))
+				alreadyFramed := strings.HasPrefix(firstPlain, "┌") || strings.HasPrefix(firstPlain, "╭") || strings.HasPrefix(firstPlain, "╔")
+				maxLineW := 0
+				for _, l := range ov.Lines {
+					if lw := visibleWidth(l); lw > maxLineW {
+						maxLineW = lw
+					}
 				}
-			}
-			if !alreadyFramed && width >= 12 && maxLineW <= width-6 {
-				dock = append(dock, renderFloatBox(ov.Lines, width, p.border)...)
-			} else {
-				dock = append(dock, ov.Lines...)
+				if !alreadyFramed && width >= 12 && maxLineW <= width-6 {
+					dock = append(dock, renderFloatBox(ov.Lines, width, p.border)...)
+				} else {
+					dock = append(dock, ov.Lines...)
+				}
 			}
 		}
 	}
@@ -1964,9 +1983,13 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	var statusRuleLine string
-	if !hideStatusForCompletions && !statusBarHidden {
+	if !hideStatusForCompletions && !statusBarHidden && !hasHermesOverlay {
+		liveCount := s.sessionCount
+		if s.chromeState != nil && s.chromeState.LiveSessionCount > 0 {
+			liveCount = s.chromeState.LiveSessionCount
+		}
 		if footer != nil || len(extFooterLines) == 0 {
-			statusRuleLine = renderStatusRuleFull(footer, working, s.chromeState, s.spinFrame, width, p, s.startedAt, s.sessionCount)
+			statusRuleLine = renderStatusRuleFull(footer, working, s.chromeState, s.spinFrame, width, p, s.startedAt, liveCount)
 		} else {
 			statusRuleLine = renderMergedExtStatusRule(extFooterLines[0], working, s.spinFrame, width, p)
 		}
@@ -1980,6 +2003,9 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 	composerStartInDock := -1
 	composerCurRow, composerCurCol := -1, -1
 	switch {
+	case hasHermesOverlay:
+		// Native Hermes FloatBox overlays float directly above the bottom edge
+		// (covering StatusRule and composer, matching upstream appOverlays.tsx).
 	case selector != nil:
 		dock = append(dock, renderSelectorFloatBox(*selector, width, p)...)
 	case settings != nil:
@@ -2000,7 +2026,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		dock = append(dock, statusRuleLine)
 	}
 	// Any extra trailing widgets below the composer (beyond the merged footer line).
-	if footer == nil && len(extFooterLines) > 1 {
+	if !hasHermesOverlay && footer == nil && len(extFooterLines) > 1 {
 		dock = append(dock, extFooterLines[1:]...)
 	}
 
@@ -2849,6 +2875,10 @@ func (s *session) composeWindowTitleLocked() string {
 			working = &cp
 		}
 	}
+	if footer == nil && s.lastFooter != nil {
+		cp := *s.lastFooter
+		footer = &cp
+	}
 	model := ""
 	cwd := ""
 	sessionName := ""
@@ -2860,6 +2890,9 @@ func (s *session) composeWindowTitleLocked() string {
 		cwd = strings.TrimSpace(footer.Cwd)
 		sessionName = strings.TrimSpace(footer.SessionName)
 	}
+	if sessionName == "" && s.chromeState != nil {
+		sessionName = strings.TrimSpace(s.chromeState.SessionTitle)
+	}
 	if cwd == "" && s.welcomeData != nil {
 		cwd = strings.TrimSpace(s.welcomeData.Cwd)
 	}
@@ -2870,10 +2903,21 @@ func (s *session) composeWindowTitleLocked() string {
 		return "Hermes"
 	}
 	marker := "✓"
-	if len(s.overlays) > 0 {
-		marker = "⚠"
-	} else if working != nil {
+	if working != nil {
 		marker = "⏳"
+	} else if len(s.overlays) > 0 {
+		isBrowsingOverlay := false
+		for _, ovEntry := range s.overlays {
+			if ov, ok := ovEntry.node.(fe.Overlay); ok && len(ov.Lines) > 0 {
+				if _, ok := extractHermesOverlayJSON(ov.Lines); ok {
+					isBrowsingOverlay = true
+					break
+				}
+			}
+		}
+		if !isBrowsingOverlay {
+			marker = "⚠"
+		}
 	}
 	var segs []string
 	if sessionName != "" {

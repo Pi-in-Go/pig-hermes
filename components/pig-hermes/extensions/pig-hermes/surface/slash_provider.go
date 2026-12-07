@@ -16,6 +16,16 @@ import (
 //  1. `GATEWAY_KNOWN_COMMANDS` (`not cli_only`) in `COMMAND_REGISTRY` order first
 //     (`/new`, `/reset`, `/save`, `/retry`, `/undo`, `/title`, `/compress`, `/compact`, ...)
 //  2. `cli_only` commands (`/clear`, `/sessions`, `/skin`, `/indicator`, `/tools`, ...) after.
+//
+// hermesUpstreamBrowseOrder matches upstream Hermes Agent's bare `/` completion
+// order (`tui_gateway/command_discovery.py:_rank_slash_completions`):
+//  1. `GATEWAY_KNOWN_COMMANDS` (`not cli_only`) in `COMMAND_REGISTRY` order
+//  2. `cli_only` commands up to `/focus` (the 30-item cap on non-gateway commands
+//     in upstream `_rank_slash_completions`).
+//
+// Commands outside this upstream browse set (PiG built-ins, pig-hermes extras,
+// and plugin/skill commands) remain runnable and searchable when typing `/<query>`,
+// matching upstream's `browsing=text == "/"` rule.
 var hermesSlashOrder = []string{
 	// GATEWAY_KNOWN_COMMANDS (not cli_only) in COMMAND_REGISTRY order:
 	"new",
@@ -52,74 +62,71 @@ var hermesSlashOrder = []string{
 	"egress",
 	"context",
 	"ctx",
-	"whoami",
-	"profile",
 	"resume",
 	"sessions",
 	"model",
 	"codex-runtime",
 	"codex_runtime",
 	"personality",
-	"diff",
+	"verbose",
 	"footer",
 	"yolo",
 	"approvals",
 	"reasoning",
 	"fast",
+	"voice",
 	"busy",
 	"autoprune",
+	"whoami",
+	"profile",
+	"diff",
+	"help",
+	"usage",
+	"login",
+	"topup",
+	"insights",
+	"update",
+	"version",
+	"v",
+	"debug",
+	"skills",
 	"memory",
 	"bundles",
 	"learn",
 	"init",
+	"suggestions",
+	"suggest",
+	"blueprint",
+	"bp",
+	"curator",
+	"kanban",
+	"reload-mcp",
+	"reload_mcp",
 	"reload-skills",
 	"reload_skills",
-	"help",
-	"usage",
-	"login",
-	"version",
-	"v",
-	// cli_only & pig-hermes commands in COMMAND_REGISTRY order:
+	// Upstream cli_only commands through /focus:
 	"clear",
 	"redraw",
 	"history",
+	"prompt",
+	"compose",
 	"rewind",
+	"handoff",
 	"worktree",
 	"snapshot",
 	"snap",
+	"journey",
+	"learning",
+	"memory-graph",
 	"export",
+	"import",
 	"config",
 	"statusbar",
 	"sb",
 	"battery",
 	"timestamps",
 	"ts",
-	"verbose",
 	"focus",
-	"thinking",
-	"skin",
-	"indicator",
-	"banner",
-	"tools",
-	"toolsets",
-	"skills",
-	"pet",
-	"hatch",
-	"generate-pet",
-	"cron",
-	"reload",
-	"browser",
-	"plugins",
-	"todos",
-	"setup",
-	"dropin",
-	"copy",
-	"tree",
-	"name",
-	"session",
-	"settings",
-	"logout",
-	"quit",
 }
 var hermesSlashRank = func() map[string]int {
 	m := make(map[string]int, len(hermesSlashOrder))
@@ -475,6 +482,7 @@ type scoredSlashItem struct {
 }
 
 func rankHermesSlashItems(raw []sdk.AutocompleteItem, query string) []sdk.AutocompleteItem {
+	browsing := strings.TrimSpace(query) == ""
 	seen := make(map[string]bool, len(raw))
 	scored := make([]scoredSlashItem, 0, len(raw))
 
@@ -485,15 +493,21 @@ func rankHermesSlashItems(raw []sdk.AutocompleteItem, query string) []sdk.Autoco
 		}
 		seen[name] = true
 
+		rank, inUpstreamBrowse := hermesSlashRank[name]
+		if browsing && !inUpstreamBrowse {
+			// Bare `/` browsing lists only upstream's canonical slash commands
+			// (ending at /focus); pig-hermes extras, PiG built-ins, and skill/plugin
+			// commands remain runnable and appear when typing `/<query>`.
+			continue
+		}
+		if !inUpstreamBrowse {
+			rank = 10000
+		}
+
 		desc := cleanSlashDescription(name, it.Description)
 		score := scoreHermesSlashItem(name, desc, query)
 		if math.IsInf(score, 1) {
 			continue
-		}
-
-		rank := 10000
-		if r, ok := hermesSlashRank[name]; ok {
-			rank = r
 		}
 
 		item := it

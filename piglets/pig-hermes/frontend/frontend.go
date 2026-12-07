@@ -69,7 +69,7 @@ func (f *hermesFrontend) Open(env fe.Env) (fe.Session, error) {
 		welcomeToolsOpen:   true,
 		terminalFocused:    true,
 		pendingFocusCursor: -1,
-		sessionCount:       countLocalSessions(env.Getenv),
+		sessionCount:       1,
 	}
 	s.enterAltScreenLocked()
 	s.stopResize = watchResize(func() {
@@ -163,6 +163,7 @@ type session struct {
 	welcomeData        *WelcomeData
 	welcomeToolsOpen   bool
 	welcomeSkillsOpen  bool
+	lastFooter         *fe.Footer
 	terminalFocused    bool
 	pendingFocusCursor int // >= 0 while an async s.env.Edit cursor move is in flight
 

@@ -36,6 +36,7 @@ type ChromeState struct {
 	BgTasks             int      `json:"bg_tasks"`
 	SessionTitle        string   `json:"session_title"`
 	SessionID           string   `json:"session_id"`
+	LiveSessionCount    int      `json:"live_session_count"`
 	StatusBarFields     []string `json:"status_bar_fields"`
 }
 

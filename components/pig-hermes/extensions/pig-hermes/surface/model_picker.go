@@ -3,7 +3,6 @@ package surface
 import (
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
@@ -183,137 +182,28 @@ func (s *state) cmdModel(ctx sdk.Context, args string) error {
 		available = all
 	}
 
-	// Group models by provider.
-	byProvider := make(map[string][]map[string]any)
-	for _, m := range available {
-		prov := stringField(m, "provider")
-		if prov == "" {
-			prov = "other"
-		}
-		byProvider[prov] = append(byProvider[prov], m)
-	}
-	providers := make([]string, 0, len(byProvider))
-	for p := range byProvider {
-		providers = append(providers, p)
-	}
-	sort.Strings(providers)
-
 	curModel := safeContextModel(ctx)
-
-	// Step 1/3: Select provider.
-	provOptions := make([]string, 0, len(providers))
-	for i, p := range providers {
-		models := byProvider[p]
-		marker := "○"
-		for _, m := range models {
-			if stringField(m, "id") == curModel || fmt.Sprintf("%s/%s", p, stringField(m, "id")) == curModel {
-				marker = "*"
-				break
+	curProvider := strings.TrimSpace(ctx.ModelProvider())
+	if picked, ok := openHermesModelPickerOverlay(ctx, available, curProvider, curModel); ok {
+		selectedProv, _ := picked["provider"].(string)
+		targetID, _ := picked["model"].(string)
+		persistGlobal, _ := picked["persist_global"].(bool)
+		chosenReasoning, _ := picked["reasoning"].(string)
+		target, _ := picked["target"].(map[string]any)
+		if target != nil {
+			switched, err := ctx.SetModel(target)
+			if err != nil {
+				s.show(ctx, fmt.Sprintf("Failed to switch model: %v", err))
+				return nil
 			}
-		}
-		provOptions = append(provOptions, fmt.Sprintf("%d. %s %s · %d models", i+1, marker, p, len(models)))
-	}
-
-	provTitle := "Select provider (step 1/3)"
-	if curModel != "" {
-		provTitle += " · Current: " + curModel
-	}
-	choice, ok, err := ctx.Select(provTitle, provOptions)
-	if err != nil || !ok {
-		return nil
-	}
-	chosenStr, _ := choice.(string)
-	selectedProv := ""
-	for i, opt := range provOptions {
-		if opt == chosenStr {
-			selectedProv = providers[i]
-			break
-		}
-	}
-	if selectedProv == "" {
-		return nil
-	}
-
-	// Step 2/3: Select model within chosen provider.
-	models := byProvider[selectedProv]
-	sort.Slice(models, func(i, j int) bool {
-		return stringField(models[i], "id") < stringField(models[j], "id")
-	})
-	modelOptions := make([]string, 0, len(models))
-	for _, m := range models {
-		id := stringField(m, "id")
-		if id == curModel || fmt.Sprintf("%s/%s", selectedProv, id) == curModel {
-			modelOptions = append(modelOptions, "✓ "+id)
-		} else {
-			modelOptions = append(modelOptions, "  "+id)
-		}
-	}
-
-	modelChoice, ok, err := ctx.Select(fmt.Sprintf("Select model — %s (step 2/3)", selectedProv), modelOptions)
-	if err != nil || !ok {
-		return nil
-	}
-	chosenModelStr, _ := modelChoice.(string)
-	var target map[string]any
-	for i, opt := range modelOptions {
-		if opt == chosenModelStr {
-			target = models[i]
-			break
-		}
-	}
-	if target == nil {
-		return nil
-	}
-	targetID := stringField(target, "id")
-
-	// Step 3/3: Select reasoning effort & persistence scope (session vs global), matching upstream step 3/3.
-	persistGlobal := req.IsGlobal
-	chosenReasoning := req.ReasoningEffort
-	if chosenReasoning == "" {
-		effortOptions := []string{
-			"1. keep current (session only)",
-			"2. low (session)",
-			"3. medium (session)",
-			"4. high (session)",
-			"5. max (session)",
-			"6. none (session)",
-			"7. keep current — save global (config.yaml)",
-			"8. high — save global (config.yaml)",
-		}
-		if effortChoice, eok, eerr := ctx.Select(fmt.Sprintf("Select reasoning & scope — %s/%s (step 3/3 · ^g global)", selectedProv, targetID), effortOptions); eerr == nil && eok {
-			estr, _ := effortChoice.(string)
-			switch {
-			case strings.HasPrefix(estr, "2."):
-				chosenReasoning = "low"
-			case strings.HasPrefix(estr, "3."):
-				chosenReasoning = "medium"
-			case strings.HasPrefix(estr, "4."):
-				chosenReasoning = "high"
-			case strings.HasPrefix(estr, "5."):
-				chosenReasoning = "max"
-			case strings.HasPrefix(estr, "6."):
-				chosenReasoning = "none"
-			case strings.HasPrefix(estr, "7."):
-				persistGlobal = true
-			case strings.HasPrefix(estr, "8."):
-				chosenReasoning = "high"
-				persistGlobal = true
+			if !switched {
+				s.show(ctx, fmt.Sprintf("Model %s/%s is not available.", selectedProv, targetID))
+				return nil
 			}
-		} else if eerr == nil && !eok {
-			return nil
+			s.finishModelSwitch(ctx, selectedProv, targetID, persistGlobal, chosenReasoning)
 		}
-	}
-	switched, err := ctx.SetModel(target)
-	if err != nil {
-		s.show(ctx, fmt.Sprintf("Failed to switch model: %v", err))
 		return nil
 	}
-	if !switched {
-		s.show(ctx, fmt.Sprintf("Model %s/%s is not available.", selectedProv, targetID))
-		return nil
-	}
-
-	s.finishModelSwitch(ctx, selectedProv, targetID, persistGlobal, chosenReasoning)
 	return nil
 }
 

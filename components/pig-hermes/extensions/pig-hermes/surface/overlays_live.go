@@ -341,6 +341,10 @@ func (c *skillsHubComponent) currentSkill() (discoveredSkill, bool) {
 }
 
 func (c *skillsHubComponent) Render(width int) []string {
+	return c.RenderNative(width)
+}
+
+func (c *skillsHubComponent) RenderPlain(width int) []string {
 	if width < 40 {
 		width = 40
 	}
@@ -489,10 +493,7 @@ func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string
 		stage:      "category",
 	}
 	raw, err := ctx.Custom(comp, sdk.RemoteOverlayOptions{
-		Title:          "Skills Hub",
-		Overlay:        true,
-		WidthFraction:  0.80,
-		HeightFraction: 0.72,
+		Overlay: true,
 	})
 	if err != nil {
 		return nil, false
@@ -506,145 +507,125 @@ func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string
 // ── Live Sessions overlay (Live + Stored tabs, search, delete, close) ────────
 
 type sessionsOverlayComponent struct {
-	live    []sessionListItem
-	stored  []sessionListItem
-	tab     int // 0=all/stored, 1=live
-	filter  string
-	editing bool
-	sel     int
+	live       []sessionListItem
+	stored     []sessionListItem
+	model      string
+	sel        int // 0 = +new, 1..len(live) = live, len(live)+1.. = stored
+	draft      string
+	confirmDel string
 }
 
-func (c *sessionsOverlayComponent) filtered() []sessionListItem {
-	src := c.stored
-	if c.tab == 1 {
-		src = c.live
-	}
-	if strings.TrimSpace(c.filter) == "" {
-		return src
-	}
-	q := strings.ToLower(strings.TrimSpace(c.filter))
-	var out []sessionListItem
-	for _, it := range src {
-		if strings.Contains(strings.ToLower(it.ID), q) || strings.Contains(strings.ToLower(it.Title), q) {
-			out = append(out, it)
-		}
-	}
-	return out
+func (c *sessionsOverlayComponent) totalRows() int {
+	return 1 + len(c.live) + len(c.stored)
 }
 
 func (c *sessionsOverlayComponent) Render(width int) []string {
-	if width < 44 {
-		width = 44
+	rows := make([]sessionRowPayload, 0, len(c.live)+len(c.stored))
+	for i, it := range c.live {
+		rows = append(rows, sessionRowPayload{
+			Kind:    "live",
+			ID:      it.ID,
+			Current: i == 0,
+			Status:  "idle",
+			Model:   c.model,
+			Title:   it.Title,
+		})
 	}
-	tabStr := fmt.Sprintf("[Stored (%d)]  Live (%d)", len(c.stored), len(c.live))
-	if c.tab == 1 {
-		tabStr = fmt.Sprintf(" Stored (%d)  [Live (%d)]", len(c.stored), len(c.live))
+	for _, it := range c.stored {
+		rows = append(rows, sessionRowPayload{
+			Kind:         "history",
+			ID:           it.ID,
+			Title:        it.Title,
+			Age:          relativeSessionAgeString(it.UpdatedAt),
+			MessageCount: it.MessageCount,
+			ConfirmDel:   c.confirmDel != "" && c.confirmDel == it.ID,
+		})
 	}
-	lines := []string{
-		"Hermes Sessions   " + tabStr,
-	}
-	if c.editing || c.filter != "" {
-		cur := ""
-		if c.editing {
-			cur = "▌"
-		}
-		lines = append(lines, "Search: "+c.filter+cur)
-	}
-	lines = append(lines, "")
-	vis := c.filtered()
-	if len(vis) == 0 {
-		lines = append(lines, "  (no matching sessions)")
-	} else {
-		if c.sel >= len(vis) {
-			c.sel = len(vis) - 1
-		}
-		if c.sel < 0 {
-			c.sel = 0
-		}
-		start := 0
-		if c.sel >= 12 {
-			start = c.sel - 11
-		}
-		end := min(len(vis), start+12)
-		for i := start; i < end; i++ {
-			it := vis[i]
-			prefix := "  "
-			if i == c.sel {
-				prefix = "▸ "
-			}
-			glyph := "✓"
-			if c.tab == 1 {
-				glyph = "▶"
-			}
-			row := fmt.Sprintf("%s%s %-14s [%s · %d msgs] %s", prefix, glyph, it.ID, it.Source, it.MessageCount, it.Title)
-			if len(row) > width-4 {
-				row = row[:width-5] + "…"
-			}
-			lines = append(lines, row)
-		}
-	}
-	lines = append(lines, "", "Tab live/stored · / search · Enter inspect · d delete · Esc/q close")
-	return lines
+	return encodeHermesOverlay("sessions", sessionsOverlayPayload{
+		LiveCount:      len(c.live),
+		ResumableCount: len(c.stored),
+		Rows:           rows,
+		Selected:       c.sel,
+		Draft:          c.draft,
+		DraftModel:     "current/default",
+	}, width)
 }
 
 func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponentResult, error) {
-	if c.editing {
+	if c.sel == 0 {
 		switch data {
-		case "\x1b", "\r", "\n":
-			c.editing = false
-		case "\x7f", "\b":
-			if len(c.filter) > 0 {
-				r := []rune(c.filter)
-				c.filter = string(r[:len(r)-1])
-				c.sel = 0
+		case "\x1b", "\x03":
+			return sdk.RemoteComponentResult{Done: true, Value: nil}, nil
+		case "\x1b[B":
+			if c.totalRows() > 1 {
+				c.sel = 1
 			}
+		case "\x7f", "\b":
+			if len(c.draft) > 0 {
+				r := []rune(c.draft)
+				c.draft = string(r[:len(r)-1])
+			}
+		case "\r", "\n":
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "new", "prompt": c.draft}}, nil
 		default:
-			if len(data) > 0 && data[0] >= 32 {
-				c.filter += data
-				c.sel = 0
+			if len(data) == 1 && data[0] >= 32 && data[0] < 127 {
+				c.draft += data
 			}
 		}
 		return sdk.RemoteComponentResult{}, nil
 	}
-	vis := c.filtered()
+
 	switch data {
 	case "\x1b", "q", "Q", "\x03":
 		return sdk.RemoteComponentResult{Done: true, Value: nil}, nil
-	case "\t":
-		c.tab = 1 - c.tab
-		c.sel = 0
-	case "/":
-		c.editing = true
 	case "\x1b[A", "k":
 		if c.sel > 0 {
 			c.sel--
+			c.confirmDel = ""
 		}
 	case "\x1b[B", "j":
-		if c.sel < len(vis)-1 {
+		if c.sel < c.totalRows()-1 {
 			c.sel++
+			c.confirmDel = ""
 		}
+	case "\x0e": // Ctrl+N
+		c.sel = 0
+		c.confirmDel = ""
 	case "\r", "\n":
-		if c.sel >= 0 && c.sel < len(vis) {
-			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "inspect", "id": vis[c.sel].ID}}, nil
+		idx := c.sel - 1
+		if idx >= 0 && idx < len(c.live) {
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "switch", "id": c.live[idx].ID}}, nil
+		}
+		hIdx := idx - len(c.live)
+		if hIdx >= 0 && hIdx < len(c.stored) {
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "inspect", "id": c.stored[hIdx].ID}}, nil
 		}
 	case "d", "D":
-		if c.sel >= 0 && c.sel < len(vis) {
-			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "delete", "id": vis[c.sel].ID}}, nil
+		hIdx := c.sel - 1 - len(c.live)
+		if hIdx >= 0 && hIdx < len(c.stored) {
+			id := c.stored[hIdx].ID
+			if c.confirmDel == id {
+				return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "delete", "id": id}}, nil
+			}
+			c.confirmDel = id
 		}
 	}
 	return sdk.RemoteComponentResult{}, nil
 }
 
 func openSessionsOverlay(ctx sdk.Context, live, stored []sessionListItem) (map[string]any, bool) {
+	initSel := 0
+	if len(live) > 0 {
+		initSel = 1 // Upstream highlights row 1 (current live session) on open.
+	}
 	comp := &sessionsOverlayComponent{
 		live:   live,
 		stored: stored,
+		model:  safeContextModel(ctx),
+		sel:    initSel,
 	}
 	raw, err := ctx.Custom(comp, sdk.RemoteOverlayOptions{
-		Title:          "Sessions",
-		Overlay:        true,
-		WidthFraction:  0.84,
-		HeightFraction: 0.74,
+		Overlay: true,
 	})
 	if err != nil {
 		return nil, false

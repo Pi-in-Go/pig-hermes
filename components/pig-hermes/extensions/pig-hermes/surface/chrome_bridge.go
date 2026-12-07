@@ -54,6 +54,7 @@ type ChromeStatePayload struct {
 	BgTasks             int      `json:"bg_tasks"`
 	SessionTitle        string   `json:"session_title,omitempty"`
 	SessionID           string   `json:"session_id,omitempty"`
+	LiveSessionCount    int      `json:"live_session_count"`
 	StatusBarFields     []string `json:"status_bar_fields,omitempty"`
 }
 
@@ -273,6 +274,7 @@ func (s *state) buildChromeStatePayload(ctx sdk.Context) ChromeStatePayload {
 		BgTasks:           bgTasks,
 		SessionTitle:      title,
 		SessionID:         sid,
+		LiveSessionCount:  1,
 		StatusBarFields:   fields,
 	}
 }

@@ -1453,10 +1453,44 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 	_, memChars, memLimit, _ := s.memStore.ReadLive(memory.TargetMemory)
 	_, userChars, userLimit, _ := s.memStore.ReadLive(memory.TargetUser)
 
+	sid := ""
+	if id, err := ctx.GetSessionID(); err == nil {
+		sid = strings.TrimSpace(id)
+	}
+	if sid == "" {
+		sid = "local"
+	}
+	modelName := nonEmptyOr(safeContextModel(ctx), s.cfg.Model)
+	provName := strings.TrimSpace(ctx.ModelProvider())
+	modelLine := modelName
+	if provName != "" {
+		modelLine = fmt.Sprintf("%s (%s)", modelName, provName)
+	}
+	nowStr := time.Now().Format("2006-01-02 15:04")
+	tokTotal := 0
+	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil && cu.Tokens != nil {
+		tokTotal = *cu.Tokens
+	}
 	lines := []string{
 		"Hermes TUI Status",
+		"",
+		fmt.Sprintf("Session ID: %s", sid),
+		fmt.Sprintf("Path: %s", home),
+		fmt.Sprintf("Model: %s", modelLine),
+		fmt.Sprintf("Created: %s", nowStr),
+		fmt.Sprintf("Last Activity: %s", nowStr),
+		fmt.Sprintf("Tokens: %d", tokTotal),
+		"Agent Running: No",
+	}
+	if ctx.HasUI() {
+		if openHermesPagerOverlay(ctx, "Status", lines, 26, 84) {
+			return nil
+		}
+	}
+	textLines := []string{
+		"Hermes TUI Status",
 		fmt.Sprintf("  Profile:   %s (%s)", profile, home),
-		fmt.Sprintf("  Model:     %s", nonEmptyOr(safeContextModel(ctx), s.cfg.Model)),
+		fmt.Sprintf("  Model:     %s", modelName),
 		fmt.Sprintf("  Skin:      %s", skin),
 		fmt.Sprintf("  MEMORY.md: %d/%d (%d%%) | USER.md: %d/%d (%d%%)",
 			memChars, memLimit, calcPercent(memChars, memLimit),
@@ -1464,26 +1498,12 @@ func (s *state) cmdStatus(ctx sdk.Context, _ string) error {
 		fmt.Sprintf("  Toolset:   %s", toolset),
 	}
 	if maxTurns > 0 {
-		lines = append(lines, fmt.Sprintf("  Turns:     %d / %d", turns, maxTurns))
+		textLines = append(textLines, fmt.Sprintf("  Turns:     %d / %d", turns, maxTurns))
 	} else {
-		lines = append(lines, fmt.Sprintf("  Turns:     %d", turns))
+		textLines = append(textLines, fmt.Sprintf("  Turns:     %d", turns))
 	}
-	lines = append(lines, fmt.Sprintf("  YOLO:      %v", yolo))
-	if cu, err := ctx.GetContextUsage(); err == nil && cu != nil && cu.Tokens != nil && cu.Percent != nil {
-		lines = append(lines, fmt.Sprintf("  Context:   %d / %d tokens (%.1f%%)", *cu.Tokens, cu.ContextWindow, *cu.Percent))
-	}
-	if ctx.HasUI() {
-		if resp, err := ctx.ShowDialog(sdk.ModalDialogRequest{
-			Title:      "Status",
-			Lines:      lines,
-			FooterHint: "↑↓/jk · b/PgUp back · g top · Esc/q close",
-			Backdrop:   "dim",
-			Width:      88,
-		}); err == nil && resp.Dismissed {
-			return nil
-		}
-	}
-	s.show(ctx, strings.Join(lines, "\n"))
+	textLines = append(textLines, fmt.Sprintf("  YOLO:      %v", yolo))
+	s.show(ctx, strings.Join(textLines, "\n"))
 	return nil
 }
 
