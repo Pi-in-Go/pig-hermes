@@ -363,5 +363,5 @@ func safePluginSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil && strings.TrimSpace(id) != "" {
 		return strings.TrimSpace(id)
 	}
-	return "default"
+	return ""
 }

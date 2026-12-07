@@ -339,14 +339,12 @@ var tier2DangerousRules = []commandRuleSpec{
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:apt(?:-get)?|dpkg|yum|dnf|rpm|pacman|cargo)\s+` + rePkgOpts + `(?:remove|purge|uninstall|erase|-r\b)`), description: "package manager uninstall"},
 
 	// --- Remote fetch & exec, reverse shells, cloud metadata, decode obfuscation ---
-	{re: regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^\n]*\|&?\s*(?:(?:sudo|doas|env|exec|command|nohup|nice|time|timeout\s+\S+|stdbuf\s+\S+|busybox|setsid|ionice)\s+(?:-\S+\s+)*)*(?:/\S*/)?(?:bash|sh|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php|pwsh|powershell)\b`), description: "pipe remote content to shell"},
-	{re: regexp.MustCompile(`(?i)\b` + reShellNames + `\s+<\s*<?\s*\(\s*(?:curl|wget)\b`), description: "execute remote script via process substitution"},
+	// Pipe-to-shell, /dev/tcp reverse shell, and nc/socat are handled structurally below
+	// (matching upstream _PipeRemoteToShellMatcher, _DevSocketRedirectMatcher, and nc/socat spans).
+	{re: regexp.MustCompile(`(?i)` + reCmdPos + reShellNames + `\s+<\s*<?\s*\(\s*(?:curl|wget)\b`), description: "execute remote script via process substitution"},
 	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:source|\.)\s+<\s*\(\s*(?:curl|wget)\b`), description: "execute remote script via process substitution"},
 	{re: regexp.MustCompile(`(?i)(?:\beval\b|\bsource\b|\.)\s*["']?(?:\$\(\s*|` + "`" + `\s*)(?:curl|wget)\b`), description: "execute remote content via command substitution"},
 	{re: regexp.MustCompile(`(?i)\b` + reShellNames + `\s+-c\s+["']?\$\(\s*(?:curl|wget)\b`), description: "execute remote content via command substitution"},
-	{re: regexp.MustCompile(`(?i)[<>]&?\s*["']?/dev/(?:tcp|udp)/`), description: descDevSocketRedirect},
-	{re: regexp.MustCompile(reCmdPos + `(?:\S*/)?(?:nc|ncat|netcat)(?:\.\w+)?[^\n;&|#]*\s["']?(?:-[a-zA-Z]*[ec]\b|--(?:sh-)?exec\b)`), description: "reverse shell via netcat -e/-c", caseSens: true},
-	{re: regexp.MustCompile(`(?i)` + reCmdPos + `(?:\S*/)?socat(?:\.\w+)?[^\n;&|#]*\b(?:exec|system):`), description: "reverse shell via socat EXEC:/SYSTEM:"},
 	{re: regexp.MustCompile(`(?i)(?:^|[^\d.])(?:169\.254\.169\.254|100\.100\.100\.200)(?:[^\d.]|$)|\bmetadata\.google\.internal\b|fd00:ec2::254`), description: "cloud metadata endpoint access (instance credentials)"},
 	{re: regexp.MustCompile(`(?i)\b(?:base64|base32|base16)\s+(?:-[dD]|--decode)\b.*\|\s*\b` + reShellNames + `\b`), description: "pipe decoded content to shell (possible command obfuscation)"},
 	{re: regexp.MustCompile(`(?i)\bxxd\s+-r\b.*\|\s*\b` + reShellNames + `\b`), description: "pipe xxd-decoded content to shell (possible command obfuscation)"},
@@ -409,15 +407,7 @@ var tier2DangerousRules = []commandRuleSpec{
 	// --- Shell heredoc ---
 	{re: regexp.MustCompile(`(?i)\b` + reShellNames + `\s+<<`), description: "shell execution via heredoc"},
 
-	// --- Destructive Git (with global-option grammar) ---
-	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `reset\s+--h(?:a(?:r(?:d)?)?)?\b`), description: "git reset --hard (destroys uncommitted changes)"},
-	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `push\b[^;&|\n]*\s["']?--forc[a-z]*\b`), description: "git force push (rewrites remote history)"},
-	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `push\b[^;&|\n]*\s["']?-[a-np-z]*f[a-z]*\b`), description: "git force push short flag (rewrites remote history)"},
-	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `push\b[^;&|\n]*\s["']?\+[^\s;&|\n]+`), description: "git force push (rewrites remote history)"},
-	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `clean\s+-\S*f`), description: "git clean with force (deletes untracked files)"},
-	{re: regexp.MustCompile(reGitPrefix + `branch\s+-D\b`), description: "git branch force delete", caseSens: true},
-	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `branch\b[^;|&\n]*(?:-d\b|--delete\b)[^;|&\n]*(?:-f\b|--force\b)`), description: "git branch force delete (long flags)"},
-	{re: regexp.MustCompile(`(?i)` + reGitPrefix + `branch\b[^;|&\n]*(?:-f\b|--force\b)[^;|&\n]*(?:-d\b|--delete\b)`), description: "git branch force delete (long flags, force-first)"},
+	// --- Destructive Git (parsed structurally by detectDestructiveGit matching upstream approval_git_options.py) ---
 }
 
 // --- Specialized structural matchers ---
@@ -429,15 +419,18 @@ var (
 	sqlWhereWordRe  = regexp.MustCompile(`(?i)\bwhere\b`)
 )
 
+// hasSQLDeleteWithoutWhere ports upstream tools/approval_detection.py:607:
+// stops statement scan at newline, ; & | # < >, single/double/backtick quotes,
+// -- /* comments, and PostgreSQL dollar-quote openers ($tag$ where tag is
+// [A-Za-z_0-9\x80-\U0010ffff]*), while allowing bare $VAR / ${VAR}.
 func hasSQLDeleteWithoutWhere(s string) bool {
 	locs := sqlDeleteFromRe.FindAllStringIndex(s, -1)
 	for _, loc := range locs {
 		rest := s[loc[1]:]
-		// End of statement: newline, ;, &, |, --, /*, #
 		end := len(rest)
-		for i := range len(rest) {
+		for i := 0; i < len(rest); i++ {
 			c := rest[i]
-			if c == '\n' || c == ';' || c == '&' || c == '|' || c == '#' || c == '\'' || c == '"' {
+			if c == '\n' || c == ';' || c == '&' || c == '|' || c == '#' || c == '<' || c == '>' || c == '\'' || c == '"' || c == '`' {
 				end = i
 				break
 			}
@@ -449,6 +442,25 @@ func hasSQLDeleteWithoutWhere(s string) bool {
 				end = i
 				break
 			}
+			if c == '$' {
+				// Check for PostgreSQL dollar-quote opener: $[A-Za-z_0-9\x80-\U0010ffff]*$
+				j := i + 1
+				for j < len(rest) {
+					b := rest[j]
+					if b == '$' {
+						end = i
+						break
+					}
+					if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b >= 0x80 {
+						j++
+						continue
+					}
+					break
+				}
+				if end == i {
+					break
+				}
+			}
 		}
 		if !sqlWhereWordRe.MatchString(rest[:end]) {
 			return true
@@ -457,19 +469,72 @@ func hasSQLDeleteWithoutWhere(s string) bool {
 	return false
 }
 
-// checkDownloadThenRun detects same-string download-then-run (`curl -o f && sh f`,
-// `wget -O f && ./f`, PowerShell `iex (gc f)`).
+// hasDownloadThenRun ports upstream tools/approval_fetch_exec.py:DownloadThenRunMatcher:
+// supports curl -O/--remote-name URL basenames, path-qualified interpreters (/bin/sh),
+// eval "$(cat f)" / source <(cat f), and exempts syntax-check-only runs (bash -n,
+// php -l, node --check, ruby -wc).
 var (
-	dlFetchRe   = regexp.MustCompile(`(?i)\b(?:curl|wget)\b`)
-	dlTargetRe  = regexp.MustCompile(`(?i)(?:\s-[a-z]*o\s*|\s--output(?:-document)?(?:=|\s+)|>[>|]?\s*)['"]?([^\s;&|<>'"` + "`" + `()]+)`)
-	dlExecRunRe = regexp.MustCompile(`(?i)(?:^|[;&|\n(])\s*(?:(?:sudo|env|nohup|exec|command|timeout\s+\S+)\s+)*(?:(?:bash|sh|zsh|ksh|dash|python[0-9.]*|perl|ruby|node|php|pwsh|powershell|source|\.|call)\s+(?:-\S+\s+)*)?['"]?(?:\./)?([^\s;&|<>'"` + "`" + `()]+)`)
+	dlFetchRe      = regexp.MustCompile(`(?i)\b(?:curl|wget)\b`)
+	dlTargetRe     = regexp.MustCompile(`(?i)(?:\s-[a-z]*o\s*|\s--output(?:-document)?(?:=|\s+)|>[>|]?\s*)['"]?([^\s;&|<>'"` + "`" + `()]+)`)
+	dlRemoteFlagRe = regexp.MustCompile(`\s(?:-([A-Za-z]+)|--remote-name(?:-all)?)(?:\s|$)`)
+	dlURLRe        = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]*://[^\s;&|<>'"` + "`" + `()]+`)
+	dlReadRunRe    = regexp.MustCompile(`(?i)(?:\$\(\s*(?:cat\s+|<\s*)|` + "`" + `\s*cat\s+|<\(\s*cat\s+)['"]?(?:\./)?([^\s;&|<>'"` + "`" + `()]+)`)
 )
+
+func isSyntaxCheckOnly(tool string, flags []string) bool {
+	if len(flags) == 0 {
+		return false
+	}
+	switch tool {
+	case "bash", "sh", "zsh", "ksh", "dash":
+		for _, f := range flags {
+			if !strings.HasPrefix(f, "-") || len(f) < 2 || !strings.ContainsRune(f[1:], 'n') || !allCharsIn(f[1:], "nvx") {
+				return false
+			}
+		}
+		return true
+	case "node":
+		for _, f := range flags {
+			if f != "-c" && f != "--check" {
+				return false
+			}
+		}
+		return true
+	case "ruby":
+		for _, f := range flags {
+			if !strings.HasPrefix(f, "-") || len(f) < 2 || !strings.ContainsRune(f[1:], 'c') || !allCharsIn(f[1:], "wc") {
+				return false
+			}
+		}
+		return true
+	case "php":
+		for _, f := range flags {
+			if f != "-l" {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
 
 func hasDownloadThenRun(command string) bool {
 	if !dlFetchRe.MatchString(command) {
 		return false
 	}
 	targets := map[string]int{}
+	addTarget := func(raw string, pos int) {
+		raw = strings.Trim(raw, `'"`)
+		if idx := strings.IndexAny(raw, "?#"); idx >= 0 {
+			raw = raw[:idx]
+		}
+		base := filepath.Base(strings.TrimRight(raw, "/"))
+		if base != "" && base != "." && base != "/" && base != "null" && raw != "/dev/null" {
+			if _, exists := targets[base]; !exists {
+				targets[base] = pos
+			}
+		}
+	}
 	for _, loc := range dlFetchRe.FindAllStringIndex(command, -1) {
 		segEnd := strings.IndexAny(command[loc[0]:], "\n;&|")
 		seg := command[loc[0]:]
@@ -477,32 +542,476 @@ func hasDownloadThenRun(command string) bool {
 			seg = command[loc[0] : loc[0]+segEnd]
 		}
 		for _, m := range dlTargetRe.FindAllStringSubmatch(seg, -1) {
-			if len(m) >= 2 && m[1] != "" && m[1] != "/dev/null" {
-				base := filepath.Base(strings.TrimRight(m[1], "/"))
-				if base != "" && base != "." {
-					if _, exists := targets[base]; !exists {
-						targets[base] = loc[0]
-					}
+			if len(m) >= 2 {
+				addTarget(m[1], loc[0])
+			}
+		}
+		// curl -O / -fsSLO / --remote-name saves under URL basename (wget -O - writes to stdout, not URL basename)
+		isCurl := strings.HasPrefix(strings.ToLower(strings.TrimSpace(seg)), "curl")
+		hasRemoteName := false
+		if isCurl {
+			for _, rm := range dlRemoteFlagRe.FindAllStringSubmatch(seg, -1) {
+				if strings.HasPrefix(strings.TrimSpace(rm[0]), "--remote-name") || (len(rm) >= 2 && strings.ContainsRune(rm[1], 'O')) {
+					hasRemoteName = true
+					break
 				}
+			}
+		}
+		if hasRemoteName {
+			for _, u := range dlURLRe.FindAllString(seg, -1) {
+				addTarget(u, loc[0])
 			}
 		}
 	}
 	if len(targets) == 0 {
 		return false
 	}
-	for _, m := range dlExecRunRe.FindAllStringSubmatchIndex(command, -1) {
-		if len(m) < 4 {
+	// Check each command segment after the fetch.
+	marked := markCommandStarts(maskQuotedNewlines(command))
+	offset := 0
+	for _, seg := range strings.Split(marked, "\n") {
+		segPos := offset
+		offset += len(seg) + 1
+		segTrim := strings.TrimSpace(seg)
+		if segTrim == "" {
 			continue
 		}
-		file := command[m[2]:m[3]]
-		base := filepath.Base(strings.TrimRight(file, "/"))
-		if fetchPos, ok := targets[base]; ok && m[0] > fetchPos {
+		words := splitShellWordsSimple(segTrim)
+		i := 0
+		for i < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[i]) {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(words) {
+			continue
+		}
+		headRaw := unquoteShellWord(words[i])
+		headBase := strings.ToLower(filepath.Base(strings.TrimSuffix(headRaw, ".exe")))
+		var flags []string
+		j := i + 1
+		for j < len(words) && strings.HasPrefix(words[j], "-") && words[j] != "--" {
+			flags = append(flags, words[j])
+			j++
+		}
+		if j < len(words) && words[j] == "--" {
+			j++
+		}
+		// Check `eval "$(cat f)"` / `source <(cat f)` / `bash <(cat f)` content-execution forms.
+		if rm := dlReadRunRe.FindStringSubmatch(segTrim); len(rm) >= 2 {
+			base := filepath.Base(strings.TrimRight(rm[1], "/"))
+			if fetchPos, ok := targets[base]; ok && segPos >= fetchPos {
+				if headBase == "eval" || headBase == "source" || headBase == "." ||
+					((shellNamesSet[headBase] || interpreterFamily(headBase) != "") && !isSyntaxCheckOnly(headBase, flags)) {
+					return true
+				}
+			}
+		}
+		// Direct execution `./i.sh` or explicit path (not bare `bash` when `curl -o bash` downloaded into cwd without `./`)
+		hasSlash := strings.Contains(headRaw, "/") || strings.Contains(headRaw, `\`)
+		if fetchPos, ok := targets[filepath.Base(headRaw)]; ok && segPos > fetchPos {
+			if hasSlash || (!shellNamesSet[headBase] && interpreterFamily(headBase) == "") {
+				return true
+			}
+		}
+		// Interpreter / shell / source / . executing target
+		if headBase == "source" || headBase == "." || shellNamesSet[headBase] || interpreterFamily(headBase) != "" {
+			if j < len(words) && !isSyntaxCheckOnly(headBase, flags) {
+				op := unquoteShellWord(words[j])
+				opBase := filepath.Base(strings.TrimRight(op, "/"))
+				if fetchPos, ok := targets[opBase]; ok && segPos >= fetchPos {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// detectPipeRemoteToShell ports upstream tools/approval_detection.py:_PipeRemoteToShellMatcher:
+// handles `| (bash)` / `| { bash; }`, path-qualified shells, and stdin-reading interpreters
+// (python/node/perl/ruby/php with no script operand, so `python3 -m json.tool` and
+// `node build.js` stay unflagged).
+var (
+	pipeShellSinkNames = map[string]bool{
+		"bash": true, "sh": true, "zsh": true, "ksh": true, "dash": true,
+		"fish": true, "csh": true, "tcsh": true, "ash": true,
+	}
+	pipeInterpSinkNames = map[string]bool{
+		"node": true, "perl": true, "ruby": true, "php": true,
+	}
+	pipeRedirectOpRe = regexp.MustCompile(`^(?:[0-9]*>>?|&>>?)`)
+)
+
+func isPipeInterpName(name string) bool {
+	return pipeInterpSinkNames[name] || name == "python" || name == "python2" || name == "python3" || strings.HasPrefix(name, "python3.")
+}
+
+func detectPipeRemoteToShell(command string) bool {
+	if !dlFetchRe.MatchString(command) {
+		return false
+	}
+	candidates := []string{maskQuotedProse(command)}
+	if strings.Contains(command, "`") || strings.Contains(command, "$(") {
+		candidates = append(candidates, command)
+	}
+	for _, masked := range candidates {
+		if detectPipeRemoteToShellText(masked) {
 			return true
 		}
 	}
 	return false
 }
 
+func detectPipeRemoteToShellText(masked string) bool {
+	fetchLoc := dlFetchRe.FindStringIndex(masked)
+	if fetchLoc == nil {
+		return false
+	}
+	tail := masked[fetchLoc[1]:]
+	for i := 0; i < len(tail); i++ {
+		isPipe := tail[i] == '|' && (i == 0 || tail[i-1] != '|') && (i+1 >= len(tail) || tail[i+1] != '|')
+		isProcSub := tail[i] == '>' && i+1 < len(tail) && tail[i+1] == '('
+		if !isPipe && !isProcSub {
+			continue
+		}
+		after := tail[i+1:]
+		if isPipe && len(after) > 0 && after[0] == '&' {
+			after = after[1:]
+		} else if isProcSub {
+			after = after[1:]
+		}
+		for {
+			after = strings.TrimLeft(after, " \t")
+			if len(after) > 0 && (after[0] == '(' || after[0] == '{') {
+				after = after[1:]
+				continue
+			}
+			break
+		}
+		if sep := strings.IndexAny(after, "\n;&|)}`"); sep >= 0 {
+			after = after[:sep]
+		}
+		words := splitShellWordsSimple(strings.TrimSpace(after))
+		wi := 0
+		for wi < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[wi])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[wi]) {
+				if w == "command" && wi+1 < len(words) && (words[wi+1] == "-v" || words[wi+1] == "-V") {
+					wi = len(words)
+					break
+				}
+				wi++
+				for wi < len(words) && strings.HasPrefix(words[wi], "-") {
+					wi++
+				}
+				continue
+			}
+			break
+		}
+		if wi >= len(words) {
+			continue
+		}
+		head := strings.ToLower(filepath.Base(strings.TrimSuffix(deobfuscateShellWord(words[wi]), ".exe")))
+		if pipeShellSinkNames[head] {
+			return true
+		}
+		if isPipeInterpName(head) {
+			rest := words[wi+1:]
+			hasScriptOrInput := false
+			for ri := 0; ri < len(rest); ri++ {
+				tok := rest[ri]
+				if tok == "-" {
+					continue
+				}
+				if strings.HasPrefix(tok, "<") {
+					hasScriptOrInput = true
+					break
+				}
+				if pipeRedirectOpRe.MatchString(tok) {
+					if tok == ">" || tok == ">>" || tok == "&>" || tok == "&>>" || tok == "1>" || tok == "2>" {
+						ri++
+					}
+					continue
+				}
+				hasScriptOrInput = true
+				break
+			}
+			if !hasScriptOrInput {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// detectReverseShell ports upstream _DevSocketRedirectMatcher (dequoting redirect
+// operands on raw text while finding redirect ops on quote-masked text) plus
+// command-position nc/ncat/netcat -e/-c and socat EXEC:/SYSTEM: with redirects.
+var (
+	devSocketOpRe = regexp.MustCompile(`&>>?|<>|>>|>&|<&|>\||<|>`)
+	devSocketRe   = regexp.MustCompile(`(?i)^/dev/(?:tcp|udp)/`)
+)
+
+func detectReverseShell(command string) string {
+	masked := maskQuotedProse(command)
+	for _, loc := range devSocketOpRe.FindAllStringIndex(masked, -1) {
+		op := masked[loc[0]:loc[1]]
+		if op == "<" && ((loc[0] > 0 && masked[loc[0]-1] == '<') || (loc[1] < len(masked) && masked[loc[1]] == '<')) {
+			continue
+		}
+		rest := strings.TrimLeft(command[loc[1]:], " \t")
+		if rest == "" {
+			continue
+		}
+		words := splitShellWordsSimple(rest)
+		if len(words) > 0 {
+			deq := deobfuscateShellWord(words[0])
+			if devSocketRe.MatchString(deq) {
+				return descDevSocketRedirect
+			}
+		}
+	}
+
+	marked := markCommandStarts(maskQuotedNewlines(command))
+	for _, seg := range strings.Split(marked, "\n") {
+		if cIdx := strings.Index(seg, " #"); cIdx >= 0 {
+			seg = seg[:cIdx]
+		}
+		segClean := devSocketOpRe.ReplaceAllString(seg, " $0 ")
+		words := splitShellWordsSimple(strings.TrimSpace(segClean))
+		i := 0
+		for i < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[i]) {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(words) {
+			continue
+		}
+		head := strings.ToLower(filepath.Base(strings.TrimSuffix(deobfuscateShellWord(words[i]), ".exe")))
+		args := words[i+1:]
+		if head == "nc" || head == "ncat" || head == "netcat" {
+			for _, raw := range args {
+				tok := unquoteShellWord(raw)
+				if tok == "--exec" || tok == "--sh-exec" {
+					return "reverse shell via netcat -e/-c"
+				}
+				if strings.HasPrefix(tok, "-") && !strings.HasPrefix(tok, "--") && len(tok) > 1 {
+					if strings.ContainsAny(tok[1:], "ec") {
+						return "reverse shell via netcat -e/-c"
+					}
+				}
+			}
+		}
+		if head == "socat" {
+			for _, raw := range args {
+				tok := strings.ToLower(unquoteShellWord(raw))
+				if strings.Contains(tok, "exec:") || strings.Contains(tok, "system:") {
+					return "reverse shell via socat EXEC:/SYSTEM:"
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// detectDestructiveGit ports upstream tools/approval_git_options.py.
+var gitGlobalValuedOpts = map[string]bool{
+	"-C": true, "-c": true, "--git-dir": true, "--work-tree": true,
+	"--namespace": true, "--exec-path": true, "--super-prefix": true,
+	"--config-env": true, "--attr-source": true,
+}
+
+func splitGitCommandWords(s string) []string {
+	var words []string
+	i, n := 0, len(s)
+	for i < n {
+		for i < n && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		if i >= n {
+			break
+		}
+		start := i
+		var quote byte
+		parenDepth := 0
+		inBacktick := false
+		for i < n {
+			ch := s[i]
+			if ch == '\\' && quote != '\'' && i+1 < n {
+				i += 2
+				continue
+			}
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				}
+				i++
+				continue
+			}
+			if inBacktick {
+				if ch == '`' {
+					inBacktick = false
+				}
+				i++
+				continue
+			}
+			if parenDepth > 0 {
+				if ch == '(' {
+					parenDepth++
+				} else if ch == ')' {
+					parenDepth--
+				}
+				i++
+				continue
+			}
+			if ch == '$' && i+1 < n && s[i+1] == '(' {
+				parenDepth = 1
+				i += 2
+				continue
+			}
+			if ch == '`' {
+				inBacktick = true
+				i++
+				continue
+			}
+			if ch == '\'' || ch == '"' {
+				quote = ch
+				i++
+				continue
+			}
+			if ch == ' ' || ch == '\t' {
+				break
+			}
+			i++
+		}
+		words = append(words, s[start:i])
+	}
+	return words
+}
+
+func detectDestructiveGit(command string) string {
+	marked := markCommandStarts(maskQuotedNewlines(command))
+	for _, seg := range strings.Split(marked, "\n") {
+		words := splitGitCommandWords(strings.TrimSpace(seg))
+		i := 0
+		for i < len(words) {
+			w := strings.ToLower(filepath.Base(deobfuscateShellWord(words[i])))
+			if wrapperWords[w] || envAssignWordRe.MatchString(words[i]) {
+				i++
+				continue
+			}
+			break
+		}
+		if i >= len(words) {
+			continue
+		}
+		head := strings.ToLower(filepath.Base(strings.TrimSuffix(deobfuscateShellWord(words[i]), ".exe")))
+		if head != "git" {
+			continue
+		}
+		j := i + 1
+		for j < len(words) {
+			tok := words[j]
+			if tok == "--" {
+				j++
+				break
+			}
+			if !strings.HasPrefix(tok, "-") {
+				break
+			}
+			opt, _, hasEq := strings.Cut(tok, "=")
+			if gitGlobalValuedOpts[opt] && !hasEq {
+				j += 2
+				continue
+			}
+			j++
+		}
+		if j >= len(words) {
+			continue
+		}
+		sub := strings.ToLower(unquoteShellWord(words[j]))
+		args := words[j+1:]
+		switch sub {
+		case "reset":
+			for _, raw := range args {
+				tok := strings.ToLower(unquoteShellWord(raw))
+				if tok == "--hard" || tok == "--har" || tok == "--ha" || tok == "--h" {
+					return "git reset --hard (destroys uncommitted changes)"
+				}
+			}
+		case "clean":
+			for _, raw := range args {
+				tok := strings.ToLower(unquoteShellWord(raw))
+				if strings.HasPrefix(tok, "-") && !strings.HasPrefix(tok, "--") && strings.ContainsRune(tok[1:], 'f') {
+					return "git clean with force (deletes untracked files)"
+				}
+				if tok == "--force" {
+					return "git clean with force (deletes untracked files)"
+				}
+			}
+		case "branch":
+			hasDelete, hasForce := false, false
+			for _, raw := range args {
+				tok := unquoteShellWord(raw)
+				if tok == "-D" {
+					return "git branch force delete"
+				}
+				low := strings.ToLower(tok)
+				if low == "-d" || low == "--delete" {
+					hasDelete = true
+				}
+				if low == "-f" || low == "--force" {
+					hasForce = true
+				}
+			}
+			if hasDelete && hasForce {
+				return "git branch force delete (long flags)"
+			}
+		case "push":
+			skipNext := false
+			for _, raw := range args {
+				if skipNext {
+					skipNext = false
+					continue
+				}
+				tok := unquoteShellWord(raw)
+				low := strings.ToLower(tok)
+				if low == "-o" || low == "--push-option" || low == "--exec" || low == "--receive-pack" || low == "--repo" {
+					skipNext = true
+					continue
+				}
+				if strings.HasPrefix(low, "-o") || strings.HasPrefix(low, "--push-option=") ||
+					strings.HasPrefix(low, "--exec=") || strings.HasPrefix(low, "--receive-pack=") {
+					continue
+				}
+				if strings.HasPrefix(low, "--forc") {
+					return "git force push (rewrites remote history)"
+				}
+				if strings.HasPrefix(low, "-") && !strings.HasPrefix(low, "--") && len(low) > 1 {
+					chars := low[1:]
+					if oIdx := strings.IndexByte(chars, 'o'); oIdx >= 0 {
+						chars = chars[:oIdx]
+					}
+					if strings.ContainsRune(chars, 'f') {
+						return "git force push short flag (rewrites remote history)"
+					}
+				}
+				if strings.HasPrefix(tok, "+") && len(tok) > 1 {
+					return "git force push (rewrites remote history)"
+				}
+			}
+		}
+	}
+	return ""
+}
 // checkCredentialUpload checks curl/wget upload flags (-d/-F/-T/--data*/--form*/--upload-file/--json)
 // carrying a secret-named variable or credential file, scoped to commands containing curl/wget.
 var (
@@ -1141,17 +1650,20 @@ func buildDetectionVariants(command string, depth int, isFloor bool) []string {
 	markedRaw := markCommandStarts(maskedNL)
 
 	norm := normalizeForDetection(maskedNL)
-	if !isFloor {
-		norm = maskGrepPatternOperands(norm)
-	}
 	add(norm)
+	if !isFloor {
+		if gNorm := maskGrepPatternOperands(norm); gNorm != norm {
+			add(gNorm)
+		}
+	}
 
 	markedNorm := normalizeForDetection(markedRaw)
-	if !isFloor {
-		markedNorm = maskGrepPatternOperands(markedNorm)
-	}
 	add(markedNorm)
-
+	if !isFloor {
+		if gMarked := maskGrepPatternOperands(markedNorm); gMarked != markedNorm {
+			add(gMarked)
+		}
+	}
 	// Wrapper-peeled variant.
 	peeled := stripWrapperPrefixes(markedNorm)
 	add(peeled)
@@ -1290,16 +1802,34 @@ func detectAllFindings(command string) (primary string, contentRules []string, h
 			contentRules = appendUnique(contentRules, descCredentialUpload)
 		}
 
-		// Same-string download-then-run.
-		if primary == "" && hasDownloadThenRun(maskedLower) {
+		// Same-string download-then-run (pass raw variant v so quoted filenames are unquoted properly).
+		if primary == "" && hasDownloadThenRun(v) {
 			primary = descDownloadThenRun
+		}
+
+		// Pipe remote content to shell/interpreter.
+		if primary == "" && detectPipeRemoteToShell(v) {
+			primary = "pipe remote content to shell"
+		}
+
+		// Reverse shell (/dev/tcp, /dev/udp, nc -e/-c, socat EXEC:/SYSTEM:).
+		if primary == "" {
+			if rev := detectReverseShell(v); rev != "" {
+				primary = rev
+			}
+		}
+
+		// Destructive git (global options, force push, reset --hard, clean -f, branch -D).
+		if primary == "" {
+			if g := detectDestructiveGit(v); g != "" {
+				primary = g
+			}
 		}
 
 		// SQL DELETE without WHERE.
 		if primary == "" && hasSQLDeleteWithoutWhere(lowerPres) {
 			primary = "SQL DELETE without WHERE"
 		}
-
 		for _, rule := range tier2DangerousRules {
 			target := lowerPres
 			if rule.quoteMasked {
@@ -1318,11 +1848,15 @@ func detectAllFindings(command string) (primary string, contentRules []string, h
 	}
 
 	if primary == "" {
+		if g := detectDestructiveGit(command); g != "" {
+			primary = g
+		}
+	}
+	if primary == "" {
 		if execFlag := detectExecutionFlagFindings(command); execFlag != "" {
 			primary = execFlag
 		}
 	}
-
 	// If no verb-level finding fired, promote the first content-level rule to primary.
 	if primary == "" && len(contentRules) > 0 {
 		primary = contentRules[0]

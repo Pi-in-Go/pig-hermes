@@ -51,6 +51,9 @@ func IsSessionYoloEnabled(sessionKey string) bool {
 // the live flag (matching upstream tools/approval_yolo.py:toggle_session_yolo), and syncs cfg.
 func ToggleSessionYolo(ctx sdk.Context, cfg *config.Config, explicit *bool) bool {
 	sid := currentSessionID(ctx)
+	if sid == "" {
+		return IsLaunchYoloFrozen()
+	}
 	persisted, hasPersisted := readPersistedYolo(ctx)
 
 	var next bool
@@ -68,12 +71,10 @@ func ToggleSessionYolo(ctx sdk.Context, cfg *config.Config, explicit *bool) bool
 	})
 
 	yoloMu.Lock()
-	if sid != "" {
-		if next {
-			yoloBySession[sid] = true
-		} else {
-			delete(yoloBySession, sid)
-		}
+	if next {
+		yoloBySession[sid] = true
+	} else {
+		delete(yoloBySession, sid)
 	}
 	yoloMu.Unlock()
 
@@ -89,17 +90,18 @@ func RestoreSessionYolo(ctx sdk.Context, cfg *config.Config) bool {
 		return false
 	}
 	sid := currentSessionID(ctx)
+	if sid == "" {
+		return false
+	}
 	persisted, ok := readPersistedYolo(ctx)
 	if !ok {
 		return false
 	}
 	yoloMu.Lock()
-	if sid != "" {
-		if persisted {
-			yoloBySession[sid] = true
-		} else {
-			delete(yoloBySession, sid)
-		}
+	if persisted {
+		yoloBySession[sid] = true
+	} else {
+		delete(yoloBySession, sid)
 	}
 	yoloMu.Unlock()
 	if cfg != nil {
@@ -133,7 +135,7 @@ func currentSessionID(ctx sdk.Context) string {
 	if id, err := ctx.GetSessionID(); err == nil && strings.TrimSpace(id) != "" {
 		return strings.TrimSpace(id)
 	}
-	return "default"
+	return ""
 }
 
 func readPersistedYolo(ctx sdk.Context) (bool, bool) {

@@ -1100,8 +1100,26 @@ func stripWordQuotesAndEscapes(word string) string {
 }
 
 func unquoteShellWord(word string) string {
-	if len(word) >= 2 && ((word[0] == '\'' && word[len(word)-1] == '\'') || (word[0] == '"' && word[len(word)-1] == '"')) {
+	if len(word) >= 2 && word[0] == '\'' && word[len(word)-1] == '\'' {
 		return word[1 : len(word)-1]
+	}
+	if len(word) >= 2 && word[0] == '"' && word[len(word)-1] == '"' {
+		// Double-quoted shell string unescapes \\, \", \$, \`, and \<newline>.
+		inner := word[1 : len(word)-1]
+		var b strings.Builder
+		b.Grow(len(inner))
+		for i := 0; i < len(inner); i++ {
+			if inner[i] == '\\' && i+1 < len(inner) {
+				next := inner[i+1]
+				if next == '\\' || next == '"' || next == '$' || next == '`' {
+					b.WriteByte(next)
+					i++
+					continue
+				}
+			}
+			b.WriteByte(inner[i])
+		}
+		return b.String()
 	}
 	return stripWordQuotesAndEscapes(word)
 }
@@ -1305,9 +1323,9 @@ func hasHiddenInvisibleOrBidi(command string) bool {
 			(r >= 0xE0000 && r <= 0xE007F):
 			return true
 		case r == 0x200D:
-			// ZWJ allowed only between emoji characters
+			// ZWJ allowed only between emoji characters (or after U+FE0F)
 			next, _ := utf8.DecodeRuneInString(command[i+size:])
-			if !isEmojiRune(prev) || !isEmojiRune(next) {
+			if !(isEmojiRune(prev) || prev == 0xFE0F) || !isEmojiRune(next) {
 				return true
 			}
 		case (r >= 0xFE00 && r <= 0xFE0F) || (r >= 0xE0100 && r <= 0xE01EF):
@@ -1327,7 +1345,7 @@ func hasHiddenInvisibleOrBidi(command string) bool {
 }
 
 func isEmojiRune(r rune) bool {
-	return (r >= 0x1F000 && r <= 0x1FAFF) || (r >= 0x2600 && r <= 0x27BF) || r == 0xFE0F
+	return (r >= 0x1F000 && r <= 0x1FAFF) || (r >= 0x2600 && r <= 0x27BF)
 }
 
 func isEmojiPresentationBase(r rune) bool {
