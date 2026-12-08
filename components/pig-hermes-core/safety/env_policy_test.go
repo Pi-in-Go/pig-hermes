@@ -182,3 +182,59 @@ func envSliceToMap(env []string) map[string]string {
 	}
 	return m
 }
+
+func TestBuildMCPSafeEnv(t *testing.T) {
+	parent := []string{
+		"PATH=/usr/bin:/bin",
+		"HOME=/home/test",
+		"USER=tester",
+		"LANG=en_US.UTF-8",
+		"LC_ALL=C.UTF-8",
+		"TERM=xterm-256color",
+		"SHELL=/bin/zsh",
+		"TMPDIR=/tmp/t",
+		"XDG_CONFIG_HOME=/home/test/.config",
+		"XDG_CACHE_HOME=/home/test/.cache",
+		"SystemRoot=C:\\Windows",
+		"ComSpec=C:\\Windows\\System32\\cmd.exe",
+		"HERMES_KANBAN_DB=/tmp/kb.db",
+		"HERMES_KANBAN_BOARD=main",
+		"OPENAI_API_KEY=probe",
+		"ANTHROPIC_API_KEY=secret-anth",
+		"MY_UNRELATED_VAR=should-not-leak",
+		"path=/lowercase-not-safe-on-unix",
+	}
+	got := BuildMCPSafeEnv(parent, "/tmp/hermes-home", map[string]string{
+		"CUSTOM_MCP_VAR": "from-entry",
+		"TERM":           "dumb",
+	})
+
+	wantPresent := map[string]string{
+		"PATH":                "/usr/bin:/bin",
+		"HOME":                "/home/test",
+		"USER":                "tester",
+		"LANG":                "en_US.UTF-8",
+		"LC_ALL":              "C.UTF-8",
+		"TERM":                "dumb", // entry env overrides baseline
+		"SHELL":               "/bin/zsh",
+		"TMPDIR":              "/tmp/t",
+		"XDG_CONFIG_HOME":     "/home/test/.config",
+		"XDG_CACHE_HOME":      "/home/test/.cache",
+		"SystemRoot":          "C:\\Windows",
+		"ComSpec":             "C:\\Windows\\System32\\cmd.exe",
+		"HERMES_KANBAN_DB":    "/tmp/kb.db",
+		"HERMES_KANBAN_BOARD": "main",
+		"HERMES_HOME":         "/tmp/hermes-home",
+		"CUSTOM_MCP_VAR":      "from-entry",
+	}
+	for k, want := range wantPresent {
+		if got[k] != want {
+			t.Errorf("got[%q] = %q, want %q", k, got[k], want)
+		}
+	}
+	for _, forbidden := range []string{"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "MY_UNRELATED_VAR", "path"} {
+		if v, exists := got[forbidden]; exists {
+			t.Errorf("forbidden parent var %q leaked into MCP env as %q", forbidden, v)
+		}
+	}
+}

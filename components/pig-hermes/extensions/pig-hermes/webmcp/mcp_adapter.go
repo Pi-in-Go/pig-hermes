@@ -10,6 +10,8 @@ import (
 
 	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
+	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
 
 var validMCPServerName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -80,8 +82,10 @@ func TranslateMCPServerConfig(name string, srv config.MCPServerConfig, cfg ...*c
 		return out, true, ""
 	}
 
+	inheritEnv := false
 	out.Type = "stdio"
 	out.Command = cmd
+	out.InheritEnv = &inheritEnv
 	if len(srv.Args) > 0 {
 		args := make([]string, len(srv.Args))
 		for i, a := range srv.Args {
@@ -89,8 +93,21 @@ func TranslateMCPServerConfig(name string, srv config.MCPServerConfig, cfg ...*c
 		}
 		out.Args = args
 	}
-	if len(srv.Env) > 0 {
-		out.Env = mapToOrderedStrings(srv.Env, c)
+	userEnv := make(map[string]string, len(srv.Env))
+	for k, rawVal := range srv.Env {
+		expanded, unsetRef := expandEnvPlaceholderValue(rawVal, c)
+		if unsetRef {
+			// Mirrors tools/mcp_tool_config.py:236-242: a single whole ${VAR}
+			// reference that is unset/empty is omitted rather than forwarding the
+			// literal placeholder or clobbering a baseline safe var.
+			continue
+		}
+		userEnv[k] = expanded
+	}
+	hermesHome := paths.ResolveProfilePaths("").Home
+	safeEnv := safety.BuildMCPSafeEnv(os.Environ(), hermesHome, userEnv)
+	if len(safeEnv) > 0 {
+		out.Env = sortedMapToOrderedStrings(safeEnv)
 	}
 	return out, true, ""
 }
@@ -149,6 +166,19 @@ func RegisterHermesMCPServers(ext *sdk.Extension, cfg *config.Config) []MCPRegis
 	return diags
 }
 
+func sortedMapToOrderedStrings(m map[string]string) *sdk.OrderedStrings {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	pairs := make([]string, 0, len(keys)*2)
+	for _, k := range keys {
+		pairs = append(pairs, k, m[k])
+	}
+	return sdk.NewOrderedStrings(pairs...)
+}
+
 func mapToOrderedStrings(m map[string]string, cfg *config.Config) *sdk.OrderedStrings {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -160,6 +190,19 @@ func mapToOrderedStrings(m map[string]string, cfg *config.Config) *sdk.OrderedSt
 		pairs = append(pairs, k, expandEnvPlaceholders(m[k], cfg))
 	}
 	return sdk.NewOrderedStrings(pairs...)
+}
+
+// expandEnvPlaceholderValue expands ${VAR} and ${env:VAR} references and reports
+// whether the entire input was a single placeholder whose variable was unset or
+// empty (mirroring tools/mcp_tool_config.py:571-594 `_RenderedStr.unset_ref`).
+func expandEnvPlaceholderValue(s string, cfg *config.Config) (string, bool) {
+	expanded := expandEnvPlaceholders(s, cfg)
+	if strings.HasPrefix(s, "${") && strings.HasSuffix(s, "}") && strings.Count(s, "${") == 1 && strings.IndexByte(s, '}') == len(s)-1 {
+		if expanded == s {
+			return expanded, true
+		}
+	}
+	return expanded, false
 }
 
 // expandEnvPlaceholders expands ${VAR} and ${env:VAR} references using process env

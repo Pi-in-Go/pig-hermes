@@ -221,13 +221,15 @@ func renderFloatBoxSized(inner []string, innerW int, termWidth int, borderHex st
 	return out
 }
 
+// overlayWindowOffset mirrors upstream ui-tui/src/components/overlayControls.tsx:29-30:
+// Math.max(0, Math.min(selected - Math.floor(visible / 2), count - visible)).
 func overlayWindowOffset(selected, total, visible int) int {
-	if total <= visible || selected < visible {
+	if total <= visible {
 		return 0
 	}
-	off := selected - visible + 1
-	if off+visible > total {
-		off = total - visible
+	off := selected - visible/2
+	if maxOff := total - visible; off > maxOff {
+		off = maxOff
 	}
 	if off < 0 {
 		off = 0

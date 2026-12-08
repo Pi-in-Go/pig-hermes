@@ -1,7 +1,7 @@
 # pig-hermes Parity Scoreboard
 
 **Strict identical: 8 / 120**  
-**Identical apart from the name: 89 / 120**
+**Identical apart from the name: 93 / 120**
 
 A scenario is *identical apart from the name* when every differing line contains a product name, version, or tagline token and both sides match after deleting those tokens and collapsing runs of spaces on that line alone.
 
@@ -13,7 +13,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `startup_empty_80x24` | (none, empty-dir) | 80x24 | 0 | yes | 0 | yes |  |
 | `startup_home_122x40` | (none, ~) | 122x40 | 4 | no | 0 | yes |  |
 | `startup_home_80x24` | (none, ~) | 80x24 | 0 | yes | 0 | yes |  |
-| `theme_ares` | skin: ares | 122x40 | 10 | no | 6 | no |  |
+| `theme_ares` | skin: ares | 122x40 | 6 | no | 2 | no |  |
 | `theme_mono` | skin: mono | 122x40 | 4 | no | 0 | yes |  |
 | `key_slash_menu` | `/` | 122x40 | 2 | no | 0 | yes |  |
 | `key_slash_scroll` | `/` + 5×Down | 122x40 | 4 | no | 2 | no |  |
@@ -25,8 +25,8 @@ A scenario is *identical apart from the name* when every differing line contains
 | `key_quick_help_esc` | `?` + Esc | 122x40 | 4 | no | 0 | yes |  |
 | `key_palette_ctrl_p` | Ctrl+P | 122x40 | 4 | no | 0 | yes |  |
 | `key_palette_move_esc` | Ctrl+P + 2×Down + Esc | 122x40 | 4 | no | 0 | yes |  |
-| `picker_model` | `/model` + Enter | 122x40 | 32 | no | 30 | no |  |
-| `picker_model_down` | `/model` + Enter + Down | 122x40 | 32 | no | 30 | no |  |
+| `picker_model` | `/model` + Enter | 122x40 | 2 | no | 0 | yes |  |
+| `picker_model_down` | `/model` + Enter + Down | 122x40 | 4 | no | 2 | no |  |
 | `picker_skin` | `/skin` + Enter | 122x40 | 4 | no | 0 | yes |  |
 | `picker_sessions` | `/sessions` + Enter | 122x40 | 4 | no | 0 | yes |  |
 | `picker_tools` | `/tools` + Enter | 122x40 | 66 | no | 66 | no |  |
@@ -53,7 +53,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `cmd_diff_stat` | `/diff --stat` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_reasoning` | `/reasoning` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_fast` | `/fast` | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_personality` | `/personality` | 122x40 | 6 | no | 2 | no |  |
+| `cmd_personality` | `/personality` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_yolo` | `/yolo` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_verbose` | `/verbose` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_statusbar` | `/statusbar` | 122x40 | 4 | no | 0 | yes |  |
@@ -66,7 +66,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `cmd_indicator` | `/indicator` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_voice` | `/voice` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_wake` | `/wake` | 122x40 | 8 | no | 4 | no |  |
-| `cmd_codex_runtime` | `/codex-runtime` | 122x40 | 60 | no | 60 | no |  |
+| `cmd_codex_runtime` | `/codex-runtime` | 122x40 | 6 | no | 0 | yes |  |
 | `cmd_history` | `/history` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_save` | `/save` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_agents` | `/agents` | 122x40 | 0 | yes | 0 | yes |  |
@@ -97,7 +97,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `cmd_bg` | `/bg` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_btw` | `/btw` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_steer` | `/steer` | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_moa` | `/moa` | 122x40 | 8 | no | 2 | no |  |
+| `cmd_moa` | `/moa` | 122x40 | 6 | no | 0 | yes |  |
 | `cmd_plan` | `/plan` | 122x40 | 60 | no | 60 | no |  |
 | `cmd_copy` | `/copy` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_image` | `/image` | 122x40 | 4 | no | 0 | yes |  |

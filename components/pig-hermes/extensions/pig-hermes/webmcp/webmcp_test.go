@@ -3,10 +3,13 @@ package webmcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -708,5 +711,101 @@ func TestExecuteCodeSpillCapAndExtendedEnvScrub(t *testing.T) {
 	}
 	if len(data) != 64 {
 		t.Fatalf("expected spill file capped at 64 bytes, got %d", len(data))
+	}
+}
+
+func TestTranslateMCPServerConfigSafeEnvAndRealChildProcess(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell child probe")
+	}
+	t.Setenv("OPENAI_API_KEY", "probe")
+	t.Setenv("ANTHROPIC_API_KEY", "probe-anthropic")
+	t.Setenv("XDG_CONFIG_HOME", "/tmp/xdg-cfg-probe")
+	t.Setenv("HERMES_KANBAN_DB", "/tmp/kanban-probe.db")
+	t.Setenv("UNRELATED_PARENT_SECRET", "must-not-leak")
+	t.Setenv("ENTRY_EXPANDED_TOKEN", "expanded-val-42")
+	t.Setenv("UNSET_OPTIONAL_VAR", "")
+	_ = os.Unsetenv("UNSET_OPTIONAL_VAR")
+
+	tmpDir := t.TempDir()
+	t.Setenv("HERMES_HOME", tmpDir)
+	envDumpFile := filepath.Join(tmpDir, "child_env.txt")
+
+	srv := config.MCPServerConfig{
+		Name:    "env_probe",
+		Command: "/bin/sh",
+		Args:    []string{"-c", fmt.Sprintf("env > %q", envDumpFile)},
+		Env: map[string]string{
+			"SERVER_OWN_VAR":   "hello-mcp",
+			"SERVER_EXPANDED":  "${ENTRY_EXPANDED_TOKEN}",
+			"OPTIONAL_OMITTED": "${UNSET_OPTIONAL_VAR}",
+		},
+		Enabled: true,
+	}
+
+	mcpCfg, ok, reason := TranslateMCPServerConfig("env_probe", srv)
+	if !ok || reason != "" {
+		t.Fatalf("TranslateMCPServerConfig failed: %q", reason)
+	}
+	if mcpCfg.InheritEnv == nil || *mcpCfg.InheritEnv {
+		t.Fatalf("expected InheritEnv=false for stdio MCP server, got %v", mcpCfg.InheritEnv)
+	}
+	if mcpCfg.Env == nil {
+		t.Fatalf("expected explicit safe Env map for stdio MCP server")
+	}
+	if _, exists := mcpCfg.Env.Get("OPENAI_API_KEY"); exists {
+		t.Fatalf("OPENAI_API_KEY must not be present in stdio MCP Env")
+	}
+	if _, exists := mcpCfg.Env.Get("OPTIONAL_OMITTED"); exists {
+		t.Fatalf("unset single-placeholder env var must be omitted")
+	}
+
+	// Spawn a real child process with ONLY mcpCfg.Env (matching PiG mcp/stdio.go
+	// when InheritEnv=false) and verify what the child observes on disk.
+	cmd := exec.Command(mcpCfg.Command, mcpCfg.Args...)
+	var childEnv []string
+	for _, k := range mcpCfg.Env.Keys() {
+		if v, ok := mcpCfg.Env.Get(k); ok {
+			childEnv = append(childEnv, k+"="+v)
+		}
+	}
+	cmd.Env = childEnv
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("stand-in MCP child failed: %v\n%s", err, string(out))
+	}
+
+	raw, err := os.ReadFile(envDumpFile)
+	if err != nil {
+		t.Fatalf("read child env dump: %v", err)
+	}
+	seen := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok {
+			seen[k] = v
+		}
+	}
+
+	for _, mustDrop := range []string{"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "UNRELATED_PARENT_SECRET", "OPTIONAL_OMITTED"} {
+		if v, exists := seen[mustDrop]; exists {
+			t.Errorf("child MCP server saw forbidden parent var %q=%q", mustDrop, v)
+		}
+	}
+	if seen["PATH"] == "" {
+		t.Errorf("child MCP server missing PATH")
+	}
+	if seen["HERMES_HOME"] != tmpDir {
+		t.Errorf("child HERMES_HOME = %q, want %q", seen["HERMES_HOME"], tmpDir)
+	}
+	if seen["XDG_CONFIG_HOME"] != "/tmp/xdg-cfg-probe" {
+		t.Errorf("child XDG_CONFIG_HOME = %q, want /tmp/xdg-cfg-probe", seen["XDG_CONFIG_HOME"])
+	}
+	if seen["HERMES_KANBAN_DB"] != "/tmp/kanban-probe.db" {
+		t.Errorf("child HERMES_KANBAN_DB = %q, want /tmp/kanban-probe.db", seen["HERMES_KANBAN_DB"])
+	}
+	if seen["SERVER_OWN_VAR"] != "hello-mcp" {
+		t.Errorf("child SERVER_OWN_VAR = %q, want hello-mcp", seen["SERVER_OWN_VAR"])
+	}
+	if seen["SERVER_EXPANDED"] != "expanded-val-42" {
+		t.Errorf("child SERVER_EXPANDED = %q, want expanded-val-42", seen["SERVER_EXPANDED"])
 	}
 }

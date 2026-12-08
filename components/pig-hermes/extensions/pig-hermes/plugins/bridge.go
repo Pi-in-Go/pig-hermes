@@ -1048,7 +1048,9 @@ func registerPortableMCPServers(ext *sdk.Extension, m Manifest, cfg *config.Conf
 				mcpCfg.Headers = orderedStringsFromMap(srv.Headers)
 			}
 		} else if srv.Command != "" {
+			inheritEnv := false
 			mcpCfg.Type = "stdio"
+			mcpCfg.InheritEnv = &inheritEnv
 			cmdPath := srv.Command
 			if strings.HasPrefix(cmdPath, "./") || strings.HasPrefix(cmdPath, "../") {
 				cmdPath = filepath.Join(m.Dir, cmdPath)
@@ -1072,7 +1074,14 @@ func registerPortableMCPServers(ext *sdk.Extension, m Manifest, cfg *config.Conf
 			if _, exists := envCopy["PLUGIN_DATA"]; !exists && dataDir != "" {
 				envCopy["PLUGIN_DATA"] = dataDir
 			}
-			mcpCfg.Env = orderedStringsFromMap(envCopy)
+			resolvedHome := hermesHome
+			if strings.TrimSpace(resolvedHome) == "" {
+				resolvedHome = paths.ResolveProfilePaths("").Home
+			}
+			safeEnv := safety.BuildMCPSafeEnv(os.Environ(), resolvedHome, envCopy)
+			if len(safeEnv) > 0 {
+				mcpCfg.Env = orderedStringsFromMap(safeEnv)
+			}
 		} else {
 			continue
 		}

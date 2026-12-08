@@ -16,8 +16,10 @@ func TestModelPickerCanonicalOrderMatchesUpstream(t *testing.T) {
 		{"provider": "anthropic", "id": "claude-sonnet-4-5"},
 	}
 	rows, initIdx := buildUpstreamModelPickerProviders(available, "github-copilot", "gpt-6.1-sol")
-	if len(rows) != len(upstreamProviderCatalog)+2 {
-		t.Fatalf("expected %d rows, got %d", len(upstreamProviderCatalog)+2, len(rows))
+	// The active non-canonical provider ("github-copilot") maps onto the canonical
+	// "custom" ("Custom endpoint") row (index 44), leaving only "local-gateway" as extra.
+	if len(rows) != len(upstreamProviderCatalog)+1 {
+		t.Fatalf("expected %d rows, got %d", len(upstreamProviderCatalog)+1, len(rows))
 	}
 	// Canonical catalog providers must come first in upstream order.
 	if rows[0].Slug != "nous" || rows[1].Slug != "fireworks" || rows[2].Slug != "openrouter" {
@@ -27,13 +29,17 @@ func TestModelPickerCanonicalOrderMatchesUpstream(t *testing.T) {
 	if rows[5].Slug != "anthropic" || !rows[5].Authenticated || rows[5].TotalModels != 1 {
 		t.Fatalf("expected anthropic authenticated at index 5, got %+v", rows[5])
 	}
-	// Non-canonical PiG providers appear after the 50 canonical rows.
-	extra := rows[len(upstreamProviderCatalog):]
-	if extra[0].Slug != "github-copilot" || extra[1].Slug != "local-gateway" {
-		t.Fatalf("expected extra providers after canonical catalog, got %+v", extra)
+	// Active non-canonical provider maps to canonical "custom" ("Custom endpoint") and is focused.
+	if rows[44].Slug != "custom" || rows[44].Name != "Custom endpoint" || !rows[44].IsCurrent || rows[44].TotalModels != 1 {
+		t.Fatalf("expected active custom provider at index 44, got %+v", rows[44])
 	}
-	if initIdx != 0 {
-		t.Fatalf("expected initIdx=0 (top of canonical catalog when active provider is beyond first page), got %d", initIdx)
+	if initIdx != 44 {
+		t.Fatalf("expected initIdx=44 (active Custom endpoint row), got %d", initIdx)
+	}
+	// Remaining non-canonical PiG providers appear after the 50 canonical rows.
+	extra := rows[len(upstreamProviderCatalog):]
+	if len(extra) != 1 || extra[0].Slug != "local-gateway" {
+		t.Fatalf("expected remaining extra provider after canonical catalog, got %+v", extra)
 	}
 }
 

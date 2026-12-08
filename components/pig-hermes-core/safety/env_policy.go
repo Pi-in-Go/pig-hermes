@@ -685,3 +685,84 @@ func ScrubChildEnvWithOptions(environ []string, opts ScrubChildEnvOptions) []str
 	}
 	return out
 }
+
+// MCPSafeEnvKeys mirrors upstream tools/mcp_tool_config.py:147 (`_SAFE_ENV_KEYS`).
+// Case-sensitive baseline environment variables passed to stdio MCP subprocesses.
+var MCPSafeEnvKeys = map[string]bool{
+	"PATH":   true,
+	"HOME":   true,
+	"USER":   true,
+	"LANG":   true,
+	"LC_ALL": true,
+	"TERM":   true,
+	"SHELL":  true,
+	"TMPDIR": true,
+}
+
+// MCPSafeEnvKeysCaseInsensitive mirrors upstream tools/mcp_tool_config.py:150-156
+// (`_SAFE_ENV_KEYS_CASE_INSENSITIVE`): Windows process/location variables needed by
+// launcher-style stdio MCP servers, matched case-insensitively on key.
+var MCPSafeEnvKeysCaseInsensitive = map[string]bool{
+	"ALLUSERSPROFILE":         true,
+	"APPDATA":                 true,
+	"COMMONPROGRAMFILES":      true,
+	"COMMONPROGRAMFILES(X86)": true,
+	"COMMONPROGRAMW6432":      true,
+	"COMPUTERNAME":            true,
+	"COMSPEC":                 true,
+	"HOMEDRIVE":               true,
+	"HOMEPATH":                true,
+	"LOCALAPPDATA":            true,
+	"NUMBER_OF_PROCESSORS":    true,
+	"OS":                      true,
+	"PATHEXT":                 true,
+	"PROCESSOR_ARCHITECTURE":  true,
+	"PROGRAMDATA":             true,
+	"PROGRAMFILES":            true,
+	"PROGRAMFILES(X86)":       true,
+	"PROGRAMW6432":            true,
+	"PUBLIC":                  true,
+	"SYSTEMDRIVE":             true,
+	"SYSTEMROOT":              true,
+	"TEMP":                    true,
+	"TMP":                     true,
+	"USERDOMAIN":              true,
+	"USERNAME":                true,
+	"USERPROFILE":             true,
+	"WINDIR":                  true,
+}
+
+// BuildMCPSafeEnv mirrors upstream tools/mcp_tool_config.py:199-244 (`_build_safe_env`):
+// builds the filtered environment map for a stdio MCP subprocess so parent secrets
+// (e.g. provider API keys) do not leak. It passes only:
+//   - exact-match keys in MCPSafeEnvKeys (tools/mcp_tool_config.py:147,208)
+//   - case-insensitive keys in MCPSafeEnvKeysCaseInsensitive (tools/mcp_tool_config.py:150-156,208)
+//   - keys with prefix "XDG_" (tools/mcp_tool_config.py:208)
+//   - HERMES_KANBAN_DB and HERMES_KANBAN_BOARD if present in parent env (tools/mcp_tool_config.py:222-224)
+//   - HERMES_HOME pinned to hermesHome when non-empty (tools/mcp_tool_config.py:233-234)
+//   - overlaid by userEnv, which takes precedence over baseline entries (tools/mcp_tool_config.py:235-242).
+func BuildMCPSafeEnv(parentEnviron []string, hermesHome string, userEnv map[string]string) map[string]string {
+	env := make(map[string]string, len(MCPSafeEnvKeys)+len(userEnv)+3)
+	for _, kv := range parentEnviron {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok || k == "" {
+			continue
+		}
+		if MCPSafeEnvKeys[k] || MCPSafeEnvKeysCaseInsensitive[strings.ToUpper(k)] || strings.HasPrefix(k, "XDG_") {
+			env[k] = v
+			continue
+		}
+		if k == "HERMES_KANBAN_DB" || k == "HERMES_KANBAN_BOARD" {
+			env[k] = v
+		}
+	}
+	if h := strings.TrimSpace(hermesHome); h != "" {
+		env["HERMES_HOME"] = h
+	}
+	for k, v := range userEnv {
+		if k != "" {
+			env[k] = v
+		}
+	}
+	return env
+}

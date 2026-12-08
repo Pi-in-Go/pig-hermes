@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -1056,7 +1057,19 @@ func (s *state) cmdCodexRuntime(ctx sdk.Context, args string) error {
 		}
 	}
 	if raw == "" {
-		s.show(ctx, fmt.Sprintf("✓ openai_runtime: %s", cur))
+		// Upstream hermes_cli/codex_runtime_switch.py:138-144:
+		// shows openai_runtime and checks codex CLI availability/version.
+		codexBin := "codex"
+		if s.cfg != nil && s.cfg.Raw != nil {
+			if b := strings.TrimSpace(s.cfg.Raw["model.codex_bin"]); b != "" {
+				codexBin = b
+			}
+		}
+		codexStatus := "not available — install with `npm i -g @openai/codex`"
+		if ok, ver := checkCodexBinaryVersion(codexBin); ok {
+			codexStatus = "OK " + ver
+		}
+		s.show(ctx, fmt.Sprintf("✓ openai_runtime: %s\ncodex CLI: %s", cur, codexStatus))
 		return nil
 	}
 	target := ""
@@ -1076,6 +1089,23 @@ func (s *state) cmdCodexRuntime(ctx sdk.Context, args string) error {
 	}
 	s.show(ctx, msg)
 	return nil
+}
+
+// checkCodexBinaryVersion mirrors upstream agent/transports/codex_app_server.py:359-381:
+// runs `<codexBin> --version` and extracts the semver triple.
+var codexSemverRe = regexp.MustCompile(`(\d+\.\d+\.\d+)`)
+
+func checkCodexBinaryVersion(codexBin string) (bool, string) {
+	cctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(cctx, codexBin, "--version").CombinedOutput()
+	if err != nil {
+		return false, ""
+	}
+	if m := codexSemverRe.FindStringSubmatch(string(out)); len(m) == 2 {
+		return true, m[1]
+	}
+	return false, ""
 }
 
 // ── /pet & /hatch (/generate-pet) ─────────────────────────────────────────────

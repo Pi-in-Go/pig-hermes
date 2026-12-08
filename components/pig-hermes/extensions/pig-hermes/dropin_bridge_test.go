@@ -367,6 +367,9 @@ Run the deployment checklist.
 			if srv.Config.Type != "stdio" || srv.Config.Command != wantCmd {
 				t.Fatalf("unexpected portable_mcp config: %+v (want command %q)", srv.Config, wantCmd)
 			}
+			if srv.Config.InheritEnv == nil || *srv.Config.InheritEnv {
+				t.Fatalf("expected InheritEnv=false for portable stdio MCP server, got %v", srv.Config.InheritEnv)
+			}
 			if len(srv.Config.Args) != 2 || !strings.Contains(srv.Config.Args[1], "agent-plugin-portable_plug-") {
 				t.Fatalf("expected expanded PLUGIN_DATA arg in portable_mcp, got %+v", srv.Config.Args)
 			}

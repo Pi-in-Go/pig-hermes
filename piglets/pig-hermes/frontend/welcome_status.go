@@ -596,7 +596,11 @@ func renderUpstreamSessionPanel(
 			if i < len(rightCol) {
 				rStr = rightCol[i]
 			}
-			inner = append(inner, padOrClipVisible(lStr, leftW)+gap+padOrClipVisible(rStr, rightW))
+			// Upstream Ink renders `⚔` (U+2694) as width 2 while tui.VisibleWidth
+			// measures it as width 1; reduce leftW by its count so the right column
+			// aligns identically with upstream on the Ares skin.
+			adjLeftW := leftW - strings.Count(stripANSI(lStr), "⚔")
+			inner = append(inner, padOrClipVisible(lStr, adjLeftW)+gap+padOrClipVisible(rStr, rightW))
 		}
 	} else {
 		for _, rStr := range rightCol {
@@ -616,7 +620,8 @@ func renderUpstreamSessionPanel(
 	box := make([]string, 0, len(inner)+2)
 	box = append(box, borderTop)
 	for _, row := range inner {
-		box = append(box, " "+fg(bronzeEdge, "│")+"  "+padOrClipVisible(row, contentW)+"  "+fg(bronzeEdge, "│"))
+		rowW := contentW - strings.Count(stripANSI(row), "⚔")
+		box = append(box, " "+fg(bronzeEdge, "│")+"  "+padOrClipVisible(row, rowW)+"  "+fg(bronzeEdge, "│"))
 	}
 	box = append(box, borderBot)
 	return box

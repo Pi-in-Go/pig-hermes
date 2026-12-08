@@ -2659,6 +2659,12 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		if len(nativeOverlayLines) == rows {
 			out = append([]string(nil), nativeOverlayLines...)
 		} else {
+			// Upstream ui-tui/src/app/App.tsx renders modal overlays (like ModelPicker)
+			// in place of the bottom dock (StatusRule + Composer), so clear the bottom
+			// dock row before compositing to avoid bleeding the status rule's cwd tail.
+			if len(out) > 0 {
+				out[len(out)-1] = ""
+			}
 			compositeLeftOverlay(out, nativeOverlayLines, width)
 		}
 	}
@@ -3503,7 +3509,17 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 	// to ` ·  ▸ <firstLine> — <N> chars`.
 	const systemCollapseChars = 400
 	fullText := strings.TrimSpace(strings.Join(bodyLines, "\n"))
-	if len([]rune(fullText)) > systemCollapseChars {
+	// Match JavaScript UTF-16 `.length` (ui-tui/src/components/messageLine.tsx:201)
+	// so non-BMP emoji like 🎭 (U+1F3AD) count as 2 code units.
+	utf16Len := 0
+	for _, r := range fullText {
+		if r > 0xFFFF {
+			utf16Len += 2
+		} else {
+			utf16Len++
+		}
+	}
+	if utf16Len > systemCollapseChars {
 		firstLine := strings.TrimSpace(bodyLines[0])
 		if r := []rune(firstLine); len(r) > 120 {
 			firstLine = string(r[:120])
@@ -3511,7 +3527,7 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 		if firstLine == "" {
 			firstLine = "System message"
 		}
-		summary := fmt.Sprintf("%s — %s chars", firstLine, fmtCommaInt(len([]rune(fullText))))
+		summary := fmt.Sprintf("%s — %s chars", firstLine, fmtCommaInt(utf16Len))
 		return []string{" " + fg(p.muted, "·") + "  " + fg(p.accent, "▸ ") + fg(p.muted, truncatePlain(summary, max(10, bodyW-2)))}, true
 	}
 	var out []string
@@ -3570,7 +3586,14 @@ func wrapPreserveSpaces(s string, maxW int) []string {
 		}
 		if breakIdx > 0 {
 			lines = append(lines, strings.TrimRight(string(runes[:breakIdx]), " "))
-			rest = strings.TrimLeft(string(runes[breakIdx+1:]), " ")
+			// Mirror Ink/wrap-ansi: when the space falls on the exact maxW boundary
+			// (breakIdx+1 == limitIdx), wrap-ansi keeps 1 leading space on the next line.
+			next := string(runes[breakIdx+1:])
+			if breakIdx+1 == limitIdx {
+				rest = " " + strings.TrimLeft(next, " ")
+			} else {
+				rest = strings.TrimLeft(next, " ")
+			}
 		} else {
 			if limitIdx <= 0 {
 				limitIdx = 1

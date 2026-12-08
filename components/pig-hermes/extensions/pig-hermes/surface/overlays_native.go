@@ -335,6 +335,7 @@ type upstreamProviderCatalogEntry struct {
 	Slug     string
 	Name     string
 	AuthType string // "api_key" | "oauth_device_code" | "oauth_external" | "oauth_minimax" | "aws_sdk" | "vertex"
+	KeyEnv   string
 	Aliases  []string
 }
 
@@ -385,12 +386,12 @@ var upstreamProviderCatalog = []upstreamProviderCatalogEntry{
 	{Slug: "alibaba-coding-plan-cn", Name: "Alibaba Cloud (Coding Plan, China)", AuthType: "api_key"},
 	{Slug: "commandcode", Name: "CommandCode", AuthType: "api_key"},
 	{Slug: "commandcode-anthropic", Name: "CommandCode (Anthropic)", AuthType: "api_key"},
-	{Slug: "custom", Name: "custom", AuthType: "api_key"},
-	{Slug: "deepinfra", Name: "DeepInfra", AuthType: "api_key"},
-	{Slug: "meta-ai", Name: "Meta Model API", AuthType: "api_key"},
-	{Slug: "nebius-token-factory", Name: "Nebius Token Factory", AuthType: "api_key", Aliases: []string{"nebius"}},
-	{Slug: "router", Name: "Ramp Router", AuthType: "api_key"},
-	{Slug: "upstage", Name: "Upstage Solar", AuthType: "api_key"},
+	{Slug: "custom", Name: "Custom endpoint", AuthType: "api_key"},
+	{Slug: "deepinfra", Name: "DeepInfra", AuthType: "api_key", KeyEnv: "DEEPINFRA_API_KEY"},
+	{Slug: "meta-ai", Name: "Meta Model API", AuthType: "api_key", KeyEnv: "META_API_KEY"},
+	{Slug: "nebius-token-factory", Name: "Nebius Token Factory", AuthType: "api_key", KeyEnv: "NEBIUS_API_KEY", Aliases: []string{"nebius"}},
+	{Slug: "router", Name: "Ramp Router", AuthType: "api_key", KeyEnv: "ROUTER_API_KEY"},
+	{Slug: "upstage", Name: "Upstage Solar", AuthType: "api_key", KeyEnv: "UPSTAGE_API_KEY"},
 }
 
 type modelPickerProviderRow struct {
@@ -725,6 +726,14 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 				return alias, ms
 			}
 		}
+		// Upstream hermes_cli/inventory.py:1012-1023 maps custom/non-canonical
+		// OpenAI-compatible endpoints (like "stub") onto the canonical "custom"
+		// ("Custom endpoint") row when it is the active provider.
+		if entry.Slug == "custom" && curProvLower != "" && !usedProvKeys[curProvLower] {
+			if ms, ok := byProv[curProvLower]; ok && len(ms) > 0 {
+				return curProvLower, ms
+			}
+		}
 		return "", nil
 	}
 
@@ -749,6 +758,14 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 		if !isCur && curProvLower != "" && (curProvLower == entry.Slug || curProvLower == regKey) {
 			isCur = true
 		}
+		warning := ""
+		if !authenticated {
+			// Upstream hermes_cli/inventory.py:844-845: unconfigured api_key providers
+			// surface `paste <KEY_ENV> to activate`; others surface setup guidance.
+			if entry.AuthType == "api_key" && entry.KeyEnv != "" {
+				warning = fmt.Sprintf("paste %s to activate", entry.KeyEnv)
+			}
+		}
 		catalogRows = append(catalogRows, modelPickerProviderRow{
 			Slug:          entry.Slug,
 			Name:          entry.Name,
@@ -756,6 +773,7 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 			Authenticated: authenticated,
 			IsCurrent:     isCur,
 			TotalModels:   len(modelIDs),
+			Warning:       warning,
 			Models:        modelIDs,
 			RawModels:     ms,
 			RegistrySlug:  regKey,
@@ -801,12 +819,11 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 	all = append(all, catalogRows...)
 	all = append(all, authExtra...)
 
-	// Start at index 0 (Nous Portal) when the current provider is outside the
-	// first visible page (12 rows) of upstream's canonical catalog so step 1/3
-	// opens at the top of the provider list matching upstream's default view.
+	// Upstream ui-tui/src/components/modelPicker.tsx:167-172:
+	// setProviderIdx(Math.max(0, next.findIndex(p => p.is_current))).
 	initialIdx := 0
 	for i, r := range all {
-		if r.IsCurrent && i < 12 {
+		if r.IsCurrent {
 			initialIdx = i
 			break
 		}
