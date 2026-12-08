@@ -1573,25 +1573,29 @@ func (s *state) cmdStatusbar(ctx sdk.Context, args string) error {
 			pos = "top"
 		}
 	}
+	// Upstream ui-tui/src/app/slash/commands/core.ts:785-805:
+	// only "", "toggle", "on", "top", "off", "bottom" are valid; anything else prints usage.
 	switch arg {
-	case "on", "show", "enable", "true", "1", "top":
+	case "on", "top":
 		hidden = false
 		pos = "top"
 	case "bottom":
 		hidden = false
 		pos = "bottom"
-	case "off", "hide", "disable", "false", "0":
+	case "off":
 		hidden = true
 		pos = "off"
-	case "status":
-		// inspect only
-	default:
+	case "", "toggle":
 		hidden = !hidden
 		if hidden {
 			pos = "off"
 		} else {
 			pos = "top"
 		}
+	default:
+		s.mu.Unlock()
+		s.show(ctx, "usage: /statusbar [on|off|top|bottom|toggle]")
+		return nil
 	}
 	s.statusbarHidden = hidden
 	s.statusbarPosition = pos

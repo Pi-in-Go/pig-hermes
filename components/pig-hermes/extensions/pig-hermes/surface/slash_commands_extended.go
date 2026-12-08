@@ -1224,7 +1224,17 @@ func (s *state) cmdBattery(ctx sdk.Context, args string) error {
 		if cur {
 			st = "on"
 		}
-		s.show(ctx, fmt.Sprintf("Battery indicator: %s — %s", st, reading.format()))
+		// Upstream ui-tui/src/app/slash/commands/core.ts:817-830 + locales:
+		// `battery indicator <on|off> — currently <⚡|🔋> <pct>%`
+		if reading.available && reading.pct >= 0 {
+			glyph := "🔋"
+			if reading.charging {
+				glyph = "⚡"
+			}
+			s.show(ctx, fmt.Sprintf("battery indicator %s — currently %s %d%%", st, glyph, reading.pct))
+		} else {
+			s.show(ctx, fmt.Sprintf("battery indicator %s — no battery detected", st))
+		}
 		return nil
 	case "on", "true", "yes":
 		cur = true
@@ -1336,18 +1346,37 @@ func (s *state) cmdFooter(ctx sdk.Context, args string) error {
 	return nil
 }
 
-func (s *state) cmdVerbose(ctx sdk.Context, _ string) error {
+func (s *state) cmdVerbose(ctx sdk.Context, args string) error {
+	// Upstream ui-tui/src/app/slash/commands/session.ts:810-819 +
+	// tui_gateway/methods_config_set.py:297-311: accepts "", "cycle", or one of
+	// off|new|all|verbose; any other value returns `error: invalid_params`.
 	modes := []string{"off", "new", "all", "verbose"}
+	arg := strings.ToLower(strings.TrimSpace(args))
 	s.mu.Lock()
 	cur := s.toolProgressMode
 	if cur == "" {
 		cur = "all"
 	}
-	next := "all"
-	for i, m := range modes {
-		if m == cur {
-			next = modes[(i+1)%len(modes)]
-			break
+	next := ""
+	if arg == "" || arg == "cycle" {
+		next = "all"
+		for i, m := range modes {
+			if m == cur {
+				next = modes[(i+1)%len(modes)]
+				break
+			}
+		}
+	} else {
+		for _, m := range modes {
+			if m == arg {
+				next = m
+				break
+			}
+		}
+		if next == "" {
+			s.mu.Unlock()
+			s.show(ctx, "error: invalid_params")
+			return nil
 		}
 	}
 	s.toolProgressMode = next
@@ -1624,7 +1653,8 @@ func (s *state) cmdHistory(ctx sdk.Context, _ string) error {
 }
 
 func (s *state) cmdVersion(ctx sdk.Context, _ string) error {
-	s.show(ctx, "PiG-Hermes 2026.9.24 (Hermes Agent parity)")
+	// Upstream gateway/slash_commands.py:620-622: `<Brand> <Ver> · stable · local`.
+	s.show(ctx, "PiG-Hermes v2026.9.24 (2026-09-24) · stable · local")
 	return nil
 }
 
@@ -1665,10 +1695,12 @@ func (s *state) cmdEgress(ctx sdk.Context, _ string) error {
 }
 
 func (s *state) cmdReload(ctx sdk.Context, _ string) error {
+	// Upstream ui-tui/src/app/slash/commands/ops.ts:171-186:
+	// reloads ~/.hermes/.env and prints `reloaded .env (1 var updated)` / `(N vars updated)`.
 	envPath := filepath.Join(s.paths.Home, ".env")
 	raw, err := os.ReadFile(envPath)
 	if err != nil {
-		s.show(ctx, fmt.Sprintf("No .env file found at %s", envPath))
+		s.show(ctx, "reloaded .env (0 vars updated)")
 		return nil
 	}
 	loaded := 0
@@ -1683,12 +1715,54 @@ func (s *state) cmdReload(ctx sdk.Context, _ string) error {
 		}
 		k = strings.TrimSpace(k)
 		v = strings.Trim(strings.TrimSpace(v), `"'`)
-		if k != "" {
+		if k != "" && os.Getenv(k) != v {
 			_ = os.Setenv(k, v)
 			loaded++
 		}
 	}
-	s.show(ctx, fmt.Sprintf("Reloaded %d environment variable(s) from %s.", loaded, envPath))
+	if loaded == 1 {
+		s.show(ctx, "reloaded .env (1 var updated)")
+	} else {
+		s.show(ctx, fmt.Sprintf("reloaded .env (%d vars updated)", loaded))
+	}
+	return nil
+}
+
+func (s *state) cmdDebug(ctx sdk.Context, args string) error {
+	// Upstream gateway/slash_commands.py:1299-1328 + hermes_cli/debug.py:141-147 + locales/en.yaml:175:
+	// bare `/debug` shows the privacy notice in the pager overlay without uploading anything.
+	words := strings.Fields(strings.ToLower(strings.TrimSpace(args)))
+	wantsLocal := false
+	for _, w := range words {
+		if w == "local" {
+			wantsLocal = true
+		}
+	}
+	if wantsLocal {
+		lines := []string{
+			"PiG-Hermes Local Debug Summary",
+			fmt.Sprintf("Profile: %s", s.paths.ProfileName),
+			fmt.Sprintf("Home: %s", paths.DisplayHermesHome(s.paths.Home)),
+			fmt.Sprintf("Model: %s", nonEmptyOr(safeContextModel(ctx), s.cfg.Model)),
+			fmt.Sprintf("Toolset: %s", s.toolset),
+			fmt.Sprintf("Skin: %s", s.skin),
+		}
+		if safeHasUI(ctx) && openHermesPagerOverlay(ctx, "Debug", lines, 26, 0) {
+			return nil
+		}
+		s.show(ctx, strings.Join(lines, "\n"))
+		return nil
+	}
+	lines := []string{
+		"⚠️ **Privacy notice:** This uploads an allowlisted debug summary (versions, platform and toolset names, config key names, error counts) to a public paste service. It contains no log lines or message text; full logs go only to private storage via `hermes debug share --nous` from the CLI.",
+		"Pastes auto-delete after 6 hours (dpaste.com fallback pastes: kept for 1 day, cannot be deleted).",
+		"",
+		"Nothing was uploaded. Send `/debug upload` to upload the summary report, or `/debug local` to view it here.",
+	}
+	if safeHasUI(ctx) && openHermesPagerOverlay(ctx, "Debug", lines, 26, 0) {
+		return nil
+	}
+	s.show(ctx, strings.Join(lines, "\n"))
 	return nil
 }
 
@@ -1775,9 +1849,12 @@ func (s *state) cmdInsights(ctx sdk.Context, args string) error {
 	}
 	lines := []string{
 		fmt.Sprintf("📊 **Hermes Insights** — Last %d days", days),
+		"",
 		fmt.Sprintf("**Sessions:** 1 | **Messages:** %d | **Tool calls:** %d", turns*2, toolCalls),
 		fmt.Sprintf("**Tokens:** %d (in: %d / out: %d)", totalTok, inTok, outTok),
+		"",
 		costLine,
+		"",
 		fmt.Sprintf("**📅 Busiest:** %ss (1 sessions), %d%s (1 sessions)", dayName, h12, ampm),
 		"**Active days:** 1",
 	}

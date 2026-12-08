@@ -832,8 +832,15 @@ func openHermesModelPickerOverlay(ctx sdk.Context, available []map[string]any, c
 		return nil, false
 	}
 	if m, ok := raw.(map[string]any); ok {
+		if dismissed, _ := m["dismissed"].(bool); dismissed {
+			no := false
+			_ = ctx.SendMessage(statusMessageType, "HERMES:SLASH_ECHO_ONLY", true, sdk.SendMessageOptions{TriggerTurn: &no})
+			return nil, false
+		}
 		return m, true
 	}
+	no := false
+	_ = ctx.SendMessage(statusMessageType, "HERMES:SLASH_ECHO_ONLY", true, sdk.SendMessageOptions{TriggerTurn: &no})
 	return nil, false
 }
 

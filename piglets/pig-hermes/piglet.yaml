@@ -34,12 +34,15 @@ strip:
     - /clone
     - /compact
     - /copy
+    - /debug
     - /export
     - /fork
     - /hotkeys
     - /import
     - /model
     - /piglet
+    - /reload
+    - /resume
     - /scoped-models
     - /share
 slots:

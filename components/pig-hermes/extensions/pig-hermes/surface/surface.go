@@ -352,6 +352,17 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 		st.syncTodoDockWidget(ctx)
 		return nil, nil
 	})
+	// Register a plain-text MessageRenderer for `hermes-surface` so PiG's stock
+	// CustomMessageComponent does not run Markdown rendering (stripping `**`/`\``)
+	// or pre-wrap lines before the Hermes frontend formats them.
+	ext.MessageRenderer(statusMessageType, func(_ sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, _ int) ([]string, error) {
+		content, _ := message["content"].(string)
+		out := []string{"[" + statusMessageType + "]"}
+		if content != "" {
+			out = append(out, strings.Split(content, "\n")...)
+		}
+		return out, nil
+	})
 	ext.ToolRenderer(st.toolRendererResolver)
 }
 
@@ -594,6 +605,10 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Handler:     st.cmdContext,
 	})
 
+	ext.RegisterCommand("resume", sdk.CommandOptions{
+		Description: "Resume a previously-named session (usage: /resume [name])",
+		Handler:     st.cmdSessions,
+	})
 	ext.RegisterCommand("sessions", sdk.CommandOptions{
 		Description: "List or search recent PiG and upstream Hermes sessions",
 		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
@@ -1066,6 +1081,14 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 		Description: "Force a full UI repaint (recovers from terminal drift)",
 		Handler:     st.cmdRedraw,
 	})
+	ext.RegisterCommand("reload", sdk.CommandOptions{
+		Description: "Reload .env variables into the running session",
+		Handler:     st.cmdReload,
+	})
+	ext.RegisterCommand("debug", sdk.CommandOptions{
+		Description: "Debug report privacy notice and local diagnostic bundle (/debug [upload|local])",
+		Handler:     st.cmdDebug,
+	})
 	ext.RegisterCommand("history", sdk.CommandOptions{
 		Description: "Show conversation history",
 		Handler:     st.cmdHistory,
@@ -1407,91 +1430,135 @@ func (s *state) cmdHelp(ctx sdk.Context, _ string) error {
 		}
 		skillsCount++
 	}
+	// Upstream tui_gateway/command_discovery.py:141-155 + hermes_cli/commands.py:
+	// full categorized command catalog + skill count footer + TUI + Hotkeys.
 	sections := []helpSection{
 		{
 			title: "Session",
 			rows: [][2]string{
-				{"/new [name]", "Start a new session (fresh session ID + history)"},
+				{"/new", "Start a new session (fresh session ID + history) (usage: /new [name])"},
 				{"/clear", "Clear screen and start a new session"},
 				{"/redraw", "Force a full UI repaint (recovers from terminal drift)"},
 				{"/history", "Show conversation history"},
-				{"/save <json|md|html> [filename] [redact]", "Export the current conversation (bare /save shows usage)"},
+				{"/save", "Export the current conversation (bare /save shows usage) (usage: /save <json|md|html> [filename] [redact])"},
 				{"/retry", "Retry the last message (resend to agent)"},
-				{"/undo [N]", "Back up N user turns and re-prompt (default 1)"},
-				{"/rewind [N | fork N]", "Rewind to an earlier prompt to edit & resend it, or fork from there (Esc Esc)"},
-				{"/title [name]", "Set a title for the current session"},
-				{"/branch [--here] [name]", "Branch the current session"},
-				{"/worktree [new|list|prune]", "Show, list, create, or prune isolated git worktrees"},
-				{"/compress [here [N] | --preview]", "Compress conversation context"},
-				{"/rollback [number] [--all]", "List or restore filesystem checkpoints"},
-				{"/snapshot [create|restore|prune]", "Create or restore state snapshots of Hermes config/state"},
+				{"/prompt", "Compose your next prompt in $EDITOR (markdown), then send it (usage: /prompt [initial text])"},
+				{"/undo", "Back up N user turns and re-prompt (default 1) (usage: /undo [N])"},
+				{"/rewind", "Rewind to an earlier prompt to edit & resend it, or fork from there (Esc Esc) (usage: /rewind [N | fork N])"},
+				{"/title", "Set a title for the current session (usage: /title [name])"},
+				{"/handoff", "Hand off this session to a messaging platform (Telegram, Discord, etc.) (usage: /handoff <platform>)"},
+				{"/branch", "Branch the current session (new thread on Discord/Telegram/Slack/Matrix; --here stays here) (usage: /branch [--here] [name])"},
+				{"/worktree", "Show, list, create, or prune isolated git worktrees (usage: /worktree [new [name]|list|prune [--dry-run]])"},
+				{"/compress", "Compress conversation context (add 'here [N]' to keep recent N turns; --preview shows what would happen) (usage: /compress [here [N] | focus topic | --preview|--dry-run])"},
+				{"/rollback", "List or restore filesystem checkpoints (restores keep your hand-edits; --all overrides) (usage: /rollback [number] [--all])"},
+				{"/snapshot", "Create or restore state snapshots of Hermes config/state (usage: /snapshot [create|restore <id>|prune])"},
 				{"/stop", "Kill all running background processes"},
-				{"/bg <prompt>", "Run a prompt in a separate background session"},
-				{"/btw <question>", "Ask a side question about the current conversation without interrupting it"},
+				{"/bg", "Run a prompt in a separate background session (usage: /bg <prompt>)"},
+				{"/btw", "Ask a side question about the current conversation without interrupting it (usage: /btw <question>)"},
 				{"/agents", "Show active agents and running tasks"},
-				{"/journey [list|delete|edit]", "Open the learning journey timeline"},
-				{"/queue [<prompt>|list|clear]", "Queue a prompt for the next turn"},
-				{"/steer <prompt>", "Inject a message after the next tool call without interrupting"},
-				{"/goal [text|show|pause|clear]", "Set a standing goal Hermes works on across turns until achieved"},
-				{"/heartbeat [every|status|clear]", "Set a recurring prompt that re-enters this session when idle"},
-				{"/loop [interval] <prompt>", "Re-run a prompt on a recurring interval in this session"},
+				{"/journey", "Open the learning journey timeline (usage: /journey [list|delete <id>|edit <id>])"},
+				{"/queue", "Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (usage: /queue [<prompt>|list|edit N <prompt>|rm N|move A B|clear])"},
+				{"/steer", "Inject a message after the next tool call without interrupting (usage: /steer <prompt>)"},
+				{"/goal", "Set a standing goal Hermes works on across turns until achieved (usage: /goal [text | -- <text> | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait])"},
+				{"/heartbeat", "Set a recurring prompt that re-enters this session when idle (usage: /heartbeat [every <interval> <prompt> | status | pause | resume | clear])"},
+				{"/refine", "Review this conversation now and save lessons to memory/skills (usage: /refine [focus instructions])"},
+				{"/review", "Spawn an independent subagent to review the work just discussed (PR, code, docs) (usage: /review [review instructions])"},
+				{"/loop", "Re-run a prompt on a recurring interval in this session (usage: /loop [interval] <prompt> [--times N] [--until <condition>] | status | pause | resume | stop)"},
+				{"/plan", "Write a markdown implementation plan to .hermes/plans/ without executing anything (usage: /plan [task])"},
+				{"/moa", "Run one prompt through the default Mixture of Agents preset, then restore your model (usage: /moa <prompt>)"},
+				{"/subgoal", "Add or manage extra criteria on the active goal (usage: /subgoal [text | remove N | clear])"},
 				{"/status", "Show session, model, token, and context info"},
-				{"/context [all]", "Show detailed context window view"},
+				{"/egress", "Show Docker egress proxy status (usage: /egress [status])"},
+				{"/context", "Show detailed context window view with usage gauge, category breakdown, compression stats, and throughput (usage: /context [all])"},
+				{"/resume", "Resume a previously-named session (usage: /resume [name])"},
 				{"/sessions", "Browse and resume previous sessions"},
 			},
 		},
 		{
 			title: "Configuration",
 			rows: [][2]string{
+				{"/export", "Export a profile (config, skills, theme) to a shareable archive (usage: /export [profile] [-o output.tar.gz])"},
+				{"/import", "Import a shared profile archive as a new profile (usage: /import <archive.tar.gz> [--name <name>])"},
 				{"/config", "Show current configuration"},
-				{"/model [model|reset]", "Switch model (session-scoped; --global to persist)"},
-				{"/codex-runtime [auto|codex_app_server]", "Toggle codex app-server runtime for OpenAI/Codex models"},
-				{"/personality [name]", "Set a predefined personality"},
+				{"/model", "Switch model (session-scoped; --global to persist) (usage: /model [model|reset] [--provider name] [--reasoning level] [--global|--session] [--refresh])"},
+				{"/codex-runtime", "Toggle codex app-server runtime for OpenAI/Codex models (usage: /codex-runtime [auto|codex_app_server])"},
+				{"/personality", "Set a predefined personality (usage: /personality [name])"},
 				{"/statusbar", "Toggle the context/model status bar"},
-				{"/battery [on|off|status]", "Toggle a color-coded battery indicator in the status bar"},
-				{"/timestamps [on|off|status]", "Toggle [HH:MM] timestamps on messages and /history"},
+				{"/battery", "Toggle a color-coded battery indicator in the status bar (usage: /battery [on|off|status])"},
+				{"/timestamps", "Toggle [HH:MM] timestamps on messages and /history (usage: /timestamps [on|off|status])"},
 				{"/verbose", "Cycle tool progress display: off -> new -> all -> verbose"},
-				{"/focus [on|off|status]", "Toggle focus view — show only your prompt and the final response"},
-				{"/footer [on|off|status]", "Toggle gateway runtime-metadata footer on final replies"},
+				{"/focus", "Toggle focus view — show only your prompt and the final response (usage: /focus [on|off|status])"},
+				{"/footer", "Toggle gateway runtime-metadata footer on final replies (usage: /footer [on|off|status])"},
 				{"/yolo", "Toggle YOLO mode (skip all dangerous command approvals)"},
-				{"/approvals [manual|smart|off]", "Show or set the persistent dangerous-command approval mode"},
-				{"/reasoning [level|show|hide]", "Manage reasoning effort and display"},
-				{"/fast [normal|fast|ultrafast|status]", "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode"},
-				{"/skin [name]", "Show or change the display skin/theme"},
-				{"/indicator [kaomoji|emoji|unicode|ascii]", "Pick the TUI busy-indicator style"},
-				{"/voice [on|off|tts|status]", "Toggle voice mode"},
-				{"/busy [queue|steer|interrupt|status]", "Control how messages behave while Hermes is working"},
-				{"/autoprune [on|off|later|status]", "Turn automatic pruning of old sessions on or off"},
-			},
-		},
-		{
-			title: "Tools & Skills",
-			rows: [][2]string{
-				{"/tools [list|disable|enable]", "Manage tools: /tools [list|disable|enable] [name...]"},
-				{"/toolsets", "List available toolsets"},
-				{"/skills", "Search, install, inspect, or manage skills"},
-				{"/memory [show|add|clear]", "Review pending memory writes / toggle the approval gate"},
-				{"/bundles", "List skill bundles (aliases /<name> for multiple skills)"},
-				{"/cron [subcommand]", "Manage scheduled tasks"},
-				{"/reload", "Reload .env variables into the running session"},
-				{"/reload-skills", "Re-scan ~/.hermes/skills/ for newly installed or removed skills"},
-				{"/browser [connect|disconnect|status]", "Connect browser tools to your live Chromium-family browser via CDP"},
-				{"/plugins", "List installed plugins and their status"},
+				{"/approvals", "Show or set the persistent dangerous-command approval mode (usage: /approvals [manual|smart|off])"},
+				{"/reasoning", "Manage reasoning effort and display (usage: /reasoning [level|show|hide|full|clamp] [--global])"},
+				{"/fast", "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (normal/fast/auto/cold/ultrafast) (usage: /fast [normal|fast|auto|cold|ultrafast|status] [--global])"},
+				{"/skin", "Show or change the display skin/theme (usage: /skin [name])"},
+				{"/indicator", "Pick the TUI busy-indicator style (usage: /indicator [ascii|emoji|kaomoji|unicode])"},
+				{"/voice", "Toggle voice mode (usage: /voice [on|off|tts|status])"},
+				{"/wake", "Toggle the 'Hey Hermes' wake word listener (usage: /wake [on|off|status])"},
+				{"/busy", "Control how messages behave while Hermes is working (usage: /busy [queue|steer|interrupt|status])"},
+				{"/autoprune", "Turn automatic pruning of old sessions on or off (usage: /autoprune [on|off|later|status])"},
 			},
 		},
 		{
 			title: "Info",
 			rows: [][2]string{
-				{"/help [skills|<filter>]", "Show available commands (/help skills lists skill commands, /help <text> filters)"},
-				{"/usage", "Show token usage and rate limits"},
-				{"/insights [days]", "Show usage insights and analytics"},
-				{"/platforms", "Show gateway/messaging platform status"},
-				{"/diff [staged|all|session] [--stat]", "Show git changes in the working directory"},
-				{"/copy [number]", "Copy the last assistant response to clipboard"},
-				{"/version", "Show Hermes Agent version"},
 				{"/whoami", "Show your slash command access (admin / user)"},
 				{"/profile", "Show active profile name and home directory"},
-				{"/quit [--delete]", "Exit the CLI (use --delete to also remove session history)"},
+				{"/diff", "Show git changes in the working directory (usage: /diff [staged|all|session] [--stat] [path...])"},
+				{"/help", "Show available commands (/help skills lists skill commands, /help <text> filters) (usage: /help [skills|<filter>])"},
+				{"/palette", "Open the fuzzy command palette (also Ctrl+P)"},
+				{"/usage", "Show token usage and rate limits; `reset` redeems a banked Codex limit reset (usage: /usage [reset [--force]])"},
+				{"/subscription", "View your Nous plan and change it in the browser"},
+				{"/login", "Sign in with a Nous account (keeps your connectors)"},
+				{"/topup", "Show your Nous balance and manage billing on the portal"},
+				{"/insights", "Show usage insights and analytics (usage: /insights [days])"},
+				{"/platforms", "Show gateway/messaging platform status"},
+				{"/copy", "Copy the last assistant response to clipboard (usage: /copy [number])"},
+				{"/paste", "Attach clipboard image from your clipboard"},
+				{"/image", "Attach a local image file for your next prompt (usage: /image <path>)"},
+				{"/update", "Update Hermes Agent to the latest version"},
+				{"/version", "Show Hermes Agent version"},
+				{"/debug", "Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links (usage: /debug [upload|nous upload|local])"},
+			},
+		},
+		{
+			title: "Tools & Skills",
+			rows: [][2]string{
+				{"/tools", "Manage tools: /tools [list|disable|enable] [name...] (usage: /tools [list|disable|enable] [name...])"},
+				{"/toolsets", "List available toolsets"},
+				{"/skills", "Search, install, inspect, or manage skills"},
+				{"/memory", "Review pending memory writes / toggle the approval gate (usage: /memory [pending|approve|reject|approval] [id|on|off])"},
+				{"/bundles", "List skill bundles (aliases /<name> for multiple skills)"},
+				{"/pet", "Toggle or adopt a petdex mascot (/pet, /pet list, /pet <slug>) (usage: /pet [toggle|list|scale <n>|<slug>])"},
+				{"/hatch", "Generate a new petdex pet from a description (usage: /hatch [description])"},
+				{"/learn", "Learn a reusable skill from anything you describe (dirs, URLs, this chat, notes) (usage: /learn <what to learn from>)"},
+				{"/init", "Generate or update AGENTS.md project instructions from a repo scan (usage: /init [notes])"},
+				{"/cron", "Manage scheduled tasks (usage: /cron [subcommand])"},
+				{"/suggestions", "Review suggested automations (accept/dismiss) (usage: /suggestions [accept|dismiss N | catalog])"},
+				{"/blueprint", "Set up an automation from a blueprint template (usage: /blueprint [name] [slot=value ...])"},
+				{"/curator", "Background skill maintenance (status, run, pin, archive, list-archived) (usage: /curator [subcommand])"},
+				{"/kanban", "Multi-profile collaboration board (tasks, links, comments) (usage: /kanban [subcommand])"},
+				{"/reload", "Reload .env variables into the running session"},
+				{"/reload-mcp", "Reload MCP servers from config"},
+				{"/reload-skills", "Re-scan ~/.hermes/skills/ for newly installed or removed skills"},
+				{"/browser", "Connect browser tools to your live Chromium-family browser via CDP (usage: /browser [connect|disconnect|status])"},
+				{"/plugins", "List installed plugins and their status (usage: /plugins [update|auto-update [on|off]])"},
+			},
+		},
+		{
+			title: "Exit",
+			rows: [][2]string{
+				{"/quit", "Exit the CLI (use --delete to also remove session history) (usage: /quit [--delete])"},
+			},
+		},
+		{
+			title: "TUI",
+			rows: [][2]string{
+				{"/density", "Toggle compact display mode"},
+				{"/logs", "Show recent gateway log lines"},
+				{"/mouse", "Set mouse tracking preset [on|off|toggle|wheel|buttons|all]"},
 			},
 		},
 		{
@@ -1745,21 +1812,24 @@ func (s *state) cmdUsage(ctx sdk.Context, _ string) error {
 	records := ledger.Snapshot()
 	sort.Slice(records, func(i, j int) bool { return records[i].SessionID < records[j].SessionID })
 
+	// Upstream ui-tui/src/app/slash/commands/session.ts:908-916:
+	// before any API call, emit `no API calls yet`.
+	if len(records) == 0 && turns == 0 && inTok == 0 && outTok == 0 {
+		s.show(ctx, "no API calls yet")
+		return nil
+	}
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "Hermes Usage Ledger\n")
 	fmt.Fprintf(&b, "  Totals: %d in / %d out tokens · $%.4f · %d turns · %d tool calls\n",
 		inTok, outTok, cost, turns, toolCalls)
-	if len(records) == 0 {
-		fmt.Fprintf(&b, "  (no session usage recorded yet)")
-	} else {
-		for _, r := range records {
-			role := "session"
-			if r.ParentID != "" {
-				role = "child of " + r.ParentID
-			}
-			fmt.Fprintf(&b, "  - %s (%s, %s): %d in / %d out · $%.4f · %d turns\n",
-				r.SessionID, role, r.Model, r.InputTokens, r.OutputTokens, r.Cost, r.Turns)
+	for _, r := range records {
+		role := "session"
+		if r.ParentID != "" {
+			role = "child of " + r.ParentID
 		}
+		fmt.Fprintf(&b, "  - %s (%s, %s): %d in / %d out · $%.4f · %d turns\n",
+			r.SessionID, role, r.Model, r.InputTokens, r.OutputTokens, r.Cost, r.Turns)
 	}
 	s.show(ctx, strings.TrimRight(b.String(), "\n"))
 	return nil
@@ -2117,6 +2187,8 @@ func (s *state) cmdPersonalitySoul(ctx sdk.Context, trimmed string, fields []str
 }
 
 func (s *state) cmdYolo(ctx sdk.Context, args string) error {
+	// Upstream ui-tui/src/app/slash/commands/session.ts:654-662 ignores arg and
+	// toggles yolo mode; explicit on/off/true/false/1/0 still supported.
 	arg := strings.ToLower(strings.TrimSpace(args))
 	var enabled bool
 	switch arg {
@@ -2126,8 +2198,6 @@ func (s *state) cmdYolo(ctx sdk.Context, args string) error {
 	case "off", "false", "0":
 		f := false
 		enabled = sessions.ToggleSessionYolo(ctx, s.cfg, &f)
-	case "status":
-		enabled = s.cfg.IsYolo()
 	default:
 		enabled = sessions.ToggleSessionYolo(ctx, s.cfg, nil)
 	}
@@ -2253,7 +2323,9 @@ func (s *state) cmdImage(ctx sdk.Context, args string) error {
 	rawPath := strings.TrimSpace(args)
 	if rawPath == "" {
 		// Match upstream ui-tui/src/app/slash/commands/session.ts:253 -> useComposerState.ts:733:
-		// `/image` with no path is a silent no-op.
+		// `/image` with no path echoes `/image` in transcript and performs no attachment.
+		no := false
+		_ = ctx.SendMessage(statusMessageType, "HERMES:SLASH_ECHO_ONLY", true, sdk.SendMessageOptions{TriggerTurn: &no})
 		return nil
 	}
 	path := rawPath

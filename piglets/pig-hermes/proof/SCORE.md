@@ -1,7 +1,7 @@
 # pig-hermes Parity Scoreboard
 
-**Strict identical: 4 / 120**  
-**Identical apart from the name: 73 / 120**
+**Strict identical: 8 / 120**  
+**Identical apart from the name: 89 / 120**
 
 A scenario is *identical apart from the name* when every differing line contains a product name, version, or tagline token and both sides match after deleting those tokens and collapsing runs of spaces on that line alone.
 
@@ -13,7 +13,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `startup_empty_80x24` | (none, empty-dir) | 80x24 | 0 | yes | 0 | yes |  |
 | `startup_home_122x40` | (none, ~) | 122x40 | 4 | no | 0 | yes |  |
 | `startup_home_80x24` | (none, ~) | 80x24 | 0 | yes | 0 | yes |  |
-| `theme_ares` | skin: ares | 122x40 | 12 | no | 8 | no |  |
+| `theme_ares` | skin: ares | 122x40 | 10 | no | 6 | no |  |
 | `theme_mono` | skin: mono | 122x40 | 4 | no | 0 | yes |  |
 | `key_slash_menu` | `/` | 122x40 | 2 | no | 0 | yes |  |
 | `key_slash_scroll` | `/` + 5×Down | 122x40 | 4 | no | 2 | no |  |
@@ -31,18 +31,18 @@ A scenario is *identical apart from the name* when every differing line contains
 | `picker_sessions` | `/sessions` + Enter | 122x40 | 4 | no | 0 | yes |  |
 | `picker_tools` | `/tools` + Enter | 122x40 | 66 | no | 66 | no |  |
 | `picker_approvals` | `/approvals` + Enter | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_help` | `/help` + Enter | 122x40 | 4 | no | 4 | no |  |
-| `cmd_help_scroll` | `/help` + Enter + 10×Down | 122x40 | 4 | no | 4 | no |  |
-| `cmd_help_filter` | `/help model` + Enter | 122x40 | 4 | no | 4 | no |  |
-| `cmd_help_skills` | `/help skills` + Enter | 122x40 | 4 | no | 4 | no |  |
+| `cmd_help` | `/help` + Enter | 122x40 | 0 | yes | 0 | yes |  |
+| `cmd_help_scroll` | `/help` + Enter + 10×Down | 122x40 | 0 | yes | 0 | yes |  |
+| `cmd_help_filter` | `/help model` + Enter | 122x40 | 0 | yes | 0 | yes |  |
+| `cmd_help_skills` | `/help skills` + Enter | 122x40 | 0 | yes | 0 | yes |  |
 | `cmd_status` | `/status` | 122x40 | 34 | no | 32 | no | upstream 70-char local-<sha> session ID widens box vs PiG 36-char UUID |
 | `cmd_context` | `/context` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_config` | `/config` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_version` | `/version` | 122x40 | 6 | no | 2 | no |  |
-| `cmd_profile` | `/profile` | 122x40 | 10 | no | 4 | no |  |
+| `cmd_profile` | `/profile` | 122x40 | 6 | no | 0 | yes |  |
 | `cmd_whoami` | `/whoami` | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_usage` | `/usage` | 122x40 | 64 | no | 64 | no |  |
-| `cmd_insights` | `/insights` | 122x40 | 6 | no | 4 | no |  |
+| `cmd_usage` | `/usage` | 122x40 | 4 | no | 0 | yes |  |
+| `cmd_insights` | `/insights` | 122x40 | 4 | no | 2 | no |  |
 | `cmd_toolsets` | `/toolsets` | 122x40 | 76 | no | 76 | no |  |
 | `cmd_skills` | `/skills` | 122x40 | 2 | no | 0 | yes |  |
 | `cmd_bundles` | `/bundles` | 122x40 | 4 | no | 0 | yes |  |
@@ -70,7 +70,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `cmd_history` | `/history` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_save` | `/save` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_agents` | `/agents` | 122x40 | 0 | yes | 0 | yes |  |
-| `cmd_queue` | `/queue` | 122x40 | 10 | no | 4 | no |  |
+| `cmd_queue` | `/queue` | 122x40 | 6 | no | 0 | yes |  |
 | `cmd_goal` | `/goal` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_subgoal` | `/subgoal` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_heartbeat` | `/heartbeat` | 122x40 | 4 | no | 0 | yes |  |
@@ -87,7 +87,7 @@ A scenario is *identical apart from the name* when every differing line contains
 | `cmd_browser` | `/browser` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_pet` | `/pet` | 122x40 | 6 | no | 2 | no |  |
 | `cmd_egress` | `/egress` | 122x40 | 2 | no | 0 | yes |  |
-| `cmd_debug` | `/debug` | 122x40 | 30 | no | 26 | no |  |
+| `cmd_debug` | `/debug` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_title` | `/title` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_compress_preview` | `/compress --preview` | 122x40 | 6 | no | 0 | yes |  |
 | `cmd_rewind` | `/rewind` | 122x40 | 4 | no | 0 | yes |  |
@@ -97,15 +97,15 @@ A scenario is *identical apart from the name* when every differing line contains
 | `cmd_bg` | `/bg` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_btw` | `/btw` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_steer` | `/steer` | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_moa` | `/moa` | 122x40 | 12 | no | 6 | no |  |
+| `cmd_moa` | `/moa` | 122x40 | 8 | no | 2 | no |  |
 | `cmd_plan` | `/plan` | 122x40 | 60 | no | 60 | no |  |
 | `cmd_copy` | `/copy` | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_image` | `/image` | 122x40 | 8 | no | 4 | no |  |
+| `cmd_image` | `/image` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_export` | `/export` | 122x40 | 20 | no | 16 | no |  |
 | `cmd_import` | `/import` | 122x40 | 10 | no | 4 | no |  |
 | `cmd_handoff` | `/handoff` | 122x40 | 60 | no | 60 | no |  |
-| `cmd_resume` | `/resume` | 122x40 | 20 | no | 16 | no |  |
-| `cmd_reload` | `/reload` | 122x40 | 8 | no | 4 | no |  |
+| `cmd_resume` | `/resume` | 122x40 | 4 | no | 0 | yes |  |
+| `cmd_reload` | `/reload` | 122x40 | 6 | no | 2 | no |  |
 | `cmd_reload_skills` | `/reload-skills` | 122x40 | 4 | no | 0 | yes |  |
 | `startup_git_100x30` | (none, git-repo) | 100x30 | 6 | no | 0 | yes |  |
 | `cmd_diff_closed` | `/diff` + Enter + Esc | 122x40 | 4 | no | 0 | yes |  |
@@ -117,15 +117,15 @@ A scenario is *identical apart from the name* when every differing line contains
 | `cmd_fast_status` | `/fast status` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_approvals_status` | `/approvals status` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_indicator_status` | `/indicator status` | 122x40 | 4 | no | 0 | yes |  |
-| `picker_model_closed` | `/model` + Enter + Esc | 122x40 | 8 | no | 4 | no |  |
+| `picker_model_closed` | `/model` + Enter + Esc | 122x40 | 4 | no | 0 | yes |  |
 | `picker_sessions_closed` | `/sessions` + Enter + Esc | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_battery_status` | `/battery status` | 122x40 | 6 | no | 2 | no |  |
+| `cmd_battery_status` | `/battery status` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_reasoning_status` | `/reasoning status` | 122x40 | 4 | no | 0 | yes |  |
-| `cmd_statusbar_status` | `/statusbar status` | 122x40 | 6 | no | 2 | no |  |
-| `cmd_verbose_status` | `/verbose status` | 122x40 | 6 | no | 2 | no |  |
-| `cmd_yolo_status` | `/yolo status` | 122x40 | 6 | no | 2 | no |  |
+| `cmd_statusbar_status` | `/statusbar status` | 122x40 | 4 | no | 0 | yes |  |
+| `cmd_verbose_status` | `/verbose status` | 122x40 | 4 | no | 0 | yes |  |
+| `cmd_yolo_status` | `/yolo status` | 122x40 | 4 | no | 0 | yes |  |
 | `cmd_autoprune_status` | `/autoprune status` | 122x40 | 10 | no | 4 | no |  |
-| `cmd_queue_list` | `/queue list` | 122x40 | 10 | no | 4 | no |  |
+| `cmd_queue_list` | `/queue list` | 122x40 | 6 | no | 0 | yes |  |
 | `cmd_skin_status` | `/skin status` | 122x40 | 6 | no | 2 | no |  |
 
 ## Intended Differences

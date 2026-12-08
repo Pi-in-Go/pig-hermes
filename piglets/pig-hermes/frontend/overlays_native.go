@@ -196,7 +196,7 @@ func renderFloatBoxSized(inner []string, innerW int, termWidth int, borderHex st
 	if termWidth < 8 {
 		return inner
 	}
-	maxInner := termWidth - 6 // " " + "║ " + innerW + " ║"
+	maxInner := termWidth - 5 // " " + "║ " + innerW + " ║" -> outer box width = termWidth - 1 (121 at 122 cols)
 	if maxInner < 10 {
 		maxInner = 10
 	}
@@ -319,7 +319,7 @@ func renderHermesPagerOverlay(d hermesPagerOverlayData, termWidth, termRows int,
 	if d.Width > 0 && d.Width < contentW {
 		contentW = d.Width
 	}
-	maxContentW := termWidth - 8 // " " + "║  " + contentW + "  ║"
+	maxContentW := termWidth - 7 // " " + "║  " + contentW + "  ║" -> outer box width = termWidth - 1 (121 at 122 cols)
 	if maxContentW < 24 {
 		maxContentW = 24
 	}

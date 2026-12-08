@@ -111,8 +111,8 @@ func (s *state) cmdPersonalityV2(ctx sdk.Context, args string) error {
 		// Upstream gateway/slash_commands_model.py:887-896.
 		current := s.activePersonalityName()
 		var b strings.Builder
-		b.WriteString("🎭 **Available Personalities**\n")
-		b.WriteString("• `none` — No personality overlay (neutral)\n")
+		b.WriteString("🎭 **Available Personalities**\n\n")
+		b.WriteString("• `none` — (no personality overlay)\n")
 		seen := make(map[string]bool, len(builtinPersonalityOrder))
 		for _, name := range builtinPersonalityOrder {
 			if prompt, ok := personalities[name]; ok {
@@ -138,7 +138,7 @@ func (s *state) cmdPersonalityV2(ctx sdk.Context, args string) error {
 			}
 			fmt.Fprintf(&b, "• `%s%s` — %s\n", name, marker, describePersonality(personalities[name], 50))
 		}
-		b.WriteString("\nUsage: `/personality <name|none>` (or `/personality show|set|clear` for SOUL.md)")
+		b.WriteString("\nUsage: `/personality <name>`")
 		s.show(ctx, b.String())
 		return nil
 	}

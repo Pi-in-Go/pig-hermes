@@ -1590,11 +1590,11 @@ func TestImageAttachmentReachesInputTransformAndUnsupportedCommands(t *testing.T
 		t.Fatalf("expected nil after pending images drained, got %#v", res2)
 	}
 
-	// Empty /image is a silent no-op (upstream useComposerState.ts:733).
+	// Empty /image emits only the slash-echo marker (no attachment, no error text).
 	beforeEmpty := len(notices)
 	host.runCommand("image", "")
-	if len(notices) != beforeEmpty {
-		t.Fatalf("expected silent no-op for bare /image, got %v", notices[beforeEmpty:])
+	if len(notices) != beforeEmpty+1 || notices[beforeEmpty] != "HERMES:SLASH_ECHO_ONLY" {
+		t.Fatalf("expected HERMES:SLASH_ECHO_ONLY for bare /image, got %v", notices[beforeEmpty:])
 	}
 
 	// Non-image bytes rejected with upstream message (extension alone is not trusted).

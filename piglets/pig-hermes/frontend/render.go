@@ -569,16 +569,22 @@ func renderComposerWithCursor(ed fe.Editor, width int, p palette, defaultPlaceho
 }
 
 func renderComposerWithCursorAndSel(ed fe.Editor, width int, p palette, defaultPlaceholder string, selLo, selHi int, hasSel bool) ([]string, int, int) {
+	return renderComposerWithCursorAndSelPrompt(ed, width, p, defaultPlaceholder, selLo, selHi, hasSel, "❯")
+}
+
+func renderComposerWithCursorAndSelPrompt(ed fe.Editor, width int, p palette, defaultPlaceholder string, selLo, selHi int, hasSel bool, promptSym string) ([]string, int, int) {
 	if width < 6 {
 		width = 6
 	}
 	text := ed.Text
 	isShell := strings.HasPrefix(strings.TrimLeft(text, " \t"), "!")
-	promptGlyph := fgBold(p.text, "❯")
+	if promptSym == "" {
+		promptSym = "❯"
+	}
+	promptGlyph := fgBold(p.text, promptSym)
 	if isShell {
 		promptGlyph = fgBold(p.shell, "$")
 	}
-
 	if text == "" {
 		placeholder := ed.Placeholder
 		if placeholder == "" {
@@ -2168,7 +2174,7 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 				}
 				for _, l := range v.Lines {
 					plain := strings.TrimSpace(stripANSI(l))
-					if strings.Contains(plain, "☤ hermes ·") {
+					if strings.Contains(plain, "☤ hermes ·") || strings.Contains(plain, "⚔ hermes ·") || strings.Contains(plain, "Ψ hermes ·") || strings.Contains(plain, "◉ hermes ·") || strings.Contains(plain, "✦ hermes ·") {
 						continue
 					}
 					matchedTag := ""
@@ -2435,7 +2441,20 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 			ph = ""
 		}
 		selLo, selHi, hasSel := s.inputSel.selRange(len([]rune(editor.Text)))
-		composerLines, composerCurRow, composerCurCol = renderComposerWithCursorAndSel(*editor, width, p, ph, selLo, selHi, hasSel)
+		promptSym := "❯"
+		if s.welcomeData != nil {
+			switch strings.ToLower(strings.TrimSpace(s.welcomeData.Skin)) {
+			case "ares":
+				promptSym = "⚔"
+			case "poseidon":
+				promptSym = "Ψ"
+			case "sisyphus":
+				promptSym = "◉"
+			case "charizard":
+				promptSym = "✦"
+			}
+		}
+		composerLines, composerCurRow, composerCurCol = renderComposerWithCursorAndSelPrompt(*editor, width, p, ph, selLo, selHi, hasSel, promptSym)
 		dock = append(dock, composerLines...)
 	}
 	if statusRuleLine != "" && statusBarPos == "bottom" {
@@ -3453,7 +3472,9 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 	if firstIdx < 0 {
 		return nil, false
 	}
-	bodyW := width - 5
+	// Upstream ui-tui/src/components/messageLine.tsx wraps system messages inside
+	// transcriptBodyWidth = width - 4 (1 lead space + `·` + 2 spaces) minus 1 scrollbar col = width - 6.
+	bodyW := width - 6
 	if bodyW < 16 {
 		bodyW = 16
 	}
@@ -3505,7 +3526,7 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 			continue
 		}
 		body := strings.TrimLeft(plain, " ")
-		wrapped := wrapPlainWords(body, bodyW)
+		wrapped := wrapPreserveSpaces(body, bodyW)
 		for _, w := range wrapped {
 			if firstContent {
 				out = append(out, " "+fg(p.muted, "·")+"  "+fg(p.muted, w))
@@ -3519,6 +3540,49 @@ func renderHermesSystemLines(lines []string, width int, p palette) ([]string, bo
 		return nil, true
 	}
 	return out, true
+}
+
+// wrapPreserveSpaces wraps s at space runs without collapsing multiple internal
+// spaces, matching Ink's Text wrap="wrap" behavior (e.g. `Queue is empty.  Usage:`
+// and `Usage: /moa <prompt>  (runs ...)`).
+func wrapPreserveSpaces(s string, maxW int) []string {
+	if maxW <= 1 || visibleWidth(s) <= maxW {
+		return []string{s}
+	}
+	var lines []string
+	rest := s
+	for visibleWidth(rest) > maxW {
+		// Find the last space position where prefix width <= maxW.
+		runes := []rune(rest)
+		w := 0
+		breakIdx := -1
+		limitIdx := len(runes)
+		for i, r := range runes {
+			rw := runeWidth(r)
+			if w+rw > maxW {
+				limitIdx = i
+				break
+			}
+			w += rw
+			if r == ' ' {
+				breakIdx = i
+			}
+		}
+		if breakIdx > 0 {
+			lines = append(lines, strings.TrimRight(string(runes[:breakIdx]), " "))
+			rest = strings.TrimLeft(string(runes[breakIdx+1:]), " ")
+		} else {
+			if limitIdx <= 0 {
+				limitIdx = 1
+			}
+			lines = append(lines, string(runes[:limitIdx]))
+			rest = string(runes[limitIdx:])
+		}
+	}
+	if rest != "" {
+		lines = append(lines, rest)
+	}
+	return lines
 }
 
 func renderHermesHelpPanel(lines []string, width int, p palette) []string {
