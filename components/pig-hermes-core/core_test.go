@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/delegation"

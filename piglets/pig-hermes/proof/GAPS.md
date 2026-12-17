@@ -1,6 +1,8 @@
-# pig-hermes Parity Gaps vs Upstream Hermes Agent (2026.9.24)
+# pig-hermes Parity Gaps vs Upstream Hermes Agent (pinned `v1.0.3` / `0d114645`)
 
-Upstream binary: `~/.local/bin/hermes --tui` (`Hermes Agent vgit.45e9584 (2026.9.24)`), run with isolated `HERMES_HOME=/tmp/fleet-parity/pig-hermes/hermes-iso-home/.hermes` seeded from `~/.hermes/config.yaml` + `~/.codex/auth.json` (`openai-codex` / `gpt-5.6-luna`). Real `~/.hermes` untouched.
+Pinned upstream baseline: `NousResearch/hermes-agent` `v1.0.3` (`0d114645`) and `rlaope/oh-my-hermes` `omher-v1.3.1` (`oh-my-hermes-pig`).
+Extension parity updated through `hermes-agent` `v1.0.3` (`0d114645`) and `oh-my-hermes` `omher-v1.3.1`; the visual/PTY capture table below was captured against upstream `hermes-agent` `v0.23.6` baseline.
+Reference capture binary: `~/.local/bin/hermes --tui` run with isolated `HERMES_HOME=/tmp/fleet-parity/pig-hermes/hermes-iso-home/.hermes` seeded from `~/.hermes/config.yaml` + `~/.codex/auth.json` (`openai-codex` / `gpt-5.6-luna`). Real `~/.hermes` untouched.
 Piglet binaries: `/tmp/fleet-parity/pig-hermes/bin/pig-hermes` and `/tmp/fleet-parity/pig-hermes/bin/oh-my-hermes-pig`.
 Captures: `/tmp/fleet-parity/pig-hermes/cap/{upstream,piglet,omh}/*.{txt,ansi,cursor}` (120×40).
 

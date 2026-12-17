@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 const smartApprovalSystemPrompt = "You are a security reviewer for an AI coding agent. You assess whether shell commands are safe to execute.\n\n" +

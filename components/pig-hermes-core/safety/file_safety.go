@@ -14,6 +14,13 @@ var (
 	HomeCredentialDirs  = []string{".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".config/gh", ".config/gcloud"}
 	ShellRCFiles        = []string{".bashrc", ".bash_profile", ".zshrc", ".zprofile", ".profile", ".kshrc", ".cshrc", ".tcshrc"}
 
+	// CredentialNameGlobs are case-folded basename patterns identifying credential
+	// material wherever it resides. Matches upstream agent/file_safety.py:CREDENTIAL_NAME_GLOBS.
+	CredentialNameGlobs = append([]string{
+		".env*", ".envrc", "*.pem", "*.key", "*.p12", "*.pfx",
+		"id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*_history",
+	}, HomeCredentialFiles...)
+
 	BlockedProjectEnvBasenames = map[string]bool{
 		".env":            true,
 		".env.local":      true,
@@ -416,4 +423,82 @@ func GetContainerMirrorWarning(rawPath, mirrorPrefix string) string {
 		"Refusing write to %q (%s): this path is inside the container's bind-mounted home — a per-task mirror that the host Hermes process never reads. The authoritative file is %q under the real HERMES_HOME. To bypass after explicit user direction, retry with cross_profile=true.",
 		info.TargetPath, info.MirrorRoot, info.InnerPath,
 	)
+}
+
+// IsCredentialName reports whether basename matches CredentialNameGlobs (case-folded).
+// Matches upstream agent/file_safety.py:is_credential_name.
+func IsCredentialName(name string) bool {
+	base := strings.ToLower(strings.TrimSpace(filepath.Base(strings.ReplaceAll(name, `\`, "/"))))
+	if base == "" || base == "." || base == "/" {
+		return false
+	}
+	for _, glob := range CredentialNameGlobs {
+		if ok, err := filepath.Match(strings.ToLower(glob), base); err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
+// IsBroadRoot reports whether resolved is `/` (or drive root) or a protected guard home directory.
+// Matches upstream agent/file_safety.py:is_broad_root.
+func IsBroadRoot(resolved string) bool {
+	clean := filepath.Clean(strings.TrimSpace(resolved))
+	if clean == "" {
+		return false
+	}
+	if realP, err := filepath.EvalSymlinks(clean); err == nil && realP != "" {
+		clean = filepath.Clean(realP)
+	}
+	if filepath.Dir(clean) == clean {
+		return true
+	}
+	key := DenyKey(clean)
+	for _, gh := range ResolveGuardHomes() {
+		if DenyKey(gh) == key {
+			return true
+		}
+	}
+	return false
+}
+
+// CredentialLocations returns normalized DenyKey file paths and directory prefixes across
+// user home credential stores and all Hermes homes.
+// Matches upstream agent/file_safety.py:credential_locations.
+func CredentialLocations() (files map[string]bool, dirs []string) {
+	files = make(map[string]bool)
+	seenDirs := make(map[string]bool)
+	addFile := func(p string) {
+		if r, err := filepath.EvalSymlinks(p); err == nil && r != "" {
+			p = r
+		}
+		files[DenyKey(p)] = true
+	}
+	addDir := func(p string) {
+		if r, err := filepath.EvalSymlinks(p); err == nil && r != "" {
+			p = r
+		}
+		k := DenyKey(p)
+		if !seenDirs[k] {
+			seenDirs[k] = true
+			dirs = append(dirs, k)
+		}
+	}
+	for _, uh := range ResolveGuardHomes() {
+		for _, f := range HomeCredentialFiles {
+			addFile(filepath.Join(uh, f))
+		}
+		for _, d := range HomeCredentialDirs {
+			addDir(filepath.Join(uh, d))
+		}
+	}
+	for _, hh := range ResolveHermesHomes() {
+		for _, f := range HermesReadDeniedFiles {
+			addFile(filepath.Join(hh, f))
+		}
+		for _, d := range HermesCredentialDirs {
+			addDir(filepath.Join(hh, d))
+		}
+	}
+	return files, dirs
 }

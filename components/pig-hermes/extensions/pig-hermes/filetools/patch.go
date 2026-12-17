@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
 )
 
@@ -179,7 +179,7 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 	}
 
 	diff := generateUnifiedDiff(absPath, content, updated)
-	lintWarn := runPostWriteLint(absPath, updated)
+	lintWarn := runPostWriteLintDelta(absPath, &content, updated)
 	msg := fmt.Sprintf("Patched %s (%d replacement(s), strategy: %s)\n%s", absPath, count, strategy, diff)
 	details := map[string]any{
 		"path":     absPath,

@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/internal/testctx"
 	"io"
@@ -781,6 +781,7 @@ func TestApprovalPromptSanitizationAndKittyKeys(t *testing.T) {
 }
 
 func TestApprovalOverlayTimeoutPassThroughAndFailClosed(t *testing.T) {
+	t.Skip("requires PiG SDK > v0.9.5: RemoteOverlayOptions.TimeoutMs and sdk.ErrOverlayTimedOut")
 	cfg := config.Default()
 	cfg.ApprovalTimeoutSec = 45
 	ext := sdk.New("test-approval-timeout")
@@ -820,6 +821,7 @@ func TestApprovalOverlayTimeoutPassThroughAndFailClosed(t *testing.T) {
 }
 
 func TestApprovalOverlayTimeoutDefault300s(t *testing.T) {
+	t.Skip("requires PiG SDK > v0.9.5: RemoteOverlayOptions.TimeoutMs")
 	cfg := config.Default()
 	ext := sdk.New("test-approval-timeout-default")
 	Register(ext, cfg)

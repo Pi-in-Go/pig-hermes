@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
 )
@@ -133,10 +133,14 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 		return errResult(fmt.Sprintf("write_file: %v", err)), nil
 	}
 
-	// Compute rewrite hint when overwriting an existing >=20KB file with >=80% identical lines.
+	// Compute rewrite hint when overwriting an existing >=20KB file with >=80% identical lines,
+	// and retain any existing file text for post-write delta lint filtering.
 	rewriteHint := ""
-	if existing, err := os.ReadFile(absPath); err == nil && len(existing) >= 20*1024 {
-		if lineOverlapRatio(string(existing), content) >= 0.80 {
+	var preContentPtr *string
+	if existing, err := os.ReadFile(absPath); err == nil {
+		prev := string(existing)
+		preContentPtr = &prev
+		if len(existing) >= 20*1024 && lineOverlapRatio(prev, content) >= 0.80 {
 			rewriteHint = "Note: >=80% of this >=20KB file was unchanged; prefer `patch` for targeted edits."
 		}
 	}
@@ -175,7 +179,7 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 		"lines":  lineCount,
 		"sha256": hex.EncodeToString(expectedSum[:]),
 	}
-	if lintWarn := runPostWriteLint(absPath, content); lintWarn != "" {
+	if lintWarn := runPostWriteLintDelta(absPath, preContentPtr, content); lintWarn != "" {
 		msg += "\n" + lintWarn
 		details["lint_warning"] = lintWarn
 	}

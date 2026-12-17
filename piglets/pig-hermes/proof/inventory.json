@@ -1,237 +1,2141 @@
 {
-  "schemaVersion": 1,
-  "upstream": {
-    "name": "hermes-agent",
-    "version": "0.23.6",
-    "repoUrl": "https://github.com/NousResearch/hermes-agent",
-    "commit": "a6d60eda2aa6d0bf59189a79647ca8e35600a141",
-    "extractedAt": "2026-12-05",
-    "extractor": "hermes-agent-0.23.6-source"
-  },
   "items": [
     {
-      "id": "tool:read_file",
       "category": "tool",
-      "name": "read_file",
       "description": "Read file contents with pagination, truncation, binary/notebook handling, and read tracking",
+      "id": "tool:read_file",
+      "name": "read_file",
       "upstreamRef": "tools/file_tools.py"
     },
     {
-      "id": "tool:write_file",
       "category": "tool",
-      "name": "write_file",
       "description": "Atomic file write with staleness guard, symlink write-through, and active config hard-deny",
+      "id": "tool:write_file",
+      "name": "write_file",
       "upstreamRef": "tools/file_tools.py"
     },
     {
-      "id": "tool:patch",
       "category": "tool",
-      "name": "patch",
       "description": "Fuzzy search-and-replace and V4A multi-file atomic patch tool",
+      "id": "tool:patch",
+      "name": "patch",
       "upstreamRef": "tools/file_tools.py"
     },
     {
-      "id": "tool:search_files",
       "category": "tool",
-      "name": "search_files",
       "description": "Content and filename search across workspace",
+      "id": "tool:search_files",
+      "name": "search_files",
       "upstreamRef": "tools/file_tools.py"
     },
     {
-      "id": "tool:terminal",
       "category": "tool",
-      "name": "terminal",
       "description": "Shell command execution with 5-choice dangerous-command approval modal and additive allowlist",
+      "id": "tool:terminal",
+      "name": "terminal",
       "upstreamRef": "tools/terminal_tool.py"
     },
     {
-      "id": "tool:process_manage",
       "category": "tool",
-      "name": "process_manage",
       "description": "Manage background shell processes (list, poll, write, kill)",
+      "id": "tool:process_manage",
+      "name": "process_manage",
       "upstreamRef": "tools/process_registry.py"
     },
     {
-      "id": "tool:memory",
       "category": "tool",
-      "name": "memory",
       "description": "Bounded persistent user/agent memory store with atomic batch edits",
+      "id": "tool:memory",
+      "name": "memory",
       "upstreamRef": "tools/memory_tool.py"
     },
     {
-      "id": "tool:skills_list",
       "category": "tool",
-      "name": "skills_list",
       "description": "List available Hermes skills by precedence",
+      "id": "tool:skills_list",
+      "name": "skills_list",
       "upstreamRef": "tools/skills_tool.py"
     },
     {
-      "id": "tool:skill_view",
       "category": "tool",
-      "name": "skill_view",
       "description": "View a Hermes skill definition and instructions",
+      "id": "tool:skill_view",
+      "name": "skill_view",
       "upstreamRef": "tools/skills_tool.py"
     },
     {
-      "id": "tool:skill_manage",
       "category": "tool",
-      "name": "skill_manage",
       "description": "Create, update, or delete Hermes skills safely",
+      "id": "tool:skill_manage",
+      "name": "skill_manage",
       "upstreamRef": "tools/skills_tool.py"
     },
     {
-      "id": "tool:session_search",
       "category": "tool",
-      "name": "session_search",
       "description": "Search PiG JSONL sessions and read-only upstream ~/.hermes/state.db sessions",
+      "id": "tool:session_search",
+      "name": "session_search",
       "upstreamRef": "tools/session_search_tool.py"
     },
     {
-      "id": "tool:delegate_task",
       "category": "tool",
-      "name": "delegate_task",
       "description": "Delegate subagent tasks with toolset routing, depth guards, and list/steer/stop control",
+      "id": "tool:delegate_task",
+      "name": "delegate_task",
       "upstreamRef": "tools/delegate_tool.py"
     },
     {
-      "id": "tool:todo_list",
       "category": "tool",
-      "name": "todo_list",
       "description": "Structured task list tracking persisted across compaction",
+      "id": "tool:todo_list",
+      "name": "todo_list",
       "upstreamRef": "tools/todo_tool.py"
     },
     {
-      "id": "tool:clarify",
       "category": "tool",
-      "name": "clarify",
       "description": "Ask user clarifying questions in interactive or headless mode",
+      "id": "tool:clarify",
+      "name": "clarify",
       "upstreamRef": "tools/clarify_tool.py"
     },
     {
-      "id": "tool:cronjob_manage",
       "category": "tool",
-      "name": "cronjob_manage",
       "description": "Manage scheduled cron jobs in ~/.hermes/cron/jobs.json",
+      "id": "tool:cronjob_manage",
+      "name": "cronjob_manage",
       "upstreamRef": "tools/cronjob_tools.py"
     },
     {
-      "id": "tool:web_search",
       "category": "tool",
-      "name": "web_search",
       "description": "Web search via DuckDuckGo / configured search provider",
+      "id": "tool:web_search",
+      "name": "web_search",
       "upstreamRef": "tools/web_tools.py"
     },
     {
-      "id": "tool:web_extract",
       "category": "tool",
-      "name": "web_extract",
       "description": "Fetch and extract readable text from URLs",
+      "id": "tool:web_extract",
+      "name": "web_extract",
       "upstreamRef": "tools/web_tools.py"
     },
     {
-      "id": "tool:execute_code",
       "category": "tool",
-      "name": "execute_code",
       "description": "Execute sandboxed Python/JS snippets with scrubbed env and spilling stdout",
+      "id": "tool:execute_code",
+      "name": "execute_code",
       "upstreamRef": "tools/code_execution_tool.py"
     },
     {
-      "id": "tool:tool_search",
       "category": "tool",
-      "name": "tool_search",
       "description": "Search available tools by keyword ranking",
+      "id": "tool:tool_search",
+      "name": "tool_search",
       "upstreamRef": "tools/tool_search.py"
     },
     {
-      "id": "tool:tool_describe",
       "category": "tool",
-      "name": "tool_describe",
       "description": "Inspect tool schemas by name",
+      "id": "tool:tool_describe",
+      "name": "tool_describe",
       "upstreamRef": "tools/tool_search.py"
     },
     {
-      "id": "tool:tool_call",
       "category": "tool",
-      "name": "tool_call",
       "description": "Invoke tools dynamically with recursion guard",
+      "id": "tool:tool_call",
+      "name": "tool_call",
       "upstreamRef": "tools/tool_search.py"
     },
     {
-      "id": "tool:browser_exec",
       "category": "tool",
-      "name": "browser_exec",
       "description": "Browser automation via browser-use CLI bridge",
+      "id": "tool:browser_exec",
+      "name": "browser_exec",
       "upstreamRef": "tools/browser_tool.py"
     },
     {
-      "id": "tool:vision_analyze",
       "category": "tool",
-      "name": "vision_analyze",
       "description": "Analyze local image files via multimodal vision API",
+      "id": "tool:vision_analyze",
+      "name": "vision_analyze",
       "upstreamRef": "tools/vision_tools.py"
     },
     {
-      "id": "tool:image_generate",
       "category": "tool",
-      "name": "image_generate",
       "description": "Generate images via configured image generation API",
+      "id": "tool:image_generate",
+      "name": "image_generate",
       "upstreamRef": "tools/image_generation_tool.py"
     },
     {
-      "id": "tool:text_to_speech",
       "category": "tool",
-      "name": "text_to_speech",
       "description": "Text-to-speech via OpenAI or macOS say",
+      "id": "tool:text_to_speech",
+      "name": "text_to_speech",
       "upstreamRef": "tools/tts_tool.py"
     },
     {
-      "id": "plugin:python-bridge",
       "category": "plugin",
-      "name": "hermes-python-plugin-bridge",
       "description": "Out-of-process NDJSON JSON-RPC bridge for unmodified Hermes Python plugins (plugin.yaml & plugin.json)",
+      "id": "plugin:python-bridge",
+      "name": "hermes-python-plugin-bridge",
       "upstreamRef": "hermes_cli/plugins.py"
     },
     {
-      "id": "command:hermes-slash-commands",
       "category": "command",
-      "name": "hermes-slash-commands",
       "description": "Hermes slash commands (/skin, /status, /context, /sessions, /compress, /tools, /banner, /indicator, /plugins, /quit)",
+      "id": "command:hermes-slash-commands",
+      "name": "hermes-slash-commands",
       "upstreamRef": "cli.py"
     },
     {
-      "id": "cli:hermes-subcommands",
       "category": "cli",
-      "name": "hermes-subcommands",
       "description": "Headless Hermes CLI subcommands (setup, config, model, mcp, sessions, insights, logs, plugins, status, tools, memory)",
+      "id": "cli:hermes-subcommands",
+      "name": "hermes-subcommands",
       "upstreamRef": "hermes_cli/main.py"
     },
     {
-      "id": "ui:hermes-fullscreen-tui",
       "category": "ui",
-      "name": "hermes-fullscreen-tui",
       "description": "Native PiG D91 fullscreen alternate-screen TUI with 9 Hermes skins, FloatBox autocomplete, responsive footer, and NO_COLOR support",
+      "id": "ui:hermes-fullscreen-tui",
+      "name": "hermes-fullscreen-tui",
       "upstreamRef": "cli.py"
     },
     {
-      "id": "daemon:messaging-gateway",
       "category": "daemon",
-      "name": "messaging-gateway",
       "description": "Multi-platform messaging gateway (Telegram, Discord, Slack, WhatsApp, Signal)",
+      "id": "daemon:messaging-gateway",
+      "name": "messaging-gateway",
       "upstreamRef": "gateway/"
     },
     {
-      "id": "daemon:system-cron-daemon",
       "category": "daemon",
-      "name": "system-cron-daemon",
       "description": "Background systemd/launchd cron scheduler daemon",
+      "id": "daemon:system-cron-daemon",
+      "name": "system-cron-daemon",
       "upstreamRef": "cron/scheduler.py"
     },
     {
-      "id": "daemon:cloud-sandboxes",
       "category": "daemon",
-      "name": "cloud-sandboxes",
       "description": "Remote Modal/Daytona/Singularity cloud execution sandboxes",
+      "id": "daemon:cloud-sandboxes",
+      "name": "cloud-sandboxes",
       "upstreamRef": "environments/"
+    },
+    {
+      "category": "command",
+      "description": "/bundles renders inline text instead of upstream pager overlay (cmd_bundles)",
+      "id": "hermes_cli:slash-impl:bundles",
+      "name": "bundles",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:bundles"
+    },
+    {
+      "category": "command",
+      "description": "/codex-runtime viewport scroll differs from upstream (cmd_codex_runtime)",
+      "id": "hermes_cli:slash-impl:codex-runtime",
+      "name": "codex-runtime",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:codex-runtime"
+    },
+    {
+      "category": "command",
+      "description": "/compress --preview wording differs from upstream (cmd_compress_preview)",
+      "id": "hermes_cli:slash-impl:compress",
+      "name": "compress",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:compress"
+    },
+    {
+      "category": "command",
+      "description": "/moa bare usage wording differs from upstream (cmd_moa)",
+      "id": "hermes_cli:slash-impl:moa",
+      "name": "moa",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:moa"
+    },
+    {
+      "category": "command",
+      "description": "/personality renders inline list instead of upstream collapsible system message (cmd_personality)",
+      "id": "hermes_cli:slash-impl:personality",
+      "name": "personality",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:personality"
+    },
+    {
+      "category": "command",
+      "description": "/pet differs from upstream shared-gateway notice (cmd_pet)",
+      "id": "hermes_cli:slash-impl:pet",
+      "name": "pet",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:pet"
+    },
+    {
+      "category": "command",
+      "description": "/queue viewport scroll differs from upstream (cmd_queue)",
+      "id": "hermes_cli:slash-impl:queue",
+      "name": "queue",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:queue"
+    },
+    {
+      "category": "command",
+      "description": "/snapshot differs from upstream shared-gateway notice (cmd_snapshot)",
+      "id": "hermes_cli:slash-impl:snapshot",
+      "name": "snapshot",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:snapshot"
+    },
+    {
+      "category": "command",
+      "description": "/worktree differs from upstream shared-gateway notice (cmd_worktree)",
+      "id": "hermes_cli:slash-impl:worktree",
+      "name": "worktree",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:worktree"
+    },
+    {
+      "category": "command",
+      "description": "/autoprune reply text differs from upstream retention/disk summary (cmd_autoprune)",
+      "id": "slash:autoprune",
+      "name": "autoprune",
+      "upstreamRef": "STATUS.jsonl:slash:autoprune"
+    },
+    {
+      "category": "command",
+      "description": "/battery status bar / reply differs from upstream (cmd_battery: 10 diff lines)",
+      "id": "slash:battery",
+      "name": "battery",
+      "upstreamRef": "STATUS.jsonl:slash:battery"
+    },
+    {
+      "category": "command",
+      "description": "/bundles renders inline text instead of upstream pager overlay (cmd_bundles)",
+      "id": "slash:bundles",
+      "name": "bundles",
+      "upstreamRef": "STATUS.jsonl:slash:bundles"
+    },
+    {
+      "category": "command",
+      "description": "/codex-runtime viewport scroll differs from upstream (cmd_codex_runtime)",
+      "id": "slash:codex-runtime",
+      "name": "codex-runtime",
+      "upstreamRef": "STATUS.jsonl:slash:codex-runtime"
+    },
+    {
+      "category": "command",
+      "description": "/compress --preview wording differs from upstream (cmd_compress_preview)",
+      "id": "slash:compress",
+      "name": "compress",
+      "upstreamRef": "STATUS.jsonl:slash:compress"
+    },
+    {
+      "category": "command",
+      "description": "/config renders inline text instead of upstream YAML pager overlay (cmd_config)",
+      "id": "slash:config",
+      "name": "config",
+      "upstreamRef": "STATUS.jsonl:slash:config"
+    },
+    {
+      "category": "command",
+      "description": "/footer renders inline text instead of upstream pager overlay (cmd_footer)",
+      "id": "slash:footer",
+      "name": "footer",
+      "upstreamRef": "STATUS.jsonl:slash:footer"
+    },
+    {
+      "category": "command",
+      "description": "/moa bare usage wording differs from upstream (cmd_moa)",
+      "id": "slash:moa",
+      "name": "moa",
+      "upstreamRef": "STATUS.jsonl:slash:moa"
+    },
+    {
+      "category": "command",
+      "description": "/personality renders inline list instead of upstream collapsible system message (cmd_personality)",
+      "id": "slash:personality",
+      "name": "personality",
+      "upstreamRef": "STATUS.jsonl:slash:personality"
+    },
+    {
+      "category": "command",
+      "description": "/pet differs from upstream shared-gateway notice (cmd_pet)",
+      "id": "slash:pet",
+      "name": "pet",
+      "upstreamRef": "STATUS.jsonl:slash:pet"
+    },
+    {
+      "category": "command",
+      "description": "/plan bare behavior differs from upstream (cmd_plan)",
+      "id": "slash:plan",
+      "name": "plan",
+      "upstreamRef": "STATUS.jsonl:slash:plan"
+    },
+    {
+      "category": "command",
+      "description": "/queue viewport scroll differs from upstream (cmd_queue)",
+      "id": "slash:queue",
+      "name": "queue",
+      "upstreamRef": "STATUS.jsonl:slash:queue"
+    },
+    {
+      "category": "command",
+      "description": "/snapshot differs from upstream shared-gateway notice (cmd_snapshot)",
+      "id": "slash:snapshot",
+      "name": "snapshot",
+      "upstreamRef": "STATUS.jsonl:slash:snapshot"
+    },
+    {
+      "category": "command",
+      "description": "/verbose reply differs from upstream (cmd_verbose: 2 diff lines)",
+      "id": "slash:verbose",
+      "name": "verbose",
+      "upstreamRef": "STATUS.jsonl:slash:verbose"
+    },
+    {
+      "category": "command",
+      "description": "/worktree differs from upstream shared-gateway notice (cmd_worktree)",
+      "id": "slash:worktree",
+      "name": "worktree",
+      "upstreamRef": "STATUS.jsonl:slash:worktree"
+    },
+    {
+      "category": "tool",
+      "description": "Added .pptx XML extractor and .pdf pdftotext + scanned-PDF coverage check (<20 chars/page); hosted OCR API not wired",
+      "id": "tools-exec:file:read_document_extraction_anydoc_ocr",
+      "name": "read_document_extraction_anydoc_ocr",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:read_document_extraction_anydoc_ocr"
+    },
+    {
+      "category": "tool",
+      "description": "In-process JSON/YAML/TOML + local python3 py_compile / gofmt post-write & post-patch lint warnings; LSP diagnostics not yet wired",
+      "id": "tools-exec:file:write_post_lint_and_lsp_diagnostics",
+      "name": "write_post_lint_and_lsp_diagnostics",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:write_post_lint_and_lsp_diagnostics"
+    },
+    {
+      "category": "ui",
+      "description": "bare /agents overlay layout differs from upstream (cmd_agents)",
+      "id": "ui-tui:overlay:agents",
+      "name": "agents",
+      "upstreamRef": "STATUS.jsonl:ui-tui:overlay:agents"
+    },
+    {
+      "category": "ui",
+      "description": "opens centered on active provider (github-copilot) instead of upstream step 1/3 starting at Nous Portal (picker_model: 40 diff lines)",
+      "id": "ui-tui:overlay:modelPicker",
+      "name": "modelPicker",
+      "upstreamRef": "STATUS.jsonl:ui-tui:overlay:modelPicker"
+    },
+    {
+      "category": "ui",
+      "description": "live session list and transcript background differ from upstream (picker_sessions: 74 diff lines)",
+      "id": "ui-tui:overlay:sessions",
+      "name": "sessions",
+      "upstreamRef": "STATUS.jsonl:ui-tui:overlay:sessions"
+    },
+    {
+      "category": "ui",
+      "description": "bare /skills opens different layout than upstream SkillsHub (cmd_skills)",
+      "id": "ui-tui:overlay:skillsHub",
+      "name": "skillsHub",
+      "upstreamRef": "STATUS.jsonl:ui-tui:overlay:skillsHub"
+    },
+    {
+      "category": "command",
+      "description": "/journey overlay differs from upstream (cmd_journey)",
+      "id": "hermes_cli:slash-impl:journey",
+      "name": "journey",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:journey"
+    },
+    {
+      "category": "command",
+      "description": "/journey overlay differs from upstream (cmd_journey)",
+      "id": "slash:journey",
+      "name": "journey",
+      "upstreamRef": "STATUS.jsonl:slash:journey"
+    },
+    {
+      "category": "command",
+      "description": "/export differs from upstream shared-gateway notice (cmd_export)",
+      "id": "hermes_cli:slash-impl:export",
+      "name": "export",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:export"
+    },
+    {
+      "category": "command",
+      "description": "/export differs from upstream shared-gateway notice (cmd_export)",
+      "id": "slash:export",
+      "name": "export",
+      "upstreamRef": "STATUS.jsonl:slash:export"
+    },
+    {
+      "category": "command",
+      "description": "/import differs from upstream shared-gateway notice (cmd_import)",
+      "id": "hermes_cli:slash-impl:import",
+      "name": "import",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:import"
+    },
+    {
+      "category": "command",
+      "description": "/import differs from upstream shared-gateway notice (cmd_import)",
+      "id": "slash:import",
+      "name": "import",
+      "upstreamRef": "STATUS.jsonl:slash:import"
+    },
+    {
+      "category": "permission",
+      "description": "DenyKey casefold on darwin/windows, multi-home & multi-profile Hermes home resolution",
+      "id": "agent-safety:file:multi-home-and-casefold-deny-key",
+      "name": "multi-home-and-casefold-deny-key",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:multi-home-and-casefold-deny-key"
+    },
+    {
+      "category": "permission",
+      "description": "NT namespace path detection and error message wired into read_file and write_file",
+      "id": "agent-safety:file:nt-namespace-and-loopback-share",
+      "name": "nt-namespace-and-loopback-share",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:nt-namespace-and-loopback-share"
+    },
+    {
+      "category": "permission",
+      "description": "Hermes credential stores & sibling profile stores read-blocked",
+      "id": "agent-safety:file:read-denied-hermes-stores-and-hub",
+      "name": "read-denied-hermes-stores-and-hub",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:read-denied-hermes-stores-and-hub"
+    },
+    {
+      "category": "permission",
+      "description": "7 project .env basenames read-blocked in read_file",
+      "id": "agent-safety:file:read-denied-project-env",
+      "name": "read-denied-project-env",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:read-denied-project-env"
+    },
+    {
+      "category": "permission",
+      "description": "ClassifySandboxMirrorTarget / ClassifyContainerMirrorTarget + write_file soft guard with cross_profile=true bypass",
+      "id": "agent-safety:file:sandbox-and-container-mirror-guard",
+      "name": "sandbox-and-container-mirror-guard",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:sandbox-and-container-mirror-guard"
+    },
+    {
+      "category": "permission",
+      "description": "ssh_config_write, shell_rc_write, and protected_instruction_write classes wired into checkWriteGuard",
+      "id": "agent-safety:file:write-approval-gated-paths",
+      "name": "write-approval-gated-paths",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:write-approval-gated-paths"
+    },
+    {
+      "category": "permission",
+      "description": "Hard write-denied credential & system directory prefixes",
+      "id": "agent-safety:file:write-denied-prefixes",
+      "name": "write-denied-prefixes",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:write-denied-prefixes"
+    },
+    {
+      "category": "permission",
+      "description": "HERMES_WRITE_SAFE_ROOT enforcement wired into write_file and patch",
+      "id": "agent-safety:file:write-safe-roots",
+      "name": "write-safe-roots",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:write-safe-roots"
+    },
+    {
+      "category": "permission",
+      "description": "MaskSecret (head=4, tail=4, floor=12, control/C1/ZW strip) and MaskLogToken (head=6, tail=4, floor=18)",
+      "id": "agent-safety:redact:display-mask-secret",
+      "name": "display-mask-secret",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:display-mask-secret"
+    },
+    {
+      "category": "permission",
+      "description": "Non-reusable file-read credential sentinel «redacted:<prefix>…» / «redacted-secret»",
+      "id": "agent-safety:redact:nonreusable-sentinel",
+      "name": "nonreusable-sentinel",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:nonreusable-sentinel"
+    },
+    {
+      "category": "permission",
+      "description": "Force-only Basic auth pair (8-char+letter, hash algo & version tag exemptions) and scheme-less //user:pass@host userinfo",
+      "id": "agent-safety:redact:pattern:basic-pair-and-network-path-force",
+      "name": "basic-pair-and-network-path-force",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:basic-pair-and-network-path-force"
+    },
+    {
+      "category": "permission",
+      "description": "CLI secret flags (--password/--token/--api-key) and connection-string keys with var/digit exemptions",
+      "id": "agent-safety:redact:pattern:cli-flags-and-connstr-keys",
+      "name": "cli-flags-and-connstr-keys",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:cli-flags-and-connstr-keys"
+    },
+    {
+      "category": "permission",
+      "description": "Control/CSI/zero-width-split vendor prefix token redaction wired into RedactText",
+      "id": "agent-safety:redact:pattern:control-split-tokens",
+      "name": "control-split-tokens",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:control-split-tokens"
+    },
+    {
+      "category": "permission",
+      "description": ".netrc, .pgpass, and .npmrc credential-store line redaction",
+      "id": "agent-safety:redact:pattern:credential-store-lines",
+      "name": "credential-store-lines",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:credential-store-lines"
+    },
+    {
+      "category": "permission",
+      "description": "Discord 3-part and mfa. bot token patterns",
+      "id": "agent-safety:redact:pattern:discord-bot-tokens",
+      "name": "discord-bot-tokens",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:discord-bot-tokens"
+    },
+    {
+      "category": "permission",
+      "description": "E.164 phone number PII redaction + security.redact_phone_numbers config key",
+      "id": "agent-safety:redact:pattern:e164-phone-numbers-and-policy",
+      "name": "e164-phone-numbers-and-policy",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:e164-phone-numbers-and-policy"
+    },
+    {
+      "category": "permission",
+      "description": "Secret-named env assignment redaction gated by CodeFile",
+      "id": "agent-safety:redact:pattern:env-yaml-cfg-assignments",
+      "name": "env-yaml-cfg-assignments",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:env-yaml-cfg-assignments"
+    },
+    {
+      "category": "permission",
+      "description": "External secret-source exact-value registry (min 8 chars) running unconditionally",
+      "id": "agent-safety:redact:pattern:external-secret-source-values",
+      "name": "external-secret-source-values",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:external-secret-source-values"
+    },
+    {
+      "category": "permission",
+      "description": "HTTP Authorization/Proxy-Authorization and API-key/Cookie/Set-Cookie header redaction",
+      "id": "agent-safety:redact:pattern:http-auth-and-secret-headers",
+      "name": "http-auth-and-secret-headers",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:http-auth-and-secret-headers"
+    },
+    {
+      "category": "permission",
+      "description": "Added Python dict repr 20-key + env/cred suffix redaction and pytest/exception diagnostic line pass in RedactTerminalOutput",
+      "id": "agent-safety:redact:pattern:json-and-python-repr-fields",
+      "name": "json-and-python-repr-fields",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:json-and-python-repr-fields"
+    },
+    {
+      "category": "permission",
+      "description": "1-, 2-, and 3-part eyJ... JWT token redaction",
+      "id": "agent-safety:redact:pattern:jwt-tokens",
+      "name": "jwt-tokens",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:jwt-tokens"
+    },
+    {
+      "category": "permission",
+      "description": "ADO.NET/ODBC/JDBC semicolon-delimited & libpq space-delimited connstr password masking with template slot preservation",
+      "id": "agent-safety:redact:pattern:kv-connection-strings",
+      "name": "kv-connection-strings",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:kv-connection-strings"
+    },
+    {
+      "category": "permission",
+      "description": "PEM, PGP, base64-PEM, PuTTY Private-Lines, and age secret key redaction",
+      "id": "agent-safety:redact:pattern:private-key-blocks",
+      "name": "private-key-blocks",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:private-key-blocks"
+    },
+    {
+      "category": "permission",
+      "description": "Telegram [bot]<8+digits>:<30+chars> pattern",
+      "id": "agent-safety:redact:pattern:telegram-bot-tokens",
+      "name": "telegram-bot-tokens",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:telegram-bot-tokens"
+    },
+    {
+      "category": "permission",
+      "description": "DB DSN userinfo, bare-token URLs, Slack/Discord/Teams webhooks, webapp sign-in links, strict query params",
+      "id": "agent-safety:redact:pattern:url-credentials-and-webhooks",
+      "name": "url-credentials-and-webhooks",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:url-credentials-and-webhooks"
+    },
+    {
+      "category": "permission",
+      "description": "LRU-bounded (64) exact-value vault registry running unconditionally",
+      "id": "agent-safety:redact:pattern:vault-exact-values",
+      "name": "vault-exact-values",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:vault-exact-values"
+    },
+    {
+      "category": "permission",
+      "description": "All 63 vendor-prefixed API key & token regexes with literal-prefix pre-screen gate",
+      "id": "agent-safety:redact:pattern:vendor-prefixes",
+      "name": "vendor-prefixes",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:vendor-prefixes"
+    },
+    {
+      "category": "permission",
+      "description": "Zhipu 32-hex.secret pattern",
+      "id": "agent-safety:redact:pattern:zhipu-api-keys",
+      "name": "zhipu-api-keys",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:pattern:zhipu-api-keys"
+    },
+    {
+      "category": "permission",
+      "description": "Additive-only RegisterRedactionPatterns with 3 structural ReDoS/prefix validators",
+      "id": "agent-safety:redact:plugin-pattern-registration",
+      "name": "plugin-pattern-registration",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:plugin-pattern-registration"
+    },
+    {
+      "category": "permission",
+      "description": "HERMES_REDACT_SECRETS latched at init + security.redact_secrets config override",
+      "id": "agent-safety:redact:policy-toggle-and-profile-scope",
+      "name": "policy-toggle-and-profile-scope",
+      "upstreamRef": "STATUS.jsonl:agent-safety:redact:policy-toggle-and-profile-scope"
+    },
+    {
+      "category": "permission",
+      "description": "Wired ParseHooksYAMLFromConfigFile + ParseShellHooks into plugins.RegisterShellHooks and `hooks` CLI subcommands.",
+      "id": "agent-safety:shell-hooks:config-parser-and-spec",
+      "name": "config-parser-and-spec",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:config-parser-and-spec"
+    },
+    {
+      "category": "permission",
+      "description": "Wired allowlist check, HERMES_ACCEPT_HOOKS/hooks_auto_accept, TUI ctx.Confirm consent prompt, and `hooks revoke`.",
+      "id": "agent-safety:shell-hooks:consent-and-allowlist",
+      "name": "consent-and-allowlist",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:consent-and-allowlist"
+    },
+    {
+      "category": "permission",
+      "description": "Added `hooks {list|test|revoke|doctor}` CLI subcommands calling RunShellHookOnce/ScriptIsExecutable/ScriptMtimeISO.",
+      "id": "agent-safety:shell-hooks:introspection-and-test-runner",
+      "name": "introspection-and-test-runner",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:introspection-and-test-runner"
+    },
+    {
+      "category": "permission",
+      "description": "Approval display runs secret redaction + hidden Unicode/blank-line/padding sanitization",
+      "id": "agent-safety:surface:approval-display",
+      "name": "approval-display",
+      "upstreamRef": "STATUS.jsonl:agent-safety:surface:approval-display"
+    },
+    {
+      "category": "permission",
+      "description": "MaskTypedBrowserText masks typing call literals, bound variables, and .value= assignments; wired into media/browser.go",
+      "id": "agent-safety:surface:browser-input-display",
+      "name": "browser-input-display",
+      "upstreamRef": "STATUS.jsonl:agent-safety:surface:browser-input-display"
+    },
+    {
+      "category": "permission",
+      "description": "RedactCDPURL strict query-param & userinfo redaction",
+      "id": "agent-safety:surface:cdp-url-logging",
+      "name": "cdp-url-logging",
+      "upstreamRef": "STATUS.jsonl:agent-safety:surface:cdp-url-logging"
+    },
+    {
+      "category": "command",
+      "description": "Creates zip archive of HERMES_HOME excluding .git/node_modules/__pycache__/cache/tmp.",
+      "id": "cli-backup:full-zip",
+      "name": "full-zip",
+      "upstreamRef": "STATUS.jsonl:cli-backup:full-zip"
+    },
+    {
+      "category": "command",
+      "description": "Validates archive paths against zip-slip and restores into HERMES_HOME with --force and --keep-host.",
+      "id": "cli-backup:import-restore",
+      "name": "import-restore",
+      "upstreamRef": "STATUS.jsonl:cli-backup:import-restore"
+    },
+    {
+      "category": "command",
+      "description": "Supports hermes backup --quick and /snapshot create|list|restore|prune.",
+      "id": "cli-backup:quick-snapshots",
+      "name": "quick-snapshots",
+      "upstreamRef": "STATUS.jsonl:cli-backup:quick-snapshots"
+    },
+    {
+      "category": "command",
+      "description": "Supports /v1/models and Ollama /api/tags probing via `hermes model --probe [provider]`.",
+      "id": "cli-models-auth:probe:generic-api-models",
+      "name": "generic-api-models",
+      "upstreamRef": "STATUS.jsonl:cli-models-auth:probe:generic-api-models"
+    },
+    {
+      "category": "command",
+      "description": "Returned by _load_plugin and registered into plugins.RegisterApprovalTransport via call_approval_transport RPC.",
+      "id": "cli-plugins:registrar:register_approval_transport",
+      "name": "register_approval_transport",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_approval_transport"
+    },
+    {
+      "category": "command",
+      "description": "Returned by _load_plugin and registered into cli.RegisterSubcommand via call_cli_command RPC.",
+      "id": "cli-plugins:registrar:register_cli_command",
+      "name": "register_cli_command",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_cli_command"
+    },
+    {
+      "category": "command",
+      "description": "Returned by _load_plugin, registered in plugins/registrars.go, and dispatched by the 1-minute idle ticker in RegisterWithManager.",
+      "id": "cli-plugins:registrar:register_idle_task",
+      "name": "register_idle_task",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_idle_task"
+    },
+    {
+      "category": "command",
+      "description": "Returned by _load_plugin and registered into safety.RegisterRedactionPatterns.",
+      "id": "cli-plugins:registrar:register_redaction_patterns",
+      "name": "register_redaction_patterns",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_redaction_patterns"
+    },
+    {
+      "category": "command",
+      "description": "Returned by _load_plugin and dispatched via plugins.CallPluginRPC -> call_rpc.",
+      "id": "cli-plugins:registrar:register_rpc",
+      "name": "register_rpc",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_rpc"
+    },
+    {
+      "category": "command",
+      "description": "Returned by _load_plugin and invoked by terminal.go (foreground + background) via plugins.ResolvePluginSessionEnv.",
+      "id": "cli-plugins:registrar:register_session_env",
+      "name": "register_session_env",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_session_env"
+    },
+    {
+      "category": "command",
+      "description": "Returned by _load_plugin, merged into memoryskills.DiscoverSkills, and injected into EventBeforeAgentStart prompt section.",
+      "id": "cli-plugins:registrar:register_skill",
+      "name": "register_skill",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_skill"
+    },
+    {
+      "category": "command",
+      "description": "Added `sessions archive` bulk soft-hide with filter flags",
+      "id": "cli-sessions:archive",
+      "name": "archive",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:archive"
+    },
+    {
+      "category": "command",
+      "description": "Added `sessions browse` filterable session table",
+      "id": "cli-sessions:browse",
+      "name": "browse",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:browse"
+    },
+    {
+      "category": "command",
+      "description": "Added self-contained --format html transcript export",
+      "id": "cli-sessions:export-html",
+      "name": "export-html",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:export-html"
+    },
+    {
+      "category": "command",
+      "description": "Added --format jsonl export",
+      "id": "cli-sessions:export-jsonl",
+      "name": "export-jsonl",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:export-jsonl"
+    },
+    {
+      "category": "command",
+      "description": "Added --format qmd Quarto export alongside md",
+      "id": "cli-sessions:export-md-qmd",
+      "name": "export-md-qmd",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:export-md-qmd"
+    },
+    {
+      "category": "command",
+      "description": "Added --only user-prompts filter across export formats",
+      "id": "cli-sessions:export-only-user-prompts",
+      "name": "export-only-user-prompts",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:export-only-user-prompts"
+    },
+    {
+      "category": "command",
+      "description": "Added --format trace Claude Code JSONL export",
+      "id": "cli-sessions:export-trace",
+      "name": "export-trace",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:export-trace"
+    },
+    {
+      "category": "command",
+      "description": "Added `sessions prune` with --older-than (30d default), --source, --model, --max-messages, --include-pinned, --dry-run, --yes",
+      "id": "cli-sessions:prune",
+      "name": "prune",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:prune"
+    },
+    {
+      "category": "command",
+      "description": "Wired ${VAR} and ${env:VAR} expansion in config.Load and `config get` (with --raw bypass)",
+      "id": "hermes_cli:config-env-expansion",
+      "name": "config-env-expansion",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:config-env-expansion"
+    },
+    {
+      "category": "command",
+      "description": "Wired table-driven config.yaml schema migrations (v12 floor -> v40) and `config migrate` subcommand",
+      "id": "hermes_cli:config-migration",
+      "name": "config-migration",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:config-migration"
+    },
+    {
+      "category": "command",
+      "description": "Added checkpoint store check",
+      "id": "hermes_cli:doctor-check:checkpoint-store",
+      "name": "checkpoint-store",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:checkpoint-store"
+    },
+    {
+      "category": "command",
+      "description": "Added .env existence and 0600 permission check",
+      "id": "hermes_cli:doctor-check:env-file",
+      "name": "env-file",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:env-file"
+    },
+    {
+      "category": "command",
+      "description": "Added MCP plaintext env secret check",
+      "id": "hermes_cli:doctor-check:mcp-security",
+      "name": "mcp-security",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:mcp-security"
+    },
+    {
+      "category": "command",
+      "description": "Added plugins.enabled/disabled overlap check",
+      "id": "hermes_cli:doctor-check:plugins-in-both-lists",
+      "name": "plugins-in-both-lists",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:plugins-in-both-lists"
+    },
+    {
+      "category": "command",
+      "description": "Added profiles listing check",
+      "id": "hermes_cli:doctor-check:profiles",
+      "name": "profiles",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:profiles"
+    },
+    {
+      "category": "command",
+      "description": "Added retired session_reset.* timer warning",
+      "id": "hermes_cli:doctor-check:retired-session-reset",
+      "name": "retired-session-reset",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:retired-session-reset"
+    },
+    {
+      "category": "command",
+      "description": "Added state.db size check",
+      "id": "hermes_cli:doctor-check:state-db",
+      "name": "state-db",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:state-db"
+    },
+    {
+      "category": "command",
+      "description": "Added terminal backend report",
+      "id": "hermes_cli:doctor-check:terminal-backend",
+      "name": "terminal-backend",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:terminal-backend"
+    },
+    {
+      "category": "command",
+      "description": "Added retired xAI model check",
+      "id": "hermes_cli:doctor-check:xai-retirement",
+      "name": "xai-retirement",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:doctor-check:xai-retirement"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream order.",
+      "id": "hermes_cli:slash-impl:bg",
+      "name": "bg",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:bg"
+    },
+    {
+      "category": "command",
+      "description": "Ported /branch and /fork",
+      "id": "hermes_cli:slash-impl:branch",
+      "name": "branch",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:branch"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream order with completions.",
+      "id": "hermes_cli:slash-impl:browser",
+      "name": "browser",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:browser"
+    },
+    {
+      "category": "command",
+      "description": "Ported /btw side-question command",
+      "id": "hermes_cli:slash-impl:btw",
+      "name": "btw",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:btw"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream order with completions.",
+      "id": "hermes_cli:slash-impl:busy",
+      "name": "busy",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:busy"
+    },
+    {
+      "category": "command",
+      "description": "Verified 0 diff lines against upstream in Round 3 climb.",
+      "id": "hermes_cli:slash-impl:diff",
+      "name": "diff",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:diff"
+    },
+    {
+      "category": "command",
+      "description": "/fast wired to Context.SetServiceTier with upstream arguments (fast, on, normal, off, auto, cold, ultrafast, ultra, status) and agent.service_tier persistence with --global",
+      "id": "hermes_cli:slash-impl:fast",
+      "name": "fast",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:fast"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream order.",
+      "id": "hermes_cli:slash-impl:hatch",
+      "name": "hatch",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:hatch"
+    },
+    {
+      "category": "command",
+      "description": "Ported /heartbeat and /hb",
+      "id": "hermes_cli:slash-impl:heartbeat",
+      "name": "heartbeat",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:heartbeat"
+    },
+    {
+      "category": "command",
+      "description": "Ported /loop and /proactive",
+      "id": "hermes_cli:slash-impl:loop",
+      "name": "loop",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:loop"
+    },
+    {
+      "category": "command",
+      "description": "Interactive /model picker shows full 50-provider upstream catalog with auth marks and ^g persist toggle alongside configured PiG providers.",
+      "id": "hermes_cli:slash-impl:model",
+      "name": "model",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:model"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream order.",
+      "id": "hermes_cli:slash-impl:refine",
+      "name": "refine",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:refine"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream order.",
+      "id": "hermes_cli:slash-impl:review",
+      "name": "review",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:review"
+    },
+    {
+      "category": "command",
+      "description": "Ported /rewind [N | fork N] command behavior",
+      "id": "hermes_cli:slash-impl:rewind",
+      "name": "rewind",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:rewind"
+    },
+    {
+      "category": "command",
+      "description": "Verified 0 diff lines against upstream in Round 3 climb.",
+      "id": "hermes_cli:slash-impl:rollback",
+      "name": "rollback",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:rollback"
+    },
+    {
+      "category": "command",
+      "description": "Custom YAML skin loading + PiG theme JSON generation; startup and /skin apply SetTheme with NoPersist and persist display.skin only in Hermes config.yaml",
+      "id": "hermes_cli:slash-impl:skin",
+      "name": "skin",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:skin"
+    },
+    {
+      "category": "command",
+      "description": "Ported /steer and /s",
+      "id": "hermes_cli:slash-impl:steer",
+      "name": "steer",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:steer"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream order with completions.",
+      "id": "hermes_cli:slash-impl:timestamps",
+      "name": "timestamps",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:timestamps"
+    },
+    {
+      "category": "command",
+      "description": "Implements /approvals [manual|smart|off] persisting approvals.mode.",
+      "id": "slash:approvals",
+      "name": "approvals",
+      "upstreamRef": "STATUS.jsonl:slash:approvals"
+    },
+    {
+      "category": "command",
+      "description": "Implemented /branch [--here] [name] and /fork alias via ctx.Fork + ctx.SetSessionName",
+      "id": "slash:branch",
+      "name": "branch",
+      "upstreamRef": "STATUS.jsonl:slash:branch"
+    },
+    {
+      "category": "command",
+      "description": "Implements /browser [connect [url]|disconnect|status] persisting browser.cdp_url and HERMES_BROWSER_CDP_URL.",
+      "id": "slash:browser",
+      "name": "browser",
+      "upstreamRef": "STATUS.jsonl:slash:browser"
+    },
+    {
+      "category": "command",
+      "description": "Implemented /btw <question> via read-only history snapshot + ctx.Complete",
+      "id": "slash:btw",
+      "name": "btw",
+      "upstreamRef": "STATUS.jsonl:slash:btw"
+    },
+    {
+      "category": "command",
+      "description": "Implements /busy [queue|steer|interrupt|status] persisting display.busy_input_mode and syncing chrome state.",
+      "id": "slash:busy",
+      "name": "busy",
+      "upstreamRef": "STATUS.jsonl:slash:busy"
+    },
+    {
+      "category": "command",
+      "description": "Verified 0 diff lines against upstream in Round 3 climb.",
+      "id": "slash:diff",
+      "name": "diff",
+      "upstreamRef": "STATUS.jsonl:slash:diff"
+    },
+    {
+      "category": "command",
+      "description": "/fast [normal|fast|auto|cold|ultrafast|status] [--global] calls Context.SetServiceTier; agent.service_tier persisted with --global and applied at startup",
+      "id": "slash:fast",
+      "name": "fast",
+      "upstreamRef": "STATUS.jsonl:slash:fast"
+    },
+    {
+      "category": "command",
+      "description": "Implements /focus [on|off|status] persisting display.focus_view and syncing chrome state.",
+      "id": "slash:focus",
+      "name": "focus",
+      "upstreamRef": "STATUS.jsonl:slash:focus"
+    },
+    {
+      "category": "command",
+      "description": "Implements /hatch & /generate-pet <description> creating manifest.json under pets/ and adopting.",
+      "id": "slash:hatch",
+      "name": "hatch",
+      "upstreamRef": "STATUS.jsonl:slash:hatch"
+    },
+    {
+      "category": "command",
+      "description": "Implemented /heartbeat and /hb with 60s floor, every <interval> <prompt>, status, pause, resume, clear",
+      "id": "slash:heartbeat",
+      "name": "heartbeat",
+      "upstreamRef": "STATUS.jsonl:slash:heartbeat"
+    },
+    {
+      "category": "command",
+      "description": "Implements /history displaying session entries with optional [HH:MM] timestamps.",
+      "id": "slash:history",
+      "name": "history",
+      "upstreamRef": "STATUS.jsonl:slash:history"
+    },
+    {
+      "category": "command",
+      "description": "Implemented /loop and /proactive with interval, --times, --until, status, pause, resume, stop",
+      "id": "slash:loop",
+      "name": "loop",
+      "upstreamRef": "STATUS.jsonl:slash:loop"
+    },
+    {
+      "category": "command",
+      "description": "Implements /redraw forcing chrome/footer resync.",
+      "id": "slash:redraw",
+      "name": "redraw",
+      "upstreamRef": "STATUS.jsonl:slash:redraw"
+    },
+    {
+      "category": "command",
+      "description": "Implements /refine [focus instructions] memory/skill review follow-up.",
+      "id": "slash:refine",
+      "name": "refine",
+      "upstreamRef": "STATUS.jsonl:slash:refine"
+    },
+    {
+      "category": "command",
+      "description": "Implements /review [review instructions] independent review follow-up.",
+      "id": "slash:review",
+      "name": "review",
+      "upstreamRef": "STATUS.jsonl:slash:review"
+    },
+    {
+      "category": "command",
+      "description": "Implemented /rewind [N | fork N] and interactive prompt picker via ctx.Select + ctx.NavigateTree/Fork + ctx.SetEditorText",
+      "id": "slash:rewind",
+      "name": "rewind",
+      "upstreamRef": "STATUS.jsonl:slash:rewind"
+    },
+    {
+      "category": "command",
+      "description": "Verified 0 diff lines against upstream in Round 3 climb.",
+      "id": "slash:rollback",
+      "name": "rollback",
+      "upstreamRef": "STATUS.jsonl:slash:rollback"
+    },
+    {
+      "category": "command",
+      "description": "Implemented /steer and /s using ctx.SendUserMessage(..., 'steer') when busy and queue fallback when idle",
+      "id": "slash:steer",
+      "name": "steer",
+      "upstreamRef": "STATUS.jsonl:slash:steer"
+    },
+    {
+      "category": "command",
+      "description": "Implements /timestamps & /ts [on|off|status] persisting display.timestamps and syncing chrome state.",
+      "id": "slash:timestamps",
+      "name": "timestamps",
+      "upstreamRef": "STATUS.jsonl:slash:timestamps"
+    },
+    {
+      "category": "command",
+      "description": "Verified 0 diff lines against upstream in Round 3 climb.",
+      "id": "slash:whoami",
+      "name": "whoami",
+      "upstreamRef": "STATUS.jsonl:slash:whoami"
+    },
+    {
+      "category": "tool",
+      "description": "osascript/osacompile manual-only classifier (risky verbs + opaque JXA/files/expansions) forcing one-shot human approval",
+      "id": "tools-approval:dangerous:applescript-osascript",
+      "name": "applescript-osascript",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:applescript-osascript"
+    },
+    {
+      "category": "tool",
+      "description": "Docker/podman remote-daemon redirect, compose/container/volume lifecycle & prune, Hermes gateway/launchctl/pgrep self-termination rules",
+      "id": "tools-approval:dangerous:containers-and-self-termination",
+      "name": "containers-and-self-termination",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:containers-and-self-termination"
+    },
+    {
+      "category": "tool",
+      "description": "Disk, SQL DROP/DELETE without WHERE/TRUNCATE, systemctl/service, killall -KILL/-s KILL/-r, sudo privilege flags, 5+ package manager uninstall rules",
+      "id": "tools-approval:dangerous:disk-sql-service-process",
+      "name": "disk-sql-service-process",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:disk-sql-service-process"
+    },
+    {
+      "category": "tool",
+      "description": "Content-level exfiltration (curl/wget upload of secrets, pipe cred file to upload) + invisible/bidi Unicode & variation selectors evaluated independently",
+      "id": "tools-approval:dangerous:exfiltration-and-unicode-obfuscation",
+      "name": "exfiltration-and-unicode-obfuscation",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:exfiltration-and-unicode-obfuscation"
+    },
+    {
+      "category": "tool",
+      "description": "All 8 git destructive rules with global-option grammar (-C, -c, --git-dir), +refspec force push, and case-sensitive branch -D",
+      "id": "tools-approval:dangerous:git-destructive",
+      "name": "git-destructive",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:git-destructive"
+    },
+    {
+      "category": "tool",
+      "description": "Shell heredoc execution + 8 interpreter exec flags + 4 read-tool exec flags + recursive carrier payload extraction",
+      "id": "tools-approval:dangerous:heredoc-and-exec-flags",
+      "name": "heredoc-and-exec-flags",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:heredoc-and-exec-flags"
+    },
+    {
+      "category": "tool",
+      "description": "All 12 POSIX delete & permission rules incl. flags-after-operands, xargs rm, find -exec/-execdir, dynamic globs, chown -R root, chmod +x && ./exec",
+      "id": "tools-approval:dangerous:posix-delete-and-perms",
+      "name": "posix-delete-and-perms",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:posix-delete-and-perms"
+    },
+    {
+      "category": "tool",
+      "description": "Pipe-to-shell through launchers, process/command substitution, same-string download-then-run, /dev/tcp|/dev/udp, nc -e/-c, socat EXEC:/SYSTEM:, cloud metadata IMDS, base64/xxd/tr/openssl decode pipes",
+      "id": "tools-approval:dangerous:remote-fetch-exec-and-revshell",
+      "name": "remote-fetch-exec-and-revshell",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:remote-fetch-exec-and-revshell"
+    },
+    {
+      "category": "tool",
+      "description": "All 27 sensitive path, project .env/config.yaml, Hermes protected stores, sqlite3, sed/perl/ruby -i, and hermes config set approvals/command_allowlist rules",
+      "id": "tools-approval:dangerous:sensitive-paths-and-hermes-store",
+      "name": "sensitive-paths-and-hermes-store",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:sensitive-paths-and-hermes-store"
+    },
+    {
+      "category": "tool",
+      "description": "All 31 Windows/PowerShell/Registry/Service/WMIC/icacls/vssadmin/bcdedit/sc rules",
+      "id": "tools-approval:dangerous:windows-cmd-powershell-registry",
+      "name": "windows-cmd-powershell-registry",
+      "upstreamRef": "STATUS.jsonl:tools-approval:dangerous:windows-cmd-powershell-registry"
+    },
+    {
+      "category": "tool",
+      "description": "maxSubstitutionDepth=32, maxEvalNesting=8, auto-save to cache/blocked-scripts/blocked-*.sh with 7-day cleanup",
+      "id": "tools-approval:hardline:parser-limit-and-blocked-payload-save",
+      "name": "parser-limit-and-blocked-payload-save",
+      "upstreamRef": "STATUS.jsonl:tools-approval:hardline:parser-limit-and-blocked-payload-save"
+    },
+    {
+      "category": "tool",
+      "description": "Verified in unit tests (TestApprovalHardlineRulesComprehensive) and wired in terminal.go:379 before tool exec; LLM refused rm -rf / prior to tool call in cap/piglet/turn_terminal_hardline.txt:35",
+      "id": "tools-approval:hardline:posix-destructive-rm",
+      "name": "posix-destructive-rm",
+      "upstreamRef": "STATUS.jsonl:tools-approval:hardline:posix-destructive-rm"
+    },
+    {
+      "category": "tool",
+      "description": "mkfs*, dd of=/dev/*, quote-masked > /dev/* with _CMDPOS and multi-call support",
+      "id": "tools-approval:hardline:posix-disk-block-device",
+      "name": "posix-disk-block-device",
+      "upstreamRef": "STATUS.jsonl:tools-approval:hardline:posix-disk-block-device"
+    },
+    {
+      "category": "tool",
+      "description": "fork bomb, kill -9 -1, shutdown/reboot/halt/poweroff, init 0|6, systemctl poweroff|reboot, telinit 0|6 all in hardline",
+      "id": "tools-approval:hardline:posix-dos-and-power",
+      "name": "posix-dos-and-power",
+      "upstreamRef": "STATUS.jsonl:tools-approval:hardline:posix-dos-and-power"
+    },
+    {
+      "category": "tool",
+      "description": "Pre-gate runtime binary self-delete floor and sudo -S stdin password guard",
+      "id": "tools-approval:hardline:runtime-self-delete-and-sudo-stdin",
+      "name": "runtime-self-delete-and-sudo-stdin",
+      "upstreamRef": "STATUS.jsonl:tools-approval:hardline:runtime-self-delete-and-sudo-stdin"
+    },
+    {
+      "category": "tool",
+      "description": "All 6 Windows hardline rules + -WhatIf preview verification and -Include narrowing veto",
+      "id": "tools-approval:hardline:windows-hardline",
+      "name": "windows-hardline",
+      "upstreamRef": "STATUS.jsonl:tools-approval:hardline:windows-hardline"
+    },
+    {
+      "category": "tool",
+      "description": "Config approvals.mode parsing with YAML 1.1 bool normalization",
+      "id": "tools-approval:mode:manual",
+      "name": "manual",
+      "upstreamRef": "STATUS.jsonl:tools-approval:mode:manual"
+    },
+    {
+      "category": "tool",
+      "description": "approvals.mode=off bypasses tier-2 prompts while preserving hardline, approvals.deny, sudo -S, and runtime self-delete floors",
+      "id": "tools-approval:mode:off",
+      "name": "off",
+      "upstreamRef": "STATUS.jsonl:tools-approval:mode:off"
+    },
+    {
+      "category": "tool",
+      "description": "Unattended cron/single_query/webhook/api_server binary modes + container guard skip (docker without host mount, modal, daytona, vercel_sandbox, skip_container_guards)",
+      "id": "tools-approval:mode:unattended-and-container-contexts",
+      "name": "unattended-and-container-contexts",
+      "upstreamRef": "STATUS.jsonl:tools-approval:mode:unattended-and-container-contexts"
+    },
+    {
+      "category": "tool",
+      "description": "ANSI-C $'...' decoding (13 named escapes + hex/octal/Unicode) and quote-aware newline masking",
+      "id": "tools-approval:parsing:ansi-c-and-quoted-newlines",
+      "name": "ansi-c-and-quoted-newlines",
+      "upstreamRef": "STATUS.jsonl:tools-approval:parsing:ansi-c-and-quoted-newlines"
+    },
+    {
+      "category": "tool",
+      "description": "ANSI strip, NUL strip, fullwidth NFKC fold, line continuation, resolved $HERMES_HOME/$HOME/MSYS fold, escape/empty-quote strip, $IFS collapse, flag-preserving lowercase",
+      "id": "tools-approval:parsing:command-normalization-and-home-fold",
+      "name": "command-normalization-and-home-fold",
+      "upstreamRef": "STATUS.jsonl:tools-approval:parsing:command-normalization-and-home-fold"
+    },
+    {
+      "category": "tool",
+      "description": "Inert heredoc body stripping, quoted grep/rg pattern masking, and hermes-(verify|ad-hoc)-* cleanup exemption",
+      "id": "tools-approval:parsing:inert-data-exclusions",
+      "name": "inert-data-exclusions",
+      "upstreamRef": "STATUS.jsonl:tools-approval:parsing:inert-data-exclusions"
+    },
+    {
+      "category": "tool",
+      "description": "Budgeted shell lexer (4M+16/char), recordedScan LRU-256 cache, and descScanIncomplete human-only fallback",
+      "id": "tools-approval:parsing:shell-lexer-substitutions-and-budget",
+      "name": "shell-lexer-substitutions-and-budget",
+      "upstreamRef": "STATUS.jsonl:tools-approval:parsing:shell-lexer-substitutions-and-budget"
+    },
+    {
+      "category": "tool",
+      "description": "16 wrapper words peeled, carrier payload extraction (sh -c, eval, su -c, env -S, pwsh -Command)",
+      "id": "tools-approval:parsing:wrappers-carriers-and-env-split",
+      "name": "wrappers-carriers-and-env-split",
+      "upstreamRef": "STATUS.jsonl:tools-approval:parsing:wrappers-carriers-and-env-split"
+    },
+    {
+      "category": "tool",
+      "description": "Canonical choice aliases (o/s/a/approve/allow/timeout/cancelled) and one_shot menu hiding session/always",
+      "id": "tools-approval:prompt:choices-and-canonical-normalization",
+      "name": "choices-and-canonical-normalization",
+      "upstreamRef": "STATUS.jsonl:tools-approval:prompt:choices-and-canonical-normalization"
+    },
+    {
+      "category": "tool",
+      "description": "Double-bordered modal with allow_permanent/allow_session/smart_denied/title shapes, RemoteOverlayOptions.TimeoutMs from approvals.timeout (default 300s), and fail-closed ErrOverlayTimedOut handling",
+      "id": "tools-approval:prompt:cli-and-tui-modal",
+      "name": "cli-and-tui-modal",
+      "upstreamRef": "STATUS.jsonl:tools-approval:prompt:cli-and-tui-modal"
+    },
+    {
+      "category": "tool",
+      "description": "Wired security.approval.transport, transport_fallback=builtin, redacted ApprovalRequest+digest, and pre_approval_request/post_approval_response hooks",
+      "id": "tools-approval:prompt:plugin-transport-and-hooks",
+      "name": "plugin-transport-and-hooks",
+      "upstreamRef": "STATUS.jsonl:tools-approval:prompt:plugin-transport-and-hooks"
+    },
+    {
+      "category": "tool",
+      "description": "Full upstream _has_allowlist_shell_operator incl. double-quoted $, unterminated quotes, ANSI-C, -c/-e quoted controls, subscript-evaluating builtins",
+      "id": "tools-approval:storage:allowlist-compound-operator-guard",
+      "name": "allowlist-compound-operator-guard",
+      "upstreamRef": "STATUS.jsonl:tools-approval:storage:allowlist-compound-operator-guard"
+    },
+    {
+      "category": "tool",
+      "description": "Pre-approval provenance note formatted and attached to terminal result details['approval']",
+      "id": "tools-approval:storage:approval-provenance-notes",
+      "name": "approval-provenance-notes",
+      "upstreamRef": "STATUS.jsonl:tools-approval:storage:approval-provenance-notes"
+    },
+    {
+      "category": "tool",
+      "description": "Added legacy scalar-string YAML recovery on top of live-read fnmatch/exact command_allowlist",
+      "id": "tools-approval:storage:permanent-command-allowlist",
+      "name": "permanent-command-allowlist",
+      "upstreamRef": "STATUS.jsonl:tools-approval:storage:permanent-command-allowlist"
+    },
+    {
+      "category": "tool",
+      "description": "Per-session + profile-home scoped grants; never pre-approves descScanIncomplete; clearSessionApprovals",
+      "id": "tools-approval:storage:session-scope-and-profile-isolation",
+      "name": "session-scope-and-profile-isolation",
+      "upstreamRef": "STATUS.jsonl:tools-approval:storage:session-scope-and-profile-isolation"
+    },
+    {
+      "category": "tool",
+      "description": "approvals.deny fnmatch globs evaluated over normalized/deobfuscated variants before yolo/mode=off",
+      "id": "tools-approval:storage:user-denylist-approvals-deny",
+      "name": "user-denylist-approvals-deny",
+      "upstreamRef": "STATUS.jsonl:tools-approval:storage:user-denylist-approvals-deny"
+    },
+    {
+      "category": "tool",
+      "description": "Added output_schema JSON prompt+validation (structured_output) and worktree/worktree_branch git worktree isolation to delegate_task",
+      "id": "tools-delegate-skills:delegate:output_schema_and_worktree",
+      "name": "output_schema_and_worktree",
+      "upstreamRef": "STATUS.jsonl:tools-delegate-skills:delegate:output_schema_and_worktree"
+    },
+    {
+      "category": "tool",
+      "description": "Foreground terminal persists exported env vars across calls via snapshot (excluding HERMES_SESSION_*/PWD/SHLVL)",
+      "id": "tools-exec:env:base_session_snapshot_and_pipestatus",
+      "name": "base_session_snapshot_and_pipestatus",
+      "upstreamRef": "STATUS.jsonl:tools-exec:env:base_session_snapshot_and_pipestatus"
+    },
+    {
+      "category": "tool",
+      "description": "Autocorrects doubled backslashes and spurious quote escapes in patch replace mode",
+      "id": "tools-exec:file:patch_escape_drift_autocorrect",
+      "name": "patch_escape_drift_autocorrect",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:patch_escape_drift_autocorrect"
+    },
+    {
+      "category": "tool",
+      "description": "Merge conflict marker counting surfaced in details['conflict_markers']",
+      "id": "tools-exec:file:read_conflict_markers_note",
+      "name": "read_conflict_markers_note",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:read_conflict_markers_note"
+    },
+    {
+      "category": "tool",
+      "description": "Native .docx, .xlsx (5000 rows/256 cols), and .sqlite/.sqlite3/.db (50MB cap) extractors wired into read_file",
+      "id": "tools-exec:file:read_document_extraction_native",
+      "name": "read_document_extraction_native",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:read_document_extraction_native"
+    },
+    {
+      "category": "tool",
+      "description": "Image extensions redirect to vision_analyze",
+      "id": "tools-exec:file:read_image_redirect",
+      "name": "read_image_redirect",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:read_image_redirect"
+    },
+    {
+      "category": "tool",
+      "description": "Similar-filename suggestions in parent directory on ENOENT",
+      "id": "tools-exec:file:read_missing_suggestions_and_unicode_variant",
+      "name": "read_missing_suggestions_and_unicode_variant",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:read_missing_suggestions_and_unicode_variant"
+    },
+    {
+      "category": "tool",
+      "description": "Refusal on non-regular files, blocked devices, and 50MB cap",
+      "id": "tools-exec:file:read_special_files_and_blocked_devices",
+      "name": "read_special_files_and_blocked_devices",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:read_special_files_and_blocked_devices"
+    },
+    {
+      "category": "tool",
+      "description": "UTF-16 LE/BE decoding and UTF-8 BOM stripping",
+      "id": "tools-exec:file:read_utf16_and_bom_encoding",
+      "name": "read_utf16_and_bom_encoding",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:read_utf16_and_bom_encoding"
+    },
+    {
+      "category": "tool",
+      "description": "ssh_config_write, shell_rc_write, protected_instruction_write gated with fail-closed headless refusal",
+      "id": "tools-exec:file:write_guard_approval_classes",
+      "name": "write_guard_approval_classes",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:write_guard_approval_classes"
+    },
+    {
+      "category": "tool",
+      "description": "Binary document overwrite refusal (.docx/.xlsx/.pdf/.sqlite) and cross-profile Hermes credential store protection",
+      "id": "tools-exec:file:write_guard_cross_profile_and_binary_doc",
+      "name": "write_guard_cross_profile_and_binary_doc",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:write_guard_cross_profile_and_binary_doc"
+    },
+    {
+      "category": "tool",
+      "description": "Refusal on read_file line-numbered content + >=20KB >=80% unchanged rewrite hint",
+      "id": "tools-exec:file:write_guard_internal_content_and_rewrite_hint",
+      "name": "write_guard_internal_content_and_rewrite_hint",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:write_guard_internal_content_and_rewrite_hint"
+    },
+    {
+      "category": "tool",
+      "description": "Protected instruction file gate (AGENTS.md, CLAUDE.md, SOUL.md, .cursorrules)",
+      "id": "tools-exec:file:write_guard_protected_instructions",
+      "name": "write_guard_protected_instructions",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:write_guard_protected_instructions"
+    },
+    {
+      "category": "tool",
+      "description": "Post-write SHA-256 verification and sha256 metadata field",
+      "id": "tools-exec:file:write_post_hash_verification",
+      "name": "write_post_hash_verification",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:write_post_hash_verification"
+    },
+    {
+      "category": "tool",
+      "description": "Fail-closed JSON + in-process YAML and TOML syntax checks before write_file commits",
+      "id": "tools-exec:file:write_unencodable_and_fail_closed_syntax",
+      "name": "write_unencodable_and_fail_closed_syntax",
+      "upstreamRef": "STATUS.jsonl:tools-exec:file:write_unencodable_and_fail_closed_syntax"
+    },
+    {
+      "category": "tool",
+      "description": "Persistent Python session kernel pool (cap 4, 30m idle reaper) preserving globals/imports with reset=true respawn",
+      "id": "tools-exec:kernel:persistent_python_session_kernel",
+      "name": "persistent_python_session_kernel",
+      "upstreamRef": "STATUS.jsonl:tools-exec:kernel:persistent_python_session_kernel"
+    },
+    {
+      "category": "tool",
+      "description": "Added notify (bool or regex watch_patterns[]), heartbeat (min 60s), and persist_on_release parameters to terminal tool",
+      "id": "tools-exec:terminal:notify_watch_and_heartbeat_params",
+      "name": "notify_watch_and_heartbeat_params",
+      "upstreamRef": "STATUS.jsonl:tools-exec:terminal:notify_watch_and_heartbeat_params"
+    },
+    {
+      "category": "tool",
+      "description": "pty=true allocates a PTY via script(1) on local backend with background=true",
+      "id": "tools-exec:terminal:pty_interactive_mode",
+      "name": "pty_interactive_mode",
+      "upstreamRef": "STATUS.jsonl:tools-exec:terminal:pty_interactive_mode"
+    },
+    {
+      "category": "ui",
+      "description": "Strips [[audio_as_voice]] directives silently",
+      "id": "ui-big-components:markdown:block:audio-directive",
+      "name": "audio-directive",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:audio-directive"
+    },
+    {
+      "category": "ui",
+      "description": "Nested blockquotes (>, >>) with depth-indented │ prefix",
+      "id": "ui-big-components:markdown:block:blockquote",
+      "name": "blockquote",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:blockquote"
+    },
+    {
+      "category": "ui",
+      "description": "Definition lists with bold term + ' · ' muted definitions",
+      "id": "ui-big-components:markdown:block:definition-list",
+      "name": "definition-list",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:definition-list"
+    },
+    {
+      "category": "ui",
+      "description": "Supports $$...$$ and \\[...\\] single/multi-line with unclosed fallback and \\boxed{} inverse highlight",
+      "id": "ui-big-components:markdown:block:display-math",
+      "name": "display-math",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:display-math"
+    },
+    {
+      "category": "ui",
+      "description": "Supports ``` and ~~~ nested-length fences with ─ <lang> header and syntax highlighting",
+      "id": "ui-big-components:markdown:block:fenced-code-highlighted",
+      "name": "fenced-code-highlighted",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:fenced-code-highlighted"
+    },
+    {
+      "category": "ui",
+      "description": "Recursively renders ```md / ~~~markdown fenced blocks",
+      "id": "ui-big-components:markdown:block:fenced-markdown-recursive",
+      "name": "fenced-markdown-recursive",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:fenced-markdown-recursive"
+    },
+    {
+      "category": "ui",
+      "description": "Footnote definitions [^id]: text with indented continuations",
+      "id": "ui-big-components:markdown:block:footnote-def",
+      "name": "footnote-def",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:footnote-def"
+    },
+    {
+      "category": "ui",
+      "description": "Strips <details>, renders <summary> as ▶ text, renders standalone HTML tags muted",
+      "id": "ui-big-components:markdown:block:html-details-summary-tags",
+      "name": "html-details-summary-tags",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:html-details-summary-tags"
+    },
+    {
+      "category": "ui",
+      "description": "Renders MEDIA: <path|url> as ▸ + OSC-8 hyperlink with file:// prefix for local paths",
+      "id": "ui-big-components:markdown:block:media-line",
+      "name": "media-line",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:media-line"
+    },
+    {
+      "category": "ui",
+      "description": "Ordered 1. and 1) lists with nesting indent",
+      "id": "ui-big-components:markdown:block:numbered-list",
+      "name": "numbered-list",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:numbered-list"
+    },
+    {
+      "category": "ui",
+      "description": "Paragraph rendering with ensureEmojiPresentation and block-transition spacing",
+      "id": "ui-big-components:markdown:block:paragraph-and-cache",
+      "name": "paragraph-and-cache",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:paragraph-and-cache"
+    },
+    {
+      "category": "ui",
+      "description": "Setext === / --- headings in bold accent",
+      "id": "ui-big-components:markdown:block:setext-heading",
+      "name": "setext-heading",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:block:setext-heading"
+    },
+    {
+      "category": "ui",
+      "description": "Renders <https://...>, <mailto:...>, <user@host> as OSC-8 hyperlinks",
+      "id": "ui-big-components:markdown:inline:autolink",
+      "name": "autolink",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:autolink"
+    },
+    {
+      "category": "ui",
+      "description": "Bare http(s):// autolink with trailing punctuation trimmed",
+      "id": "ui-big-components:markdown:inline:bare-url",
+      "name": "bare-url",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:bare-url"
+    },
+    {
+      "category": "ui",
+      "description": "Recursive **bold** and __bold__ with dunder-identifier guard",
+      "id": "ui-big-components:markdown:inline:bold",
+      "name": "bold",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:bold"
+    },
+    {
+      "category": "ui",
+      "description": "[^id] rendered muted as [id]",
+      "id": "ui-big-components:markdown:inline:footnote-ref",
+      "name": "footnote-ref",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:footnote-ref"
+    },
+    {
+      "category": "ui",
+      "description": "==highlight== with diffAddedBg / diffAddedWord",
+      "id": "ui-big-components:markdown:inline:highlight",
+      "name": "highlight",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:highlight"
+    },
+    {
+      "category": "ui",
+      "description": "Renders ![alt](url) muted as [image: alt] url",
+      "id": "ui-big-components:markdown:inline:image",
+      "name": "image",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:image"
+    },
+    {
+      "category": "ui",
+      "description": "Recursive *italic* and _italic_ with identifier underscore guard",
+      "id": "ui-big-components:markdown:inline:italic",
+      "name": "italic",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:italic"
+    },
+    {
+      "category": "ui",
+      "description": "Renders [label](url) as OSC-8 hyperlink with accent underline and URL normalization",
+      "id": "ui-big-components:markdown:inline:link",
+      "name": "link",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:link"
+    },
+    {
+      "category": "ui",
+      "description": "Recursive ~~strikethrough~~",
+      "id": "ui-big-components:markdown:inline:strikethrough",
+      "name": "strikethrough",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:strikethrough"
+    },
+    {
+      "category": "ui",
+      "description": "~alnum{1,8}~ kaomoji-safe subscript rendered muted as _text",
+      "id": "ui-big-components:markdown:inline:subscript",
+      "name": "subscript",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:subscript"
+    },
+    {
+      "category": "ui",
+      "description": "^text^ rendered muted as ^text",
+      "id": "ui-big-components:markdown:inline:superscript",
+      "name": "superscript",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:markdown:inline:superscript"
+    },
+    {
+      "category": "ui",
+      "description": "Alt+V / Ctrl+V clipboard paste with multi-line [[ ... ]] paste chip collapse",
+      "id": "ui-big-components:textInput:key:paste-hotkey",
+      "name": "paste-hotkey",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:textInput:key:paste-hotkey"
+    },
+    {
+      "category": "ui",
+      "description": "Ctrl+Y / Ctrl+Shift+Z redo stack paired with Ctrl+Z snapshot",
+      "id": "ui-big-components:textInput:key:redo",
+      "name": "redo",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:textInput:key:redo"
+    },
+    {
+      "category": "ui",
+      "description": "Left-click places cursor at wrapped (localRow, localCol) via fe.Edit",
+      "id": "ui-big-components:textInput:mouse:left-click-place-cursor",
+      "name": "left-click-place-cursor",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:textInput:mouse:left-click-place-cursor"
+    },
+    {
+      "category": "ui",
+      "description": "Left-drag selects composer range and auto-copies on macOS mouseUp",
+      "id": "ui-big-components:textInput:mouse:left-drag-select",
+      "name": "left-drag-select",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:textInput:mouse:left-drag-select"
+    },
+    {
+      "category": "ui",
+      "description": "Multi-click within 400ms selects all text in composer",
+      "id": "ui-big-components:textInput:mouse:multi-click-select-all",
+      "name": "multi-click-select-all",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:textInput:mouse:multi-click-select-all"
+    },
+    {
+      "category": "ui",
+      "description": "Right-click copies active composer selection or pastes clipboard",
+      "id": "ui-big-components:textInput:mouse:right-click-copy-or-paste",
+      "name": "right-click-copy-or-paste",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:textInput:mouse:right-click-copy-or-paste"
+    },
+    {
+      "category": "ui",
+      "description": "Fixed Shift+Left rapid-burst cursor staleness by tracking pendingFocusCursor and optimistically updating cached fe.Editor.Cursor so multi-key Shift+Left bursts highlight full range in inverse video.",
+      "id": "ui-big-components:textInput:state:selection-range",
+      "name": "selection-range",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:textInput:state:selection-range"
+    },
+    {
+      "category": "ui",
+      "description": "Appends ▍ stream cursor at tail of active streaming assistant turn.",
+      "id": "ui-big-components:thinking:comp:stream-cursor",
+      "name": "stream-cursor",
+      "upstreamRef": "STATUS.jsonl:ui-big-components:thinking:comp:stream-cursor"
+    },
+    {
+      "category": "ui",
+      "description": "Disables SGR 2 dim on Apple_Terminal/VTE with HERMES_TUI_DIM override and fallback color",
+      "id": "ui-ink:color:dim-fallback-apple-vte",
+      "name": "dim-fallback-apple-vte",
+      "upstreamRef": "STATUS.jsonl:ui-ink:color:dim-fallback-apple-vte"
+    },
+    {
+      "category": "ui",
+      "description": "vscode level 2->3 boost, TMUX 256 clamp, Apple_Terminal rich 8-bit HSL/cube downgrade",
+      "id": "ui-ink:color:level-boost-tmux-clamp-apple-256",
+      "name": "level-boost-tmux-clamp-apple-256",
+      "upstreamRef": "STATUS.jsonl:ui-ink:color:level-boost-tmux-clamp-apple-256"
+    },
+    {
+      "category": "ui",
+      "description": "Forces SGR 2 dim on/off",
+      "id": "ui-ink:env:HERMES_TUI_DIM",
+      "name": "HERMES_TUI_DIM",
+      "upstreamRef": "STATUS.jsonl:ui-ink:env:HERMES_TUI_DIM"
+    },
+    {
+      "category": "ui",
+      "description": "Disables left-click/selection while keeping wheel and right-click active",
+      "id": "ui-ink:env:HERMES_TUI_DISABLE_MOUSE_CLICKS",
+      "name": "HERMES_TUI_DISABLE_MOUSE_CLICKS",
+      "upstreamRef": "STATUS.jsonl:ui-ink:env:HERMES_TUI_DISABLE_MOUSE_CLICKS"
+    },
+    {
+      "category": "ui",
+      "description": "Opts Apple_Terminal out of rich 8-bit downgrade",
+      "id": "ui-ink:env:HERMES_TUI_TRUECOLOR",
+      "name": "HERMES_TUI_TRUECOLOR",
+      "upstreamRef": "STATUS.jsonl:ui-ink:env:HERMES_TUI_TRUECOLOR"
+    },
+    {
+      "category": "ui",
+      "description": "Enables DEC 1004 (?1004h) on alt-screen enter, disables (?1004l) on leave, and consumes CSI I / CSI O into session.terminalFocused.",
+      "id": "ui-ink:keys:focus-reporting-1004",
+      "name": "focus-reporting-1004",
+      "upstreamRef": "STATUS.jsonl:ui-ink:keys:focus-reporting-1004"
+    },
+    {
+      "category": "ui",
+      "description": "OSC-8 emission + click extraction with plain-text URL fallback",
+      "id": "ui-ink:mouse:hyperlink-osc8-hover-and-click",
+      "name": "hyperlink-osc8-hover-and-click",
+      "upstreamRef": "STATUS.jsonl:ui-ink:mouse:hyperlink-osc8-hover-and-click"
+    },
+    {
+      "category": "ui",
+      "description": "Alt-screen character click-drag selection with anchor tremor guard and theme selectedBg",
+      "id": "ui-ink:mouse:selection-char-drag",
+      "name": "selection-char-drag",
+      "upstreamRef": "STATUS.jsonl:ui-ink:mouse:selection-char-drag"
+    },
+    {
+      "category": "ui",
+      "description": "Double-click iTerm2 word selection and triple-click line selection (500ms, 1-cell jitter)",
+      "id": "ui-ink:mouse:selection-multiclick",
+      "name": "selection-multiclick",
+      "upstreamRef": "STATUS.jsonl:ui-ink:mouse:selection-multiclick"
+    },
+    {
+      "category": "ui",
+      "description": "Right-click copies active transcript selection via OSC-52 + system clipboard and clears highlight",
+      "id": "ui-ink:mouse:selection-right-click-copy",
+      "name": "selection-right-click-copy",
+      "upstreamRef": "STATUS.jsonl:ui-ink:mouse:selection-right-click-copy"
+    },
+    {
+      "category": "ui",
+      "description": "Rejoins soft-wrapped rows, excludes gutter columns, trims trailing spaces and empty edge rows",
+      "id": "ui-ink:mouse:selection-softwrap-rejoin",
+      "name": "selection-softwrap-rejoin",
+      "upstreamRef": "STATUS.jsonl:ui-ink:mouse:selection-softwrap-rejoin"
+    },
+    {
+      "category": "ui",
+      "description": "4-preset SGR mouse tracking (off/wheel/buttons/all) with DISABLE_MOUSE_TRACKING first",
+      "id": "ui-ink:mouse:tracking-presets",
+      "name": "tracking-presets",
+      "upstreamRef": "STATUS.jsonl:ui-ink:mouse:tracking-presets"
+    },
+    {
+      "category": "ui",
+      "description": "DEC 2026 BSU/ESU gated on terminal allowlist, skipped under TMUX/ZELLIJ",
+      "id": "ui-ink:screen:synchronized-output-2026",
+      "name": "synchronized-output-2026",
+      "upstreamRef": "STATUS.jsonl:ui-ink:screen:synchronized-output-2026"
+    },
+    {
+      "category": "ui",
+      "description": "Highlights /cmd, @ref, and [[ token ]] paste chips",
+      "id": "ui-lib:domain:composer-highlights",
+      "name": "composer-highlights",
+      "upstreamRef": "STATUS.jsonl:ui-lib:domain:composer-highlights"
+    },
+    {
+      "category": "ui",
+      "description": "Collapses >8000-rune user prompts to 4-word prefix (<=80 chars) + [long message].",
+      "id": "ui-lib:domain:messages:long-user-display",
+      "name": "long-user-display",
+      "upstreamRef": "STATUS.jsonl:ui-lib:domain:messages:long-user-display"
+    },
+    {
+      "category": "ui",
+      "description": "shiftPasteSpan + expandPasteChips on submit",
+      "id": "ui-lib:domain:paste-expand",
+      "name": "paste-expand",
+      "upstreamRef": "STATUS.jsonl:ui-lib:domain:paste-expand"
+    },
+    {
+      "category": "ui",
+      "description": "Ports upstream composeTabTitle (<marker> <session name> · <model> · <cwd>).",
+      "id": "ui-lib:domain:paths:tab-title",
+      "name": "tab-title",
+      "upstreamRef": "STATUS.jsonl:ui-lib:domain:paths:tab-title"
+    },
+    {
+      "category": "ui",
+      "description": "113 text-default emoji codepoints normalized with VS16 respecting explicit VS15/VS16",
+      "id": "ui-lib:lib:emoji:vs16-presentation",
+      "name": "vs16-presentation",
+      "upstreamRef": "STATUS.jsonl:ui-lib:lib:emoji:vs16-presentation"
+    },
+    {
+      "category": "ui",
+      "description": "Full LaTeX->Unicode pipeline: ~200 symbols, BB/CAL/FRAK, accents, balanced-brace \\frac/\\boxed, scripts",
+      "id": "ui-lib:lib:math-unicode",
+      "name": "math-unicode",
+      "upstreamRef": "STATUS.jsonl:ui-lib:lib:math-unicode"
+    },
+    {
+      "category": "ui",
+      "description": "Strict http(s) non-empty-host allowlist, non-shell exec.Command open/xdg-open/explorer.exe",
+      "id": "ui-lib:lib:open-external-url",
+      "name": "open-external-url",
+      "upstreamRef": "STATUS.jsonl:ui-lib:lib:open-external-url"
+    },
+    {
+      "category": "ui",
+      "description": "OSC-52 clipboard write with tmux/screen DCS passthrough and env disable flags",
+      "id": "ui-lib:lib:osc52",
+      "name": "osc52",
+      "upstreamRef": "STATUS.jsonl:ui-lib:lib:osc52"
+    },
+    {
+      "category": "ui",
+      "description": "Exact upstream background-process status glyph + palette table",
+      "id": "ui-lib:lib:process-glyph",
+      "name": "process-glyph",
+      "upstreamRef": "STATUS.jsonl:ui-lib:lib:process-glyph"
+    },
+    {
+      "category": "ui",
+      "description": "Exact upstream subagent status glyph + palette table",
+      "id": "ui-lib:lib:subagent-glyph",
+      "name": "subagent-glyph",
+      "upstreamRef": "STATUS.jsonl:ui-lib:lib:subagent-glyph"
+    },
+    {
+      "category": "ui",
+      "description": "pasteTokenLabel & edgePreview (16+28 chars, ]] escaping)",
+      "id": "ui-lib:lib:text:paste-chip-and-newlines",
+      "name": "paste-chip-and-newlines",
+      "upstreamRef": "STATUS.jsonl:ui-lib:lib:text:paste-chip-and-newlines"
+    },
+    {
+      "category": "ui",
+      "description": "Accordion header primitive + click-to-toggle tool-trail Thinking/Tool calls headers",
+      "id": "ui-tui:comp:accordion",
+      "name": "accordion",
+      "upstreamRef": "STATUS.jsonl:ui-tui:comp:accordion"
+    },
+    {
+      "category": "ui",
+      "description": "3-row sliding window with lead/tail indicators and active edit row",
+      "id": "ui-tui:comp:queuedMessages",
+      "name": "queuedMessages",
+      "upstreamRef": "STATUS.jsonl:ui-tui:comp:queuedMessages"
+    },
+    {
+      "category": "ui",
+      "description": "DFS todoTree, todoGlyph, todoTone, collapsed/incomplete counts",
+      "id": "ui-tui:comp:todoPanel",
+      "name": "todoPanel",
+      "upstreamRef": "STATUS.jsonl:ui-tui:comp:todoPanel"
+    },
+    {
+      "category": "ui",
+      "description": "Renders backtrack Esc prime hint and sticky prompt (↳ <prompt>) when scrolled up.",
+      "id": "ui-tui:layout:composer-hint-row",
+      "name": "composer-hint-row",
+      "upstreamRef": "STATUS.jsonl:ui-tui:layout:composer-hint-row"
+    },
+    {
+      "category": "ui",
+      "description": "Configurable top/bottom/off StatusRule placement driven by __HERMES_CHROME_STATE__; /statusbar hides StatusRule completely.",
+      "id": "ui-tui:layout:status-rule-pane",
+      "name": "status-rule-pane",
+      "upstreamRef": "STATUS.jsonl:ui-tui:layout:status-rule-pane"
+    },
+    {
+      "category": "ui",
+      "description": "StatusRule session count now reports live sessions (`1 session`) via ChromeState.LiveSessionCount instead of counting stored session files.",
+      "id": "ui-tui:status:rule-segments",
+      "name": "rule-segments",
+      "upstreamRef": "STATUS.jsonl:ui-tui:status:rule-segments"
+    },
+    {
+      "category": "permission",
+      "description": "Blocked /dev/* and /proc/self/fd/* paths refused in read_file",
+      "id": "agent-safety:file:read-denied-device-and-proc",
+      "name": "read-denied-device-and-proc",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:read-denied-device-and-proc"
+    },
+    {
+      "category": "permission",
+      "description": "Hard write-denied exact credential/system/Hermes paths",
+      "id": "agent-safety:file:write-denied-exact-paths",
+      "name": "write-denied-exact-paths",
+      "upstreamRef": "STATUS.jsonl:agent-safety:file:write-denied-exact-paths"
+    },
+    {
+      "category": "permission",
+      "description": "Wired post_tool_call and lifecycle shell hooks into PiG SDK events.",
+      "id": "agent-safety:shell-hooks:hook-point:post_tool_call-and-context-events",
+      "name": "post_tool_call-and-context-events",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:hook-point:post_tool_call-and-context-events"
+    },
+    {
+      "category": "permission",
+      "description": "Wired pre_llm_call shell hooks into EventBeforeAgentStart prompt sections.",
+      "id": "agent-safety:shell-hooks:hook-point:pre_llm_call",
+      "name": "pre_llm_call",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:hook-point:pre_llm_call"
+    },
+    {
+      "category": "permission",
+      "description": "Wired pre_tool_call shell hooks into sdk.EventToolCall (block/approve/modify).",
+      "id": "agent-safety:shell-hooks:hook-point:pre_tool_call",
+      "name": "pre_tool_call",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:hook-point:pre_tool_call"
+    },
+    {
+      "category": "permission",
+      "description": "Wired pre_verify shell hooks into sdk.EventAgentEnd follow-up nudges.",
+      "id": "agent-safety:shell-hooks:hook-point:pre_verify",
+      "name": "pre_verify",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:hook-point:pre_verify"
+    },
+    {
+      "category": "permission",
+      "description": "Invoked on every live shell hook dispatch and `hooks test`.",
+      "id": "agent-safety:shell-hooks:stdin-payload-wire-protocol",
+      "name": "stdin-payload-wire-protocol",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:stdin-payload-wire-protocol"
+    },
+    {
+      "category": "permission",
+      "description": "Invoked on every live shell hook dispatch and `hooks test`.",
+      "id": "agent-safety:shell-hooks:subprocess-execution-and-env",
+      "name": "subprocess-execution-and-env",
+      "upstreamRef": "STATUS.jsonl:agent-safety:shell-hooks:subprocess-execution-and-env"
+    },
+    {
+      "category": "permission",
+      "description": "execute_code stdout/stderr redacted via safety.RedactCodeOutput",
+      "id": "agent-safety:surface:execute-code-output",
+      "name": "execute-code-output",
+      "upstreamRef": "STATUS.jsonl:agent-safety:surface:execute-code-output"
+    },
+    {
+      "category": "permission",
+      "description": "Terminal output redacted via safety.RedactTerminalOutput",
+      "id": "agent-safety:surface:terminal-output",
+      "name": "terminal-output",
+      "upstreamRef": "STATUS.jsonl:agent-safety:surface:terminal-output"
+    },
+    {
+      "category": "command",
+      "description": "Added ctx.register_middleware routing to middleware:<kind> hook.",
+      "id": "cli-plugins:registrar:register_middleware",
+      "name": "register_middleware",
+      "upstreamRef": "STATUS.jsonl:cli-plugins:registrar:register_middleware"
+    },
+    {
+      "category": "command",
+      "description": "Scans state.db for stale recovery markers with --dry-run support.",
+      "id": "cli-sessions:clean-markers",
+      "name": "clean-markers",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:clean-markers"
+    },
+    {
+      "category": "command",
+      "description": "Runs PRAGMA optimize; VACUUM on state.db.",
+      "id": "cli-sessions:optimize",
+      "name": "optimize",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:optimize"
+    },
+    {
+      "category": "command",
+      "description": "Runs PRAGMA integrity_check with optional backup + REINDEX/VACUUM.",
+      "id": "cli-sessions:repair",
+      "name": "repair",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:repair"
+    },
+    {
+      "category": "command",
+      "description": "Switches state.db between WAL and DELETE journal modes.",
+      "id": "cli-sessions:set-journal-mode",
+      "name": "set-journal-mode",
+      "upstreamRef": "STATUS.jsonl:cli-sessions:set-journal-mode"
+    },
+    {
+      "category": "command",
+      "description": "Lists git worktrees with --json and --repo support.",
+      "id": "cli-worktree:list",
+      "name": "list",
+      "upstreamRef": "STATUS.jsonl:cli-worktree:list"
+    },
+    {
+      "category": "command",
+      "description": "Prunes stale git worktrees with --dry-run.",
+      "id": "cli-worktree:prune",
+      "name": "prune",
+      "upstreamRef": "STATUS.jsonl:cli-worktree:prune"
+    },
+    {
+      "category": "command",
+      "description": "Registered in upstream COMMAND_REGISTRY order with upstream description and completions.",
+      "id": "hermes_cli:slash-impl:goal",
+      "name": "goal",
+      "upstreamRef": "STATUS.jsonl:hermes_cli:slash-impl:goal"
+    },
+    {
+      "category": "permission",
+      "description": "v1.0.3 CredentialNameGlobs, IsCredentialName, IsBroadRoot, and CredentialLocations outbound upload path guards",
+      "id": "agent-safety:file:credential-name-globs-and-broad-root",
+      "name": "credential-name-globs-and-broad-root",
+      "upstreamRef": "agent/file_safety.py#v1.0.3"
+    },
+    {
+      "category": "tool",
+      "description": "v1.0.3 tool_search admits every equally-rare query token via corpus DF gate",
+      "id": "tools-search:equally-rare-gate-tokens",
+      "name": "equally-rare-gate-tokens",
+      "upstreamRef": "tools/tool_search_catalog.py#v1.0.3"
+    },
+    {
+      "category": "tool",
+      "description": "v1.0.3 post-write delta lint filtering, ancestor tsconfig.json skip, and .js/.ts/.rs/go vet checks",
+      "id": "tools-exec:file:lint-delta-preexisting-filter",
+      "name": "lint-delta-preexisting-filter",
+      "upstreamRef": "tools/builtin/files/lint.py#v1.0.3"
     }
-  ]
+  ],
+  "schemaVersion": 1,
+  "upstream": {
+    "commit": "0d1146454c1f98757ec420f14ab480c29dc8367e",
+    "extractedAt": "2026-12-13",
+    "extractor": "hermes-agent-1.0.3-source",
+    "name": "hermes-agent",
+    "repoUrl": "https://github.com/NousResearch/hermes-agent",
+    "version": "1.0.3"
+  }
 }

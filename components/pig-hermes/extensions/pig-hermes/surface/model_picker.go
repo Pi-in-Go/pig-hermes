@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 )
 
@@ -167,6 +167,12 @@ func (s *state) cmdModel(ctx sdk.Context, args string) error {
 	}
 
 	if !ctx.HasUI() {
+		if req.ForceRefresh {
+			if available, err := ctx.ModelRegistry().GetAvailable(); err == nil {
+				s.show(ctx, fmt.Sprintf("Current model: %s (%d available models refreshed)", safeContextModel(ctx), len(available)))
+				return nil
+			}
+		}
 		s.show(ctx, fmt.Sprintf("Current model: %s", safeContextModel(ctx)))
 		return nil
 	}
@@ -184,7 +190,11 @@ func (s *state) cmdModel(ctx sdk.Context, args string) error {
 
 	curModel := safeContextModel(ctx)
 	curProvider := strings.TrimSpace(ctx.ModelProvider())
-	if picked, ok := openHermesModelPickerOverlay(ctx, available, curProvider, curModel); ok {
+	picked, ok := openHermesModelPickerOverlay(ctx, available, curProvider, curModel)
+	if !ok && !customFrontendCheck(ctx) {
+		picked, ok = selectModelStockTUI(ctx, available, curProvider, curModel)
+	}
+	if ok {
 		selectedProv, _ := picked["provider"].(string)
 		targetID, _ := picked["model"].(string)
 		persistGlobal, _ := picked["persist_global"].(bool)
@@ -200,11 +210,74 @@ func (s *state) cmdModel(ctx sdk.Context, args string) error {
 				s.show(ctx, fmt.Sprintf("Model %s/%s is not available.", selectedProv, targetID))
 				return nil
 			}
-			s.finishModelSwitch(ctx, selectedProv, targetID, persistGlobal, chosenReasoning)
+			s.finishModelSwitch(ctx, selectedProv, targetID, persistGlobal || req.IsGlobal, chosenReasoning)
 		}
 		return nil
 	}
 	return nil
+}
+
+// selectModelStockTUI provides a clean 2-step ctx.Select fallback on stock PiG TUI
+// without emitting any __HERMES_OVERLAY__ control markers.
+func selectModelStockTUI(ctx sdk.Context, available []map[string]any, curProvider, curModel string) (map[string]any, bool) {
+	rows, _ := buildUpstreamModelPickerProviders(available, curProvider, curModel)
+	var authRows []modelPickerProviderRow
+	var provLabels []string
+	for _, r := range rows {
+		if !r.Authenticated || len(r.Models) == 0 {
+			continue
+		}
+		authRows = append(authRows, r)
+		mark := "●"
+		if r.IsCurrent {
+			mark = "*"
+		}
+		provLabels = append(provLabels, fmt.Sprintf("%s %s · %d model(s)", mark, r.Name, r.TotalModels))
+	}
+	if len(authRows) == 0 {
+		return nil, false
+	}
+	chosenProvLabel, ok, err := ctx.Select("Select provider (step 1/2)", provLabels)
+	if err != nil || !ok || chosenProvLabel == "" {
+		return nil, false
+	}
+	var chosenProv modelPickerProviderRow
+	foundProv := false
+	for i, lbl := range provLabels {
+		if lbl == chosenProvLabel {
+			chosenProv = authRows[i]
+			foundProv = true
+			break
+		}
+	}
+	if !foundProv || len(chosenProv.Models) == 0 {
+		return nil, false
+	}
+	chosenModelID, ok, err := ctx.Select(fmt.Sprintf("Select model — %s (step 2/2)", chosenProv.Name), chosenProv.Models)
+	if err != nil || !ok || chosenModelID == "" {
+		return nil, false
+	}
+	var target map[string]any
+	for i, mid := range chosenProv.Models {
+		if mid == chosenModelID && i < len(chosenProv.RawModels) {
+			target = chosenProv.RawModels[i]
+			break
+		}
+	}
+	if target == nil {
+		return nil, false
+	}
+	provSlug := chosenProv.RegistrySlug
+	if provSlug == "" {
+		provSlug = chosenProv.Slug
+	}
+	return map[string]any{
+		"provider":       provSlug,
+		"model":          chosenModelID,
+		"target":         target,
+		"persist_global": false,
+		"reasoning":      "",
+	}, true
 }
 
 func (s *state) applyDirectModelSwitch(ctx sdk.Context, req ModelSwitchRequest) error {

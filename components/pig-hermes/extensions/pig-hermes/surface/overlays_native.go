@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 const hermesOverlayPrefix = "__HERMES_OVERLAY_B64__:"
@@ -117,7 +117,7 @@ func (c *hermesPagerComponent) HandleInput(data string) (sdk.RemoteComponentResu
 	return sdk.RemoteComponentResult{}, nil
 }
 func openHermesPagerOverlay(ctx sdk.Context, title string, lines []string, pageSize int, width int) bool {
-	if !ctx.HasCustomFrontend() {
+	if !customFrontendCheck(ctx) {
 		return false
 	}
 	comp := &hermesPagerComponent{
@@ -663,6 +663,14 @@ func (c *modelPickerComponent) HandleInput(data string) (sdk.RemoteComponentResu
 				c.filter = string(r[:len(r)-1])
 				c.providerIdx = 0
 			}
+		case "\x04": // Ctrl+D disconnect
+			if prov, ok := c.selectedProvider(); ok {
+				if !prov.Authenticated {
+					c.notice = fmt.Sprintf("Provider %s is not connected.", prov.Name)
+				} else {
+					c.notice = fmt.Sprintf("Use /logout or remove %s credentials from .env / auth.json to disconnect.", prov.Name)
+				}
+			}
 		case "\r", "\n":
 			if prov, ok := c.selectedProvider(); ok {
 				if !prov.Authenticated || len(prov.Models) == 0 {
@@ -832,7 +840,7 @@ func buildUpstreamModelPickerProviders(available []map[string]any, curProvider, 
 }
 
 func openHermesModelPickerOverlay(ctx sdk.Context, available []map[string]any, curProvider, curModel string) (map[string]any, bool) {
-	if !ctx.HasCustomFrontend() {
+	if !customFrontendCheck(ctx) {
 		return nil, false
 	}
 	rows, initIdx := buildUpstreamModelPickerProviders(available, curProvider, curModel)

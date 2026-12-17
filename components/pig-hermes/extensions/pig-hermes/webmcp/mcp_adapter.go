@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
@@ -82,10 +82,8 @@ func TranslateMCPServerConfig(name string, srv config.MCPServerConfig, cfg ...*c
 		return out, true, ""
 	}
 
-	inheritEnv := false
 	out.Type = "stdio"
 	out.Command = cmd
-	out.InheritEnv = &inheritEnv
 	if len(srv.Args) > 0 {
 		args := make([]string, len(srv.Args))
 		for i, a := range srv.Args {

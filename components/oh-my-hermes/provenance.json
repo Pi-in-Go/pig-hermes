@@ -9,7 +9,7 @@
       "name": "oh-my-hermes",
       "authors": ["oh-my-hermes contributors"],
       "url": "https://github.com/rlaope/oh-my-hermes",
-      "revision": "e1c729b799f266891aa5724ecad223d587b21205",
+      "revision": "8eca402ee17e7d8062dab24e2a726effe7aecdd5",
       "license": "MIT",
       "licenseFile": "licenses/oh-my-hermes-LICENSE",
       "attributionFile": "CREDITS.md"
@@ -18,7 +18,7 @@
       "name": "hermes-agent",
       "authors": ["Nous Research"],
       "url": "https://github.com/NousResearch/hermes-agent",
-      "revision": "a6d60eda2aa6d0bf59189a79647ca8e35600a141",
+      "revision": "0d1146454c1f98757ec420f14ab480c29dc8367e",
       "license": "MIT",
       "licenseFile": "licenses/hermes-agent-LICENSE",
       "attributionFile": "CREDITS.md"
