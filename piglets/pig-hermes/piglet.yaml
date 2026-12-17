@@ -5,7 +5,6 @@ name: pig-hermes
 description: "An homage to Nous Research's Hermes Agent on PiG: Hermes's tools, bounded memory, skills, three-tier prompt, session search, delegation, cron, web/MCP, and slash commands as a single fused Go binary. Unofficial; not affiliated with Nous Research."
 release:
   version: 0.1.0
-  changelog: ./CHANGELOG.md
 build:
   extensionRealization: fused
   targets: [linux/amd64, linux/arm64, darwin/arm64, darwin/amd64, windows/amd64]
@@ -53,19 +52,7 @@ discovery:
   extensions: [user, workspace]
   skills: [user, workspace]
 contextFiles: trusted-only
-projectTrust:
-  paths:
-    - .hermes
-    - .hermes.md
-    - HERMES.md
-    - .cursorrules
-    - .cursor/rules
 settings:
   quietStartup: true
   tuiMode: fullscreen
-  startupNoticeStyle: framed
-  startupChangelogMode: summary
-  autocompleteStyle: modern
-  autocompleteMaxVisible: 16
-  clearOnStart: true
   theme: hermes-default

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/delegation"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"

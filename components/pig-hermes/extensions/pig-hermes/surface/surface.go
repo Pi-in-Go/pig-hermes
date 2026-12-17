@@ -6,7 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
@@ -214,7 +214,7 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 			}
 			_ = ctx.RegisterSprite(HermesSpriteDefinition())
 			_ = ctx.SetLogin(HermesLoginDefinition())
-			_, _ = ctx.SetTheme(HermesThemeName(st.currentSkin().Name), sdk.SetThemeOptions{NoPersist: true})
+			_, _ = ctx.SetTheme(HermesThemeName(st.currentSkin().Name))
 			st.installInputRuleWidget(ctx)
 			st.installFooterRenderer(ctx)
 			st.installSlashAutocompleteProvider(ctx)
@@ -988,12 +988,18 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 	ext.RegisterCommand("pet", sdk.CommandOptions{
 		Description: "Toggle or adopt a petdex mascot (/pet, /pet list, /pet <slug>)",
 		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
-			return filterCompletions(prefix, []sdk.AutocompleteItem{
+			items := []sdk.AutocompleteItem{
 				{Value: "toggle", Description: "Toggle pet visibility"},
+				{Value: "on", Description: "Show the active pet"},
+				{Value: "off", Description: "Put pet away"},
+				{Value: "status", Description: "Show current pet status"},
 				{Value: "list", Description: "Show petdex gallery"},
 				{Value: "scale ", Description: "Set pet display scale"},
-				{Value: "off", Description: "Put pet away"},
-			}), nil
+			}
+			for _, p := range builtinPets {
+				items = append(items, sdk.AutocompleteItem{Value: p.Slug, Description: p.Description})
+			}
+			return filterCompletions(prefix, items), nil
 		},
 		Handler: st.cmdPet,
 	})
@@ -1403,7 +1409,7 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 		_ = EnsureThemeFiles(agentDir)
 		_ = EnsureSkinThemeFile(agentDir, sk)
 	}
-	_, _ = ctx.SetTheme("hermes-"+strings.ToLower(sk.Name), sdk.SetThemeOptions{NoPersist: true})
+	_, _ = ctx.SetTheme("hermes-" + strings.ToLower(sk.Name))
 	_ = config.SetKey(s.paths.ConfigFile, "display.skin", sk.Name)
 	s.updateStatusBar(ctx)
 	s.installInputRuleWidget(ctx)
@@ -1970,7 +1976,7 @@ func (s *state) cmdSetup(ctx sdk.Context, args string) error {
 			if agentDir := resolveAgentDir(); agentDir != "" {
 				_ = EnsureThemeFiles(agentDir)
 			}
-			_, _ = ctx.SetTheme(HermesThemeName(sk.Name), sdk.SetThemeOptions{NoPersist: true})
+			_, _ = ctx.SetTheme(HermesThemeName(sk.Name))
 			changes = append(changes, "skin="+sk.Name)
 		}
 		if flagProvider != "" {

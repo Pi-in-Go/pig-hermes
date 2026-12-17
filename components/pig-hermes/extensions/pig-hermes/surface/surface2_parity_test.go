@@ -12,13 +12,70 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/surface"
 )
 
+func TestNoRawHermesChromeStateLeakWithoutCustomFrontend(t *testing.T) {
+	restore := surface.SetCustomFrontendCheckForTest(func(sdk.Context) bool { return false })
+	defer restore()
+
+	var leaked []string
+	checkLeak := func(source, text string) {
+		for _, marker := range []string{
+			"__HERMES_CHROME_STATE__",
+			"__HERMES_WELCOME_DATA__",
+			"__HERMES_DOCK_TODO__",
+			"__HERMES_DOCK_QUEUE__",
+		} {
+			if strings.Contains(text, marker) {
+				leaked = append(leaked, source+": "+text)
+			}
+		}
+	}
+
+	h, _ := setupParitySurface(t, func(method string, args map[string]any) (any, string) {
+		switch method {
+		case "ui.setWidget":
+			key, _ := args["key"].(string)
+			if rawLines, ok := args["content"].([]any); ok {
+				for _, l := range rawLines {
+					if s, ok := l.(string); ok {
+						checkLeak("widget:"+key, s)
+					}
+				}
+			}
+			return map[string]any{}, ""
+		case "ui.setStatus":
+			key, _ := args["key"].(string)
+			text, _ := args["text"].(string)
+			checkLeak("status:"+key, text)
+			return map[string]any{}, ""
+		case "getActiveTools":
+			return map[string]any{"tools": []string{"terminal", "read_file"}}, ""
+		case "getSessionId":
+			return map[string]any{"sessionId": "abcdef1234567890"}, ""
+		}
+		return map[string]any{}, ""
+	})
+
+	h.fireEvent("session_start", nil)
+	h.runCommand("statusbar", "off")
+	h.runCommand("statusbar", "bottom")
+	h.runCommand("timestamps", "on")
+	h.runCommand("queue", "add follow-up task")
+
+	if len(leaked) > 0 {
+		t.Fatalf("raw internal __HERMES_*__ marker leaked without custom frontend:\n%s", strings.Join(leaked, "\n"))
+	}
+}
+
 func TestChromeStateAndWelcomeWidgetsViaFakeHost(t *testing.T) {
+	restore := surface.SetCustomFrontendCheckForTest(func(sdk.Context) bool { return true })
+	defer restore()
+
 	widgets := map[string][]string{}
 	h, p := setupParitySurface(t, func(method string, args map[string]any) (any, string) {
 		switch method {
@@ -185,6 +242,28 @@ func TestExtendedSlashCommandsViaFakeHost(t *testing.T) {
 	h.runCommand("whoami", "")
 	if !strings.Contains(lastShownText(h), "admin") {
 		t.Fatalf("unexpected /whoami: %s", lastShownText(h))
+	}
+
+	h.runCommand("battery", "on")
+	h.runCommand("battery", "status")
+	if !strings.Contains(lastShownText(h), "battery indicator") {
+		t.Fatalf("unexpected /battery status: %s", lastShownText(h))
+	}
+	h.runCommand("footer", "on")
+	if !strings.Contains(lastShownText(h), "Runtime footer: **ON**") {
+		t.Fatalf("unexpected /footer on: %s", lastShownText(h))
+	}
+	h.runCommand("verbose", "new")
+	if !strings.Contains(lastShownText(h), "verbose: new") {
+		t.Fatalf("unexpected /verbose new: %s", lastShownText(h))
+	}
+	h.runCommand("config", "")
+	if !strings.Contains(lastShownText(h), "Hermes Configuration") {
+		t.Fatalf("unexpected /config: %s", lastShownText(h))
+	}
+	h.runCommand("autoprune", "status")
+	if !strings.Contains(lastShownText(h), "Auto-prune is") {
+		t.Fatalf("unexpected /autoprune status: %s", lastShownText(h))
 	}
 }
 

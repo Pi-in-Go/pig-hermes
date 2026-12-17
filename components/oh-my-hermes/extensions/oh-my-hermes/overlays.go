@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/kit"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/kit"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
 	hermespaths "github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
@@ -19,6 +19,7 @@ const omhDAGWidgetKey = "omh_dag"
 type modelPreset struct {
 	Label    string
 	Model    string
+	Provider string
 	Thinking string
 }
 
@@ -43,7 +44,7 @@ func availableModelPresets(ctx sdk.Context) []modelPreset {
 		if prov = strings.TrimSpace(prov); prov != "" {
 			label = fmt.Sprintf("%s (%s)", id, prov)
 		}
-		presets = append(presets, modelPreset{Label: label, Model: id, Thinking: "medium"})
+		presets = append(presets, modelPreset{Label: label, Model: id, Provider: prov, Thinking: "medium"})
 	}
 	sort.Slice(presets, func(i, j int) bool { return presets[i].Model < presets[j].Model })
 	return presets
@@ -147,9 +148,24 @@ func (s *surfaceState) runInteractiveModelOverlay(ctx sdk.Context) error {
 
 func (s *surfaceState) editCategoryModelChain(ctx sdk.Context, cat string, isOverridden bool) error {
 	presets := availableModelPresets(ctx)
-	options := make([]string, 0, len(presets)+3)
-	presetByLabel := make(map[string]modelPreset, len(presets))
+	favList := ReadModelFavorites(s.paths().Home)
+	favSet := make(map[string]bool, len(favList))
+	for _, f := range favList {
+		favSet[f] = true
+	}
+	var starredPresets, otherPresets []modelPreset
 	for _, p := range presets {
+		if IsModelFavorite(favSet, p.Provider, p.Model) {
+			p.Label = "★ " + p.Label
+			starredPresets = append(starredPresets, p)
+		} else {
+			otherPresets = append(otherPresets, p)
+		}
+	}
+	orderedPresets := append(starredPresets, otherPresets...)
+	options := make([]string, 0, len(orderedPresets)+3)
+	presetByLabel := make(map[string]modelPreset, len(orderedPresets))
+	for _, p := range orderedPresets {
 		options = append(options, p.Label)
 		presetByLabel[p.Label] = p
 	}

@@ -1,6 +1,6 @@
 package surface
 
-import sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+import sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // PiG v0.8.0 native login / sprite grid dimensions.
 const (

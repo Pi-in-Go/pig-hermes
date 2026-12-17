@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/todo"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/agents"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/sessions"
@@ -24,8 +24,10 @@ const (
 
 // syncTodoDockWidget pushes the active session's todo list to the dock widget channel
 // so the native frontend renders upstream's docked TodoPanel above the StatusRule.
+// Only emitted when a custom frontend is active so stock TUI never renders raw
+// `__HERMES_DOCK_TODO__:` carrier markers.
 func (s *state) syncTodoDockWidget(ctx sdk.Context) {
-	if !safeHasUI(ctx) {
+	if !safeHasUI(ctx) || !customFrontendCheck(ctx) {
 		return
 	}
 	sid, _ := ctx.GetSessionID()
@@ -46,8 +48,10 @@ func (s *state) syncTodoDockWidget(ctx sdk.Context) {
 
 // syncQueueDockWidget pushes the active /queue prompt list to the dock widget channel
 // so the native frontend renders upstream's docked QueuedMessages 3-row window.
+// Only emitted when a custom frontend is active so stock TUI never renders raw
+// `__HERMES_DOCK_QUEUE__:` carrier markers.
 func (s *state) syncQueueDockWidget(ctx sdk.Context) {
-	if !safeHasUI(ctx) {
+	if !safeHasUI(ctx) || !customFrontendCheck(ctx) {
 		return
 	}
 	s.mu.RLock()
@@ -239,7 +243,13 @@ func (c *agentsOverlayComponent) HandleInput(data string) (sdk.RemoteComponentRe
 		if c.selected < len(vis)-1 {
 			c.selected++
 		}
-	case "t", "T", "\r", "\n":
+	case "g":
+		c.selected = 0
+	case "G":
+		if len(vis) > 0 {
+			c.selected = len(vis) - 1
+		}
+	case "t", "T", "d", "D", "\x1b[C", "\r", "\n":
 		if c.selected >= 0 && c.selected < len(vis) {
 			r := vis[c.selected]
 			c.tailTitle = r.label
@@ -248,9 +258,19 @@ func (c *agentsOverlayComponent) HandleInput(data string) (sdk.RemoteComponentRe
 				c.tailLines = c.tailLines[len(c.tailLines)-14:]
 			}
 		}
-	case "s", "S":
+	case "s", "S", "e", "E":
 		c.steerMode = true
 		c.steerBuf = ""
+	case "x", "X":
+		if c.selected >= 0 && c.selected < len(vis) {
+			r := vis[c.selected]
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "stop", "kind": r.kind, "id": r.id}}, nil
+		}
+	case "p", "P":
+		if c.selected >= 0 && c.selected < len(vis) {
+			r := vis[c.selected]
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "pause", "kind": r.kind, "id": r.id, "status": r.status}}, nil
+		}
 	}
 	return sdk.RemoteComponentResult{}, nil
 }
@@ -306,6 +326,15 @@ func (s *state) cmdAgents(ctx sdk.Context, _ string) error {
 			detail: fmt.Sprintf("Loop every %ds\nTicks: %d\nStatus: %s\nPrompt: %s", s.loop.spec.IntervalSeconds, s.loop.ticks, st, s.loop.spec.Prompt),
 		})
 	}
+	for _, t := range s.bgTasks {
+		rows = append(rows, agentsOverlayRow{
+			kind:   "process",
+			id:     t.ID,
+			status: t.Status,
+			label:  fmt.Sprintf("#%d %s — %s", t.Number, t.ID, truncateLine(t.Prompt, 40)),
+			detail: fmt.Sprintf("Task #%d (%s)\nStatus: %s\nPrompt: %s", t.Number, t.ID, t.Status, t.Prompt),
+		})
+	}
 	s.mu.RUnlock()
 
 	if !safeHasUI(ctx) {
@@ -325,7 +354,7 @@ func (s *state) cmdAgents(ctx sdk.Context, _ string) error {
 	comp := &agentsOverlayComponent{
 		title:         fmt.Sprintf("Hermes Agents (%d)", len(rows)),
 		rows:          rows,
-		nativeOverlay: ctx.HasCustomFrontend(),
+		nativeOverlay: customFrontendCheck(ctx),
 	}
 	res, err := ctx.Custom(comp, sdk.RemoteOverlayOptions{
 		Title:          "Agents",
@@ -334,9 +363,83 @@ func (s *state) cmdAgents(ctx sdk.Context, _ string) error {
 		HeightFraction: 0.72,
 	})
 	if err == nil {
-		if m, ok := res.(map[string]any); ok && m["action"] == "steer" {
-			if txt, _ := m["text"].(string); strings.TrimSpace(txt) != "" {
-				return s.cmdSteer(ctx, txt)
+		if m, ok := res.(map[string]any); ok {
+			action, _ := m["action"].(string)
+			kind, _ := m["kind"].(string)
+			id, _ := m["id"].(string)
+			switch action {
+			case "steer":
+				if txt, _ := m["text"].(string); strings.TrimSpace(txt) != "" {
+					return s.cmdSteer(ctx, txt)
+				}
+			case "stop":
+				return s.handleAgentsStopAction(ctx, kind, id)
+			case "pause":
+				curStatus, _ := m["status"].(string)
+				return s.handleAgentsPauseAction(ctx, kind, id, curStatus)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *state) handleAgentsStopAction(ctx sdk.Context, kind, id string) error {
+	switch kind {
+	case "process":
+		s.mu.Lock()
+		for _, t := range s.bgTasks {
+			if t.ID == id && t.Status == "running" {
+				t.Status = "stopped"
+			}
+		}
+		s.mu.Unlock()
+		s.syncChromeStateWidget(ctx)
+		s.show(ctx, fmt.Sprintf("Stopped background task %s.", id))
+	case "subagent":
+		if id == "heartbeat" {
+			return s.cmdHeartbeat(ctx, "clear")
+		}
+		if id == "loop" {
+			return s.cmdLoop(ctx, "stop")
+		}
+	case "cron":
+		if s.paths.CronJobsFile != "" {
+			store := agents.NewCronStore(s.paths.CronJobsFile)
+			if _, err := store.Pause(id); err == nil {
+				s.show(ctx, fmt.Sprintf("Paused cron job %s.", id))
+			}
+		}
+	}
+	return nil
+}
+
+func (s *state) handleAgentsPauseAction(ctx sdk.Context, kind, id, curStatus string) error {
+	paused := strings.EqualFold(curStatus, "paused")
+	switch kind {
+	case "subagent":
+		if id == "heartbeat" {
+			if paused {
+				return s.cmdHeartbeat(ctx, "resume")
+			}
+			return s.cmdHeartbeat(ctx, "pause")
+		}
+		if id == "loop" {
+			if paused {
+				return s.cmdLoop(ctx, "resume")
+			}
+			return s.cmdLoop(ctx, "pause")
+		}
+	case "cron":
+		if s.paths.CronJobsFile != "" {
+			store := agents.NewCronStore(s.paths.CronJobsFile)
+			if paused {
+				if _, err := store.Resume(id); err == nil {
+					s.show(ctx, fmt.Sprintf("Resumed cron job %s.", id))
+				}
+			} else {
+				if _, err := store.Pause(id); err == nil {
+					s.show(ctx, fmt.Sprintf("Paused cron job %s.", id))
+				}
 			}
 		}
 	}
@@ -503,7 +606,7 @@ func (c *skillsHubComponent) HandleInput(data string) (sdk.RemoteComponentResult
 }
 
 func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string]any, bool) {
-	if !ctx.HasCustomFrontend() {
+	if !customFrontendCheck(ctx) {
 		return nil, false
 	}
 	byCat := make(map[string][]discoveredSkill)
@@ -650,7 +753,7 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 }
 
 func openSessionsOverlay(ctx sdk.Context, live, stored []sessionListItem) (map[string]any, bool) {
-	if !ctx.HasCustomFrontend() {
+	if !customFrontendCheck(ctx) {
 		return nil, false
 	}
 	initSel := 0

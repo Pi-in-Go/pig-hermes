@@ -132,3 +132,56 @@ func TestFileSafetyGuards(t *testing.T) {
 		t.Errorf("expected binary document paths to be detected")
 	}
 }
+
+func TestCredentialNameGlobsBroadRootAndLocations(t *testing.T) {
+	home := t.TempDir()
+	if realHome, err := filepath.EvalSymlinks(home); err == nil {
+		home = realHome
+	}
+	hermesHome := filepath.Join(home, ".hermes")
+	t.Setenv("HOME", home)
+	t.Setenv("HERMES_HOME", hermesHome)
+
+	for _, cred := range []string{".env", ".ENV.local", ".envrc", "server.pem", "PRIV.KEY", "cert.p12", "pfx.pfx", "id_rsa", "id_ed25519.pub", ".bash_history", ".netrc", "_netrc"} {
+		if !IsCredentialName(cred) {
+			t.Errorf("expected IsCredentialName(%q) = true", cred)
+		}
+	}
+	for _, safe := range []string{"README.md", "main.go", "config.yaml"} {
+		if IsCredentialName(safe) {
+			t.Errorf("expected IsCredentialName(%q) = false", safe)
+		}
+	}
+
+	if !IsBroadRoot("/") {
+		t.Errorf("expected / to be broad root")
+	}
+	if !IsBroadRoot(home) {
+		t.Errorf("expected guard home %q to be broad root", home)
+	}
+	if IsBroadRoot(filepath.Join(home, "project")) {
+		t.Errorf("did not expect project subdir to be broad root")
+	}
+
+	files, dirs := CredentialLocations()
+	if !files[DenyKey(filepath.Join(home, ".netrc"))] {
+		t.Errorf("expected home .netrc in CredentialLocations files")
+	}
+	if !files[DenyKey(filepath.Join(hermesHome, "auth.json"))] {
+		t.Errorf("expected hermes auth.json in CredentialLocations files")
+	}
+	wantSSH := DenyKey(filepath.Join(home, ".ssh"))
+	wantVault := DenyKey(filepath.Join(hermesHome, "vault"))
+	foundSSH, foundVault := false, false
+	for _, d := range dirs {
+		if d == wantSSH {
+			foundSSH = true
+		}
+		if d == wantVault {
+			foundVault = true
+		}
+	}
+	if !foundSSH || !foundVault {
+		t.Errorf("expected .ssh (%v) and vault (%v) in CredentialLocations dirs: %v", foundSSH, foundVault, dirs)
+	}
+}

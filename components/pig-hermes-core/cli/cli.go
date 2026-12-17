@@ -8,7 +8,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 )
 
 // SubcommandFunc executes a headless CLI subcommand and returns an exit code.

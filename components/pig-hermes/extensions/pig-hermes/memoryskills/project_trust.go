@@ -5,32 +5,36 @@ import (
 	"path/filepath"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 )
 
-// projectTrustState returns PiG's three-state project trust decision via
-// ctx.ProjectTrustState() (D668). Any host error (including an older host that
-// does not implement projectTrustState) fails closed as undecided.
-func projectTrustState(ctx sdk.Context) sdk.ProjectTrustState {
-	state, err := ctx.ProjectTrustState()
+type projectTrustDecision string
+
+const (
+	projectTrustTrusted   projectTrustDecision = "trusted"
+	projectTrustRefused   projectTrustDecision = "refused"
+	projectTrustUndecided projectTrustDecision = "undecided"
+)
+
+// projectTrustState returns the project trust decision via ctx.IsProjectTrusted()
+// (PiG SDK v0.9.5). Any host error fails closed as undecided.
+func projectTrustState(ctx sdk.Context) projectTrustDecision {
+	trusted, err := ctx.IsProjectTrusted()
 	if err != nil {
-		return sdk.ProjectTrustStateUndecided
+		return projectTrustUndecided
 	}
-	switch state {
-	case sdk.ProjectTrustStateTrusted, sdk.ProjectTrustStateRefused, sdk.ProjectTrustStateUndecided:
-		return state
-	default:
-		return sdk.ProjectTrustStateUndecided
+	if trusted {
+		return projectTrustTrusted
 	}
+	return projectTrustRefused
 }
 
 // IsProjectTrustedExplicit reports whether PiG has explicitly trusted the
-// current project (ctx.ProjectTrustState() == "trusted"). Refused, undecided,
-// and host errors all return false.
+// current project. Refused, undecided, and host errors all return false.
 func IsProjectTrustedExplicit(ctx sdk.Context, _ string) bool {
-	return projectTrustState(ctx) == sdk.ProjectTrustStateTrusted
+	return projectTrustState(ctx) == projectTrustTrusted
 }
 
 // IsProjectTrustedForSkills reports whether project-local skills under cwd may
@@ -39,9 +43,9 @@ func IsProjectTrustedExplicit(ctx sdk.Context, _ string) bool {
 // skills.trusted_project_dirs (matching upstream agent/skill_utils.py:567-601).
 func IsProjectTrustedForSkills(ctx sdk.Context, cwd string, cfg *config.Config) bool {
 	switch projectTrustState(ctx) {
-	case sdk.ProjectTrustStateTrusted:
+	case projectTrustTrusted:
 		return true
-	case sdk.ProjectTrustStateRefused:
+	case projectTrustRefused:
 		return false
 	default:
 		return isInTrustedProjectDirs(cwd, cfg)
@@ -95,12 +99,12 @@ func untrustedProjectNotice(ctx sdk.Context, cwd string, p paths.ProfilePaths, c
 		return ""
 	}
 	state := projectTrustState(ctx)
-	if state == sdk.ProjectTrustStateTrusted {
+	if state == projectTrustTrusted {
 		return ""
 	}
 	// When a UI is attached and the state is undecided, PiG has already handled
 	// or does not require an interactive trust prompt for this session.
-	if state == sdk.ProjectTrustStateUndecided && ctx.HasUI() {
+	if state == projectTrustUndecided && ctx.HasUI() {
 		return ""
 	}
 	var ignored []string

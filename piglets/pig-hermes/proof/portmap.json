@@ -1,20 +1,18 @@
 {
-  "schemaVersion": 1,
   "agent": "pig-hermes",
-  "inventoryFile": "inventory.json",
   "entries": [
     {
-      "id": "tool:read_file",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:read_file",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_test.go",
@@ -23,17 +21,17 @@
       ]
     },
     {
-      "id": "tool:write_file",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:write_file",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_test.go",
@@ -42,17 +40,17 @@
       ]
     },
     {
-      "id": "tool:patch",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:patch",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_test.go",
@@ -61,17 +59,17 @@
       ]
     },
     {
-      "id": "tool:search_files",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:search_files",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_test.go",
@@ -80,17 +78,17 @@
       ]
     },
     {
-      "id": "tool:terminal",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:terminal",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal_test.go",
@@ -103,17 +101,17 @@
       ]
     },
     {
-      "id": "tool:process_manage",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:process_manage",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal_test.go",
@@ -122,17 +120,17 @@
       ]
     },
     {
-      "id": "tool:memory",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/register.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:memory",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/memoryskills_test.go",
@@ -141,17 +139,17 @@
       ]
     },
     {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/register.go",
+          "symbol": "Register"
+        }
+      ],
       "id": "tool:skills_list",
-      "status": "PORTED",
-      "code": [
-        {
-          "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/register.go",
-          "symbol": "Register"
-        }
-      ],
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/memoryskills_test.go",
@@ -160,17 +158,17 @@
       ]
     },
     {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/register.go",
+          "symbol": "Register"
+        }
+      ],
       "id": "tool:skill_view",
-      "status": "PORTED",
-      "code": [
-        {
-          "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/register.go",
-          "symbol": "Register"
-        }
-      ],
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/memoryskills_test.go",
@@ -179,17 +177,17 @@
       ]
     },
     {
-      "id": "tool:skill_manage",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/register.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:skill_manage",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/memoryskills/memoryskills_test.go",
@@ -198,17 +196,17 @@
       ]
     },
     {
-      "id": "tool:session_search",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/sessions/sessions.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:session_search",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/sessions/sessions_test.go",
@@ -217,17 +215,17 @@
       ]
     },
     {
-      "id": "tool:delegate_task",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/register.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:delegate_task",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/agents_test.go",
@@ -236,17 +234,17 @@
       ]
     },
     {
-      "id": "tool:todo_list",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/register.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:todo_list",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/agents_test.go",
@@ -255,17 +253,17 @@
       ]
     },
     {
-      "id": "tool:clarify",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/register.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:clarify",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/agents_test.go",
@@ -274,17 +272,17 @@
       ]
     },
     {
-      "id": "tool:cronjob_manage",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/register.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:cronjob_manage",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/agents/agents_test.go",
@@ -293,17 +291,17 @@
       ]
     },
     {
-      "id": "tool:web_search",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/webmcp/webmcp.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:web_search",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/webmcp/webmcp_test.go",
@@ -312,17 +310,17 @@
       ]
     },
     {
-      "id": "tool:web_extract",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/webmcp/webmcp.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:web_extract",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/webmcp/webmcp_test.go",
@@ -331,17 +329,17 @@
       ]
     },
     {
-      "id": "tool:execute_code",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/webmcp/webmcp.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:execute_code",
       "proofCases": [
         "dropin/hermes-home-readonly-and-filetools"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/webmcp/webmcp_test.go",
@@ -350,14 +348,14 @@
       ]
     },
     {
-      "id": "tool:tool_search",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:tool_search",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
@@ -366,14 +364,14 @@
       ]
     },
     {
-      "id": "tool:tool_describe",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:tool_describe",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
@@ -382,14 +380,14 @@
       ]
     },
     {
-      "id": "tool:tool_call",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:tool_call",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
@@ -398,14 +396,14 @@
       ]
     },
     {
-      "id": "tool:browser_exec",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:browser_exec",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
@@ -414,14 +412,14 @@
       ]
     },
     {
-      "id": "tool:vision_analyze",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:vision_analyze",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
@@ -430,14 +428,14 @@
       ]
     },
     {
-      "id": "tool:image_generate",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:image_generate",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
@@ -446,14 +444,14 @@
       ]
     },
     {
-      "id": "tool:text_to_speech",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media.go",
           "symbol": "Register"
         }
       ],
+      "id": "tool:text_to_speech",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
@@ -462,14 +460,14 @@
       ]
     },
     {
-      "id": "plugin:python-bridge",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
           "symbol": "Register"
         }
       ],
+      "id": "plugin:python-bridge",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/plugins/plugins_test.go",
@@ -478,17 +476,17 @@
       ]
     },
     {
-      "id": "command:hermes-slash-commands",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/surface.go",
           "symbol": "Register"
         }
       ],
+      "id": "command:hermes-slash-commands",
       "proofCases": [
         "pty/hermes-vt100-floatbox-skin-and-resize"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/surface_test.go",
@@ -497,14 +495,14 @@
       ]
     },
     {
-      "id": "cli:hermes-subcommands",
-      "status": "PORTED",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/surface.go",
           "symbol": "Register"
         }
       ],
+      "id": "cli:hermes-subcommands",
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_extended_test.go",
@@ -513,17 +511,17 @@
       ]
     },
     {
-      "id": "ui:hermes-fullscreen-tui",
-      "status": "PORTED",
       "code": [
         {
           "file": "piglets/pig-hermes/frontend/frontend.go",
           "symbol": "Frontend"
         }
       ],
+      "id": "ui:hermes-fullscreen-tui",
       "proofCases": [
         "pty/hermes-vt100-floatbox-skin-and-resize"
       ],
+      "status": "PORTED",
       "unitTests": [
         {
           "file": "piglets/pig-hermes/frontend/frontend_test.go",
@@ -545,6 +543,4336 @@
       "id": "daemon:cloud-sandboxes",
       "status": "DESIGNED_OUT",
       "why": "Remote Modal/Daytona/Singularity cloud sandboxes are out of scope for a local CLI Piglet."
+    },
+    {
+      "id": "hermes_cli:slash-impl:bundles",
+      "status": "PORTED",
+      "why": "/bundles renders inline text instead of upstream pager overlay (cmd_bundles)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdBundles"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:codex-runtime",
+      "status": "PORTED",
+      "why": "/codex-runtime viewport scroll differs from upstream (cmd_codex_runtime)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdCodexRuntime"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:compress",
+      "status": "PORTED",
+      "why": "/compress --preview wording differs from upstream (cmd_compress_preview)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/runtime_parity.go",
+          "symbol": "RunCompressCommand"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_CompressForms"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:moa",
+      "status": "PORTED",
+      "why": "/moa bare usage wording differs from upstream (cmd_moa)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdMoa"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:personality",
+      "status": "PORTED",
+      "why": "/personality renders inline list instead of upstream collapsible system message (cmd_personality)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/personality_skins_parity.go",
+          "symbol": "state.cmdPersonalityV2"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:pet",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdPet"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestPetSlashCommandAllSubcommandsAndHatchedPets"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:queue",
+      "status": "PORTED",
+      "why": "/queue viewport scroll differs from upstream (cmd_queue)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdQueue"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:snapshot",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdSnapshot"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestSnapshotSlashCommandMemoriesSafetyAndDryRun"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:worktree",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdWorktree"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestWorktreeSlashCommandLifecycleAndValidation"
+        }
+      ]
+    },
+    {
+      "id": "slash:autoprune",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdAutoprune"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestAutopruneAndPlanSlashCommands"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:battery",
+      "status": "PORTED",
+      "why": "/battery status bar / reply differs from upstream (cmd_battery: 10 diff lines)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdBattery"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:bundles",
+      "status": "PORTED",
+      "why": "/bundles renders inline text instead of upstream pager overlay (cmd_bundles)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdBundles"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:codex-runtime",
+      "status": "PORTED",
+      "why": "/codex-runtime viewport scroll differs from upstream (cmd_codex_runtime)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdCodexRuntime"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:compress",
+      "status": "PORTED",
+      "why": "/compress --preview wording differs from upstream (cmd_compress_preview)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/runtime_parity.go",
+          "symbol": "RunCompressCommand"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_CompressForms"
+        }
+      ]
+    },
+    {
+      "id": "slash:config",
+      "status": "PORTED",
+      "why": "/config renders inline text instead of upstream YAML pager overlay (cmd_config)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdConfig"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:footer",
+      "status": "PORTED",
+      "why": "/footer renders inline text instead of upstream pager overlay (cmd_footer)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdFooter"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:moa",
+      "status": "PORTED",
+      "why": "/moa bare usage wording differs from upstream (cmd_moa)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdMoa"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:personality",
+      "status": "PORTED",
+      "why": "/personality renders inline list instead of upstream collapsible system message (cmd_personality)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/personality_skins_parity.go",
+          "symbol": "state.cmdPersonalityV2"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "id": "slash:pet",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdPet"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestPetSlashCommandAllSubcommandsAndHatchedPets"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestSlashProviderIncludesNewCommands"
+        }
+      ]
+    },
+    {
+      "id": "slash:plan",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdPlan"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestAutopruneAndPlanSlashCommands"
+        }
+      ]
+    },
+    {
+      "id": "slash:queue",
+      "status": "PORTED",
+      "why": "/queue viewport scroll differs from upstream (cmd_queue)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdQueue"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "id": "slash:snapshot",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdSnapshot"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestSnapshotSlashCommandMemoriesSafetyAndDryRun"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestSlashProviderIncludesNewCommands"
+        }
+      ]
+    },
+    {
+      "id": "slash:verbose",
+      "status": "PORTED",
+      "why": "/verbose reply differs from upstream (cmd_verbose: 2 diff lines)",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdVerbose"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "slash:worktree",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdWorktree"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestWorktreeSlashCommandLifecycleAndValidation"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestSlashProviderIncludesNewCommands"
+        }
+      ]
+    },
+    {
+      "id": "tools-exec:file:read_document_extraction_anydoc_ocr",
+      "status": "GAP",
+      "why": "Added .pptx XML extractor and .pdf pdftotext + scanned-PDF coverage check (<20 chars/page); hosted OCR API not wired"
+    },
+    {
+      "id": "tools-exec:file:write_post_lint_and_lsp_diagnostics",
+      "status": "GAP",
+      "why": "In-process JSON/YAML/TOML + local python3 py_compile / gofmt post-write & post-patch lint warnings; LSP diagnostics not yet wired",
+      "rationale": "In-process JSON/YAML/TOML + local py_compile / node / tsc / rustfmt / go vet + delta filtering; standalone LSP diagnostics not yet wired"
+    },
+    {
+      "id": "ui-tui:overlay:agents",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/overlays_live.go",
+          "symbol": "state.cmdAgents"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/overlays_gap_test.go",
+          "symbol": "TestAgentsOverlayComponentPlainAndNativeAndKeys"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestAgentsOverlayCustomFrontendAndBgTask"
+        }
+      ]
+    },
+    {
+      "id": "ui-tui:overlay:modelPicker",
+      "status": "GAP",
+      "why": "3-step searchable provider->model->reasoning FloatBox + ^d notice + stock-TUI ctx.Select fallback implemented; inline fast-mode toggle and pricing/context badges require #206 frontend"
+    },
+    {
+      "id": "ui-tui:overlay:sessions",
+      "status": "GAP",
+      "why": "live session list and transcript background differ from upstream (picker_sessions: 74 diff lines)"
+    },
+    {
+      "id": "ui-tui:overlay:skillsHub",
+      "status": "GAP",
+      "why": "bare /skills opens different layout than upstream SkillsHub (cmd_skills)"
+    },
+    {
+      "id": "hermes_cli:slash-impl:journey",
+      "status": "GAP",
+      "why": "/journey overlay differs from upstream (cmd_journey)"
+    },
+    {
+      "id": "slash:journey",
+      "status": "GAP",
+      "why": "/journey overlay differs from upstream (cmd_journey)"
+    },
+    {
+      "id": "hermes_cli:slash-impl:export",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_export_import.go",
+          "symbol": "state.cmdExport"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestExportAndImportSlashCommands"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/hermes_fix5_test.go",
+          "symbol": "TestJourneyAndExportImportCommands"
+        }
+      ]
+    },
+    {
+      "id": "slash:export",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_export_import.go",
+          "symbol": "state.cmdExport"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestExportAndImportSlashCommands"
+        }
+      ]
+    },
+    {
+      "id": "hermes_cli:slash-impl:import",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_export_import.go",
+          "symbol": "state.cmdImport"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestExportAndImportSlashCommands"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/hermes_fix5_test.go",
+          "symbol": "TestJourneyAndExportImportCommands"
+        }
+      ]
+    },
+    {
+      "id": "slash:import",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_export_import.go",
+          "symbol": "state.cmdImport"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go",
+          "symbol": "TestExportAndImportSlashCommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "DenyKey"
+        }
+      ],
+      "id": "agent-safety:file:multi-home-and-casefold-deny-key",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestFileSafetyGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "IsNTNamespacePath"
+        }
+      ],
+      "id": "agent-safety:file:nt-namespace-and-loopback-share",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestFileSafetyGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "GetReadBlockError"
+        }
+      ],
+      "id": "agent-safety:file:read-denied-hermes-stores-and-hub",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestFileSafetyGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "GetReadBlockError"
+        }
+      ],
+      "id": "agent-safety:file:read-denied-project-env",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "ClassifySandboxMirrorTarget"
+        }
+      ],
+      "id": "agent-safety:file:sandbox-and-container-mirror-guard",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_parity2_test.go",
+          "symbol": "TestSandboxAndContainerMirrorGuard"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "GetWriteBlockError"
+        }
+      ],
+      "id": "agent-safety:file:write-approval-gated-paths",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "GetWriteBlockError"
+        }
+      ],
+      "id": "agent-safety:file:write-denied-prefixes",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestFileSafetyGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "CheckSafeWriteRoots"
+        }
+      ],
+      "id": "agent-safety:file:write-safe-roots",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestFileSafetyGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "RedactEnabled"
+        }
+      ],
+      "id": "agent-safety:redact:display-mask-secret",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "MaskLogToken"
+        }
+      ],
+      "id": "agent-safety:redact:nonreusable-sentinel",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact_surfaces.go",
+          "symbol": "RedactKVConnectionStrings"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:basic-pair-and-network-path-force",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_parity2_test.go",
+          "symbol": "TestBasicPairAndNetworkPathForceOnly"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "b64PemRe"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:cli-flags-and-connstr-keys",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact_surfaces.go",
+          "symbol": "MaskControlSplitTokens"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:control-split-tokens",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_parity2_test.go",
+          "symbol": "TestControlSplitTokenRedaction"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "RedactTerminalOutput"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:credential-store-lines",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "vendorPrefixPatterns"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:discord-bot-tokens",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "ageSecretKeyRe"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:e164-phone-numbers-and-policy",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "pemPrivateKeyRe"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:env-yaml-cfg-assignments",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "RegisterVaultValue"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:external-secret-source-values",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "discordBotRe"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:http-auth-and-secret-headers",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact_surfaces.go",
+          "symbol": "MaskControlSplitTokens"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:json-and-python-repr-fields",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_parity2_test.go",
+          "symbol": "TestPythonReprAndDiagnosticLineRedaction"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "vendorPrefixPatterns"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:jwt-tokens",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact_surfaces.go",
+          "symbol": "kvValueEnd"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:kv-connection-strings",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_parity2_test.go",
+          "symbol": "TestKVConnectionStringRedaction"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "vendorPrefixPatterns"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:private-key-blocks",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "vendorPrefixPatterns"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:telegram-bot-tokens",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "vendorPrefixPatterns"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:url-credentials-and-webhooks",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "extractLiteralPrefix"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:vault-exact-values",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "PublishSecretSourceValues"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:vendor-prefixes",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "vendorPrefixPatterns"
+        }
+      ],
+      "id": "agent-safety:redact:pattern:zhipu-api-keys",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "stripDisplayControls"
+        }
+      ],
+      "id": "agent-safety:redact:plugin-pattern-registration",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "initRedactEnabled"
+        }
+      ],
+      "id": "agent-safety:redact:policy-toggle-and-profile-scope",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/shell_hooks_yaml.go",
+          "symbol": "ParseHooksYAMLFromConfigFile"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:config-parser-and-spec",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/shell_hooks_bridge.go",
+          "symbol": "RegisterShellHooks"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:consent-and-allowlist",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks.go",
+          "symbol": "runHooksSubcommand"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:introspection-and-test-runner",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_ui.go",
+          "symbol": "newApprovalPromptComponentOptions"
+        }
+      ],
+      "id": "agent-safety:surface:approval-display",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact_surfaces.go",
+          "symbol": "MaskTypedBrowserText"
+        }
+      ],
+      "id": "agent-safety:surface:browser-input-display",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_parity2_test.go",
+          "symbol": "TestLogFormatterAndEgressAndStructuredAndBrowserInput"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/redact.go",
+          "symbol": "RedactText"
+        }
+      ],
+      "id": "agent-safety:surface:cdp-url-logging",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestRedactPatternsAndSurfaces"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runWorktreeSubcommand"
+        }
+      ],
+      "id": "cli-backup:full-zip",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestCLIWorktreeBackupImportAuthSkillsCatalog"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runBackupSubcommand"
+        }
+      ],
+      "id": "cli-backup:import-restore",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestCLIWorktreeBackupImportAuthSkillsCatalog"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runBackupSubcommand"
+        }
+      ],
+      "id": "cli-backup:quick-snapshots",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runAuthSubcommand"
+        }
+      ],
+      "id": "cli-models-auth:probe:generic-api-models",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestCLIWorktreeBackupImportAuthSkillsCatalog"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
+          "symbol": "Manager.loadPythonPlugin"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_approval_transport",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/registrars_test.go",
+          "symbol": "TestSevenPluginRegistrarsEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
+          "symbol": "Manager.loadPythonPlugin"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_cli_command",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/registrars_test.go",
+          "symbol": "TestSevenPluginRegistrarsEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
+          "symbol": "Manager.loadPythonPlugin"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_idle_task",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/registrars_test.go",
+          "symbol": "TestSevenPluginRegistrarsEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
+          "symbol": "Manager.loadPythonPlugin"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_redaction_patterns",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/registrars_test.go",
+          "symbol": "TestSevenPluginRegistrarsEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
+          "symbol": "Manager.loadPythonPlugin"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_rpc",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/registrars_test.go",
+          "symbol": "TestSevenPluginRegistrarsEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
+          "symbol": "Manager.loadPythonPlugin"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_session_env",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/registrars_test.go",
+          "symbol": "TestSevenPluginRegistrarsEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/bridge.go",
+          "symbol": "Manager.loadPythonPlugin"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_skill",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/registrars_test.go",
+          "symbol": "TestSevenPluginRegistrarsEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runSessionsBrowse"
+        }
+      ],
+      "id": "cli-sessions:archive",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runSessionsBrowse"
+        }
+      ],
+      "id": "cli-sessions:browse",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "formatSessionExport"
+        }
+      ],
+      "id": "cli-sessions:export-html",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "formatSessionExport"
+        }
+      ],
+      "id": "cli-sessions:export-jsonl",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "formatSessionExport"
+        }
+      ],
+      "id": "cli-sessions:export-md-qmd",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runSessionsPruneOrArchive"
+        }
+      ],
+      "id": "cli-sessions:export-only-user-prompts",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "formatSessionExport"
+        }
+      ],
+      "id": "cli-sessions:export-trace",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runSessionsBrowse"
+        }
+      ],
+      "id": "cli-sessions:prune",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/config/expand_migrate.go",
+          "symbol": "nonEnvSecretRefRe"
+        }
+      ],
+      "id": "hermes_cli:config-env-expansion",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/config/expand_migrate_test.go",
+          "symbol": "TestExpandEnvRefsAndMigrateFile"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/config/expand_migrate.go",
+          "symbol": "MigrationResult"
+        }
+      ],
+      "id": "hermes_cli:config-migration",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/config/expand_migrate_test.go",
+          "symbol": "TestExpandEnvRefsAndMigrateFile"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "formatSessionExport"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:checkpoint-store",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "formatSessionExport"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:env-file",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runExtendedDoctorChecks"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:mcp-security",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runExtendedDoctorChecks"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:plugins-in-both-lists",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runExtendedDoctorChecks"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:profiles",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runExtendedDoctorChecks"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:retired-session-reset",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "formatSessionExport"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:state-db",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runExtendedDoctorChecks"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:terminal-backend",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_parity.go",
+          "symbol": "runExtendedDoctorChecks"
+        }
+      ],
+      "id": "hermes_cli:doctor-check:xai-retirement",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestCLIParity_SessionsExportFormatsPruneAndDoctor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdSnapshot"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:bg",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdDiff"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:branch",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdBundles"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:browser",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdRewind"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:btw",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdTimestamps"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:busy",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdFast"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:diff",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdFast"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:fast",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_ReasoningAndFast"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdPet"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:hatch",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.queueEnqueue"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:heartbeat",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdRollback"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:loop",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/overlays_native.go",
+          "symbol": "modelPickerComponent.HandleInput"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:model",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_ModelFlagsAndGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdMoa"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:refine",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdRefine"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:review",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdDiff"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:rewind",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "extractCompletionText"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:rollback",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/checkpoints/manager_test.go",
+          "symbol": "TestCheckpointCreateDiffAndRestore"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface.go",
+          "symbol": "Register"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:skin",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface_test.go",
+          "symbol": "TestStartupAndSkinChangeDoNotPersistThemeToSharedSettings"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdRewind"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:steer",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdBrowser"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:timestamps",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdFooter"
+        }
+      ],
+      "id": "slash:approvals",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestSlashProviderIncludesNewCommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdDiff"
+        }
+      ],
+      "id": "slash:branch",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdBundles"
+        }
+      ],
+      "id": "slash:browser",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdRewind"
+        }
+      ],
+      "id": "slash:btw",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdTimestamps"
+        }
+      ],
+      "id": "slash:busy",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdFast"
+        }
+      ],
+      "id": "slash:diff",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdFast"
+        }
+      ],
+      "id": "slash:fast",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_ReasoningAndFast"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdHatch"
+        }
+      ],
+      "id": "slash:focus",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestSlashProviderIncludesNewCommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdPet"
+        }
+      ],
+      "id": "slash:hatch",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.queueEnqueue"
+        }
+      ],
+      "id": "slash:heartbeat",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdVoice"
+        }
+      ],
+      "id": "slash:history",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestSlashProviderIncludesNewCommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdRollback"
+        }
+      ],
+      "id": "slash:loop",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdVoice"
+        }
+      ],
+      "id": "slash:redraw",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestSlashProviderIncludesNewCommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdMoa"
+        }
+      ],
+      "id": "slash:refine",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdRefine"
+        }
+      ],
+      "id": "slash:review",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdDiff"
+        }
+      ],
+      "id": "slash:rewind",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/checkpoints/manager.go",
+          "symbol": "storeDirName"
+        }
+      ],
+      "id": "slash:rollback",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/checkpoints/manager_test.go",
+          "symbol": "TestCheckpointCreateDiffAndRestore"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go",
+          "symbol": "state.cmdRewind"
+        }
+      ],
+      "id": "slash:steer",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/parity_test.go",
+          "symbol": "TestSlashParity_BranchRewindQueueSteerBtw"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdBrowser"
+        }
+      ],
+      "id": "slash:timestamps",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "state.cmdVerbose"
+        }
+      ],
+      "id": "slash:whoami",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "hasSQLDeleteWithoutWhere"
+        }
+      ],
+      "id": "tools-approval:dangerous:applescript-osascript",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "tier2DangerousRules"
+        }
+      ],
+      "id": "tools-approval:dangerous:containers-and-self-termination",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "psIncludeNarrowsDriveDelete"
+        }
+      ],
+      "id": "tools-approval:dangerous:disk-sql-service-process",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "isWindowsHardlineExempt"
+        }
+      ],
+      "id": "tools-approval:dangerous:exfiltration-and-unicode-obfuscation",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "tier2DangerousRules"
+        }
+      ],
+      "id": "tools-approval:dangerous:git-destructive",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "hasDownloadThenRun"
+        }
+      ],
+      "id": "tools-approval:dangerous:heredoc-and-exec-flags",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "whatifPreviewIsReal"
+        }
+      ],
+      "id": "tools-approval:dangerous:posix-delete-and-perms",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "psIncludeNarrowsDriveDelete"
+        }
+      ],
+      "id": "tools-approval:dangerous:remote-fetch-exec-and-revshell",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "isWindowsHardlineExempt"
+        }
+      ],
+      "id": "tools-approval:dangerous:sensitive-paths-and-hermes-store",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "whatifPreviewIsReal"
+        }
+      ],
+      "id": "tools-approval:dangerous:windows-cmd-powershell-registry",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalTier2RulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "detectPipeRemoteToShellText"
+        }
+      ],
+      "id": "tools-approval:hardline:parser-limit-and-blocked-payload-save",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "rePSForce"
+        }
+      ],
+      "id": "tools-approval:hardline:posix-destructive-rm",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "hardlineRules"
+        }
+      ],
+      "id": "tools-approval:hardline:posix-disk-block-device",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "hardlineRules"
+        }
+      ],
+      "id": "tools-approval:hardline:posix-dos-and-power",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "detectPipeRemoteToShellText"
+        }
+      ],
+      "id": "tools-approval:hardline:runtime-self-delete-and-sudo-stdin",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "hardlineRules"
+        }
+      ],
+      "id": "tools-approval:hardline:windows-hardline",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/config/config.go",
+          "symbol": "Config"
+        }
+      ],
+      "id": "tools-approval:mode:manual",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "state.executeTerminal"
+        }
+      ],
+      "id": "tools-approval:mode:off",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "state.clearSessionApprovals"
+        }
+      ],
+      "id": "tools-approval:mode:unattended-and-container-contexts",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity2_test.go",
+          "symbol": "TestContainerGuardSkipAndUnattendedModes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parse.go",
+          "symbol": "expandAnsiCQuotes"
+        }
+      ],
+      "id": "tools-approval:parsing:ansi-c-and-quoted-newlines",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parse.go",
+          "symbol": "markCommandStarts"
+        }
+      ],
+      "id": "tools-approval:parsing:command-normalization-and-home-fold",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parse.go",
+          "symbol": "unquoteShellWord"
+        }
+      ],
+      "id": "tools-approval:parsing:inert-data-exclusions",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_budget.go",
+          "symbol": "maxScanUnits"
+        }
+      ],
+      "id": "tools-approval:parsing:shell-lexer-substitutions-and-budget",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity2_test.go",
+          "symbol": "TestParserBudgetAndScanIncompleteFallback"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parse.go",
+          "symbol": "wrapperValuedOpts"
+        }
+      ],
+      "id": "tools-approval:parsing:wrappers-carriers-and-env-split",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalHardlineRulesComprehensive"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "state.guardCommandWithProvenance"
+        }
+      ],
+      "id": "tools-approval:prompt:choices-and-canonical-normalization",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "state.guardCommandWithProvenance"
+        }
+      ],
+      "id": "tools-approval:prompt:cli-and-tui-modal",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_test.go",
+          "symbol": "TestApprovalOverlayTimeoutPassThroughAndFailClosed"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/approval_transport.go",
+          "symbol": "ApprovalRequest"
+        }
+      ],
+      "id": "tools-approval:prompt:plugin-transport-and-hooks",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/approval_transport_test.go",
+          "symbol": "TestApprovalTransportAndFailClosed"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/danger.go",
+          "symbol": "hasCompoundShellOperators"
+        }
+      ],
+      "id": "tools-approval:storage:allowlist-compound-operator-guard",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_rules.go",
+          "symbol": "detectDestructiveGit"
+        }
+      ],
+      "id": "tools-approval:storage:approval-provenance-notes",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/danger.go",
+          "symbol": "parseCommandAllowlistYAML"
+        }
+      ],
+      "id": "tools-approval:storage:permanent-command-allowlist",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity2_test.go",
+          "symbol": "TestLegacyScalarAllowlistAndSmartDeniedModal"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "newState"
+        }
+      ],
+      "id": "tools-approval:storage:session-scope-and-profile-isolation",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity2_test.go",
+          "symbol": "TestParserBudgetAndScanIncompleteFallback"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "state.executeTerminal"
+        }
+      ],
+      "id": "tools-approval:storage:user-denylist-approvals-deny",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/approval_parity_test.go",
+          "symbol": "TestApprovalFloorsModesDenyAndProvenance"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/agents/delegate.go",
+          "symbol": "DelegateManager.runSingleTask"
+        }
+      ],
+      "id": "tools-delegate-skills:delegate:output_schema_and_worktree",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/agents/delegate_parity2_test.go",
+          "symbol": "TestDelegateTaskOutputSchemaValidation"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "parseNotifyParam"
+        }
+      ],
+      "id": "tools-exec:env:base_session_snapshot_and_pipestatus",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/exec_parity2_test.go",
+          "symbol": "TestTerminalEnvSnapshotAndBackgroundPtyNotifyHeartbeat"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/lint_and_drift.go",
+          "symbol": "autocorrectEscapeDrift"
+        }
+      ],
+      "id": "tools-exec:file:patch_escape_drift_autocorrect",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/exec_parity2_test.go",
+          "symbol": "TestPatchEscapeDriftAutocorrectAndPostWriteLint"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/read.go",
+          "symbol": "decodeTextWithBOM"
+        }
+      ],
+      "id": "tools-exec:file:read_conflict_markers_note",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/doc_extract.go",
+          "symbol": "sqliteMaxBytes"
+        }
+      ],
+      "id": "tools-exec:file:read_document_extraction_native",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/exec_parity2_test.go",
+          "symbol": "TestReadFileDOCXAndXLSXAndSQLiteExtraction"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/read.go",
+          "symbol": "state.executeReadFile"
+        }
+      ],
+      "id": "tools-exec:file:read_image_redirect",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/read.go",
+          "symbol": "decodeTextWithBOM"
+        }
+      ],
+      "id": "tools-exec:file:read_missing_suggestions_and_unicode_variant",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/read.go",
+          "symbol": "state.executeReadFile"
+        }
+      ],
+      "id": "tools-exec:file:read_special_files_and_blocked_devices",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/read.go",
+          "symbol": "state.executeReadFile"
+        }
+      ],
+      "id": "tools-exec:file:read_utf16_and_bom_encoding",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/write.go",
+          "symbol": "state.checkWriteGuard"
+        }
+      ],
+      "id": "tools-exec:file:write_guard_approval_classes",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/write.go",
+          "symbol": "state.executeWriteFile"
+        }
+      ],
+      "id": "tools-exec:file:write_guard_cross_profile_and_binary_doc",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/write.go",
+          "symbol": "state.executeWriteFile"
+        }
+      ],
+      "id": "tools-exec:file:write_guard_internal_content_and_rewrite_hint",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/write.go",
+          "symbol": "state.checkWriteGuard"
+        }
+      ],
+      "id": "tools-exec:file:write_guard_protected_instructions",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/write.go",
+          "symbol": "state.executeWriteFile"
+        }
+      ],
+      "id": "tools-exec:file:write_post_hash_verification",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/filetools_parity_test.go",
+          "symbol": "TestFileToolsParityReadAndWriteGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/syntax_check.go",
+          "symbol": "validateStructuredSyntax"
+        }
+      ],
+      "id": "tools-exec:file:write_unencodable_and_fail_closed_syntax",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/parity2_test.go",
+          "symbol": "TestWriteFileYAMLAndTOMLSyntaxCheck"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/webmcp/code_kernel.go",
+          "symbol": "defaultMaxSessionKernels"
+        }
+      ],
+      "id": "tools-exec:kernel:persistent_python_session_kernel",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/webmcp/code_kernel_test.go",
+          "symbol": "TestPersistentPythonKernelStateAndReset"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "state.terminalToolDef"
+        }
+      ],
+      "id": "tools-exec:terminal:notify_watch_and_heartbeat_params",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/exec_parity2_test.go",
+          "symbol": "TestTerminalEnvSnapshotAndBackgroundPtyNotifyHeartbeat"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/process.go",
+          "symbol": "processRegistry.startWithOptions"
+        }
+      ],
+      "id": "tools-exec:terminal:pty_interactive_mode",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/exec_parity2_test.go",
+          "symbol": "TestTerminalEnvSnapshotAndBackgroundPtyNotifyHeartbeat"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:audio-directive",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:blockquote",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:definition-list",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:display-math",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownMathUnicodeAndBoxed"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:fenced-code-highlighted",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/frontend_test.go",
+          "symbol": "TestMarkdownWrappingFencesAndInlineStyling"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:fenced-markdown-recursive",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:footnote-def",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:html-details-summary-tags",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:media-line",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:numbered-list",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "mdKindTable"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:paragraph-and-cache",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownLinesOpts"
+        }
+      ],
+      "id": "ui-big-components:markdown:block:setext-heading",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "wrapTableCell"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:autolink",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "styleInlineMarkdownWithBase"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:bare-url",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "parseATXHeading"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:bold",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "wrapTableCell"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:footnote-ref",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderInlineLink"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:highlight",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "renderMarkdownTable"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:image",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "parseListItem"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:italic",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "wrapTableCell"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:link",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "stripInlineMarkup"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:strikethrough",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "scanParenBalancedURL"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:subscript",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "scanParenBalancedURL"
+        }
+      ],
+      "id": "ui-big-components:markdown:inline:superscript",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownAllBlockAndInlineTypes"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleComposerKeyInputLocked"
+        }
+      ],
+      "id": "ui-big-components:textInput:key:paste-hotkey",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleComposerKeyInputLocked"
+        }
+      ],
+      "id": "ui-big-components:textInput:key:redo",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestClickToToggleToolTrailAndComposerSelectionRedo"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleMouseInputLocked"
+        }
+      ],
+      "id": "ui-big-components:textInput:mouse:left-click-place-cursor",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestClickToToggleToolTrailAndComposerSelectionRedo"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleMouseInputLocked"
+        }
+      ],
+      "id": "ui-big-components:textInput:mouse:left-drag-select",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestClickToToggleToolTrailAndComposerSelectionRedo"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleMouseInputLocked"
+        }
+      ],
+      "id": "ui-big-components:textInput:mouse:multi-click-select-all",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestClickToToggleToolTrailAndComposerSelectionRedo"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleMouseInputLocked"
+        }
+      ],
+      "id": "ui-big-components:textInput:mouse:right-click-copy-or-paste",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestClickToToggleToolTrailAndComposerSelectionRedo"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleComposerKeyInputLocked"
+        }
+      ],
+      "id": "ui-big-components:textInput:state:selection-range",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestRapidShiftLeftBurstExtendsSelectionWithoutStaleCursor"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/render.go",
+          "symbol": "renderMarkdownNode"
+        }
+      ],
+      "id": "ui-big-components:thinking:comp:stream-cursor",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestFocusReportingLongUserMessageStreamCursorAndTabTitle"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/termcaps.go",
+          "symbol": "resolveTerminalColorPolicy"
+        }
+      ],
+      "id": "ui-ink:color:dim-fallback-apple-vte",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTerminalCapabilitiesSyncOutputMouseAndColors"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/termcaps.go",
+          "symbol": "isSynchronizedOutputSupported"
+        }
+      ],
+      "id": "ui-ink:color:level-boost-tmux-clamp-apple-256",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTerminalCapabilitiesSyncOutputMouseAndColors"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/termcaps.go",
+          "symbol": "resolveTerminalColorPolicy"
+        }
+      ],
+      "id": "ui-ink:env:HERMES_TUI_DIM",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTerminalCapabilitiesSyncOutputMouseAndColors"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/frontend.go",
+          "symbol": "session.Screen"
+        }
+      ],
+      "id": "ui-ink:env:HERMES_TUI_DISABLE_MOUSE_CLICKS",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTerminalCapabilitiesSyncOutputMouseAndColors"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/termcaps.go",
+          "symbol": "terminalColorPolicy"
+        }
+      ],
+      "id": "ui-ink:env:HERMES_TUI_TRUECOLOR",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTerminalCapabilitiesSyncOutputMouseAndColors"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/frontend.go",
+          "symbol": "session.setMouseModeLocked"
+        }
+      ],
+      "id": "ui-ink:keys:focus-reporting-1004",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestFocusReportingLongUserMessageStreamCursorAndTabTitle"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/interaction.go",
+          "symbol": "shiftPasteSpan"
+        }
+      ],
+      "id": "ui-ink:mouse:hyperlink-osc8-hover-and-click",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTranscriptSelectionSoftWrapRejoinAndHyperlinks"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/interaction.go",
+          "symbol": "transcriptSelection"
+        }
+      ],
+      "id": "ui-ink:mouse:selection-char-drag",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTranscriptSelectionSoftWrapRejoinAndHyperlinks"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/interaction.go",
+          "symbol": "wordBoundsAt"
+        }
+      ],
+      "id": "ui-ink:mouse:selection-multiclick",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTranscriptSelectionSoftWrapRejoinAndHyperlinks"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/input_handlers.go",
+          "symbol": "session.handleMouseInputLocked"
+        }
+      ],
+      "id": "ui-ink:mouse:selection-right-click-copy",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTranscriptSelectionSoftWrapRejoinAndHyperlinks"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/interaction.go",
+          "symbol": "transcriptSelection.selectWordAt"
+        }
+      ],
+      "id": "ui-ink:mouse:selection-softwrap-rejoin",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTranscriptSelectionSoftWrapRejoinAndHyperlinks"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/termcaps.go",
+          "symbol": "decDisableMouseAll"
+        }
+      ],
+      "id": "ui-ink:mouse:tracking-presets",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTerminalCapabilitiesSyncOutputMouseAndColors"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/termcaps.go",
+          "symbol": "envHasKey"
+        }
+      ],
+      "id": "ui-ink:screen:synchronized-output-2026",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTerminalCapabilitiesSyncOutputMouseAndColors"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/render.go",
+          "symbol": "renderStatusRuleWithMeta"
+        }
+      ],
+      "id": "ui-lib:domain:composer-highlights",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status.go",
+          "symbol": "renderStatusRuleFull"
+        }
+      ],
+      "id": "ui-lib:domain:messages:long-user-display",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestFocusReportingLongUserMessageStreamCursorAndTabTitle"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/interaction.go",
+          "symbol": "inputSelection.selRange"
+        }
+      ],
+      "id": "ui-lib:domain:paste-expand",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status.go",
+          "symbol": "renderStatusRuleFull"
+        }
+      ],
+      "id": "ui-lib:domain:paths:tab-title",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestFocusReportingLongUserMessageStreamCursorAndTabTitle"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/math_emoji.go",
+          "symbol": "convertMathScript"
+        }
+      ],
+      "id": "ui-lib:lib:emoji:vs16-presentation",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestEmojiVS16Presentation"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/math_emoji.go",
+          "symbol": "replaceFracs"
+        }
+      ],
+      "id": "ui-lib:lib:math-unicode",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestMarkdownMathUnicodeAndBoxed"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/markdown.go",
+          "symbol": "parseSafeExternalURL"
+        }
+      ],
+      "id": "ui-lib:lib:open-external-url",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTranscriptSelectionSoftWrapRejoinAndHyperlinks"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/interaction.go",
+          "symbol": "parseSGRMouse"
+        }
+      ],
+      "id": "ui-lib:lib:osc52",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTranscriptSelectionSoftWrapRejoinAndHyperlinks"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/panels_overlays.go",
+          "symbol": "subagentStatusGlyph"
+        }
+      ],
+      "id": "ui-lib:lib:process-glyph",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/panels_overlays.go",
+          "symbol": "renderQueuedMessages"
+        }
+      ],
+      "id": "ui-lib:lib:subagent-glyph",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/interaction.go",
+          "symbol": "composerPasteChip"
+        }
+      ],
+      "id": "ui-lib:lib:text:paste-chip-and-newlines",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/panels_overlays.go",
+          "symbol": "renderTodoPanel"
+        }
+      ],
+      "id": "ui-tui:comp:accordion",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestClickToToggleToolTrailAndComposerSelectionRedo"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/panels_overlays.go",
+          "symbol": "queueWindowSize"
+        }
+      ],
+      "id": "ui-tui:comp:queuedMessages",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/panels_overlays.go",
+          "symbol": "todoTree"
+        }
+      ],
+      "id": "ui-tui:comp:todoPanel",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/parity_port_test.go",
+          "symbol": "TestTodoPanelQueuedMessagesAndOverlays"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/render.go",
+          "symbol": "session.composeFrameLocked"
+        }
+      ],
+      "id": "ui-tui:layout:composer-hint-row",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestFocusReportingLongUserMessageStreamCursorAndTabTitle"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/render.go",
+          "symbol": "session.composeFrameLocked"
+        }
+      ],
+      "id": "ui-tui:layout:status-rule-pane",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestChromeStateStatusbarHideBottomAndSegments"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status.go",
+          "symbol": "renderUpstreamSessionPanel"
+        }
+      ],
+      "id": "ui-tui:status:rule-segments",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "piglets/pig-hermes/frontend/welcome_status_test.go",
+          "symbol": "TestChromeStateStatusbarHideBottomAndSegments"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "IsBlockedDevicePath"
+        }
+      ],
+      "id": "agent-safety:file:read-denied-device-and-proc",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestFileSafetyGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "GetWriteBlockError"
+        }
+      ],
+      "id": "agent-safety:file:write-denied-exact-paths",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestFileSafetyGuards"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/shell_hooks_bridge.go",
+          "symbol": "RegisterShellHooks"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:hook-point:post_tool_call-and-context-events",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/shell_hooks_bridge.go",
+          "symbol": "RegisterShellHooks"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:hook-point:pre_llm_call",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/shell_hooks_bridge.go",
+          "symbol": "RegisterShellHooks"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:hook-point:pre_tool_call",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/shell_hooks_bridge.go",
+          "symbol": "RegisterShellHooks"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:hook-point:pre_verify",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/shell_hooks_bridge.go",
+          "symbol": "RegisterShellHooks"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:stdin-payload-wire-protocol",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/shell_hooks_bridge.go",
+          "symbol": "RegisterShellHooks"
+        }
+      ],
+      "id": "agent-safety:shell-hooks:subprocess-execution-and-env",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_hooks_test.go",
+          "symbol": "TestHooksCLISubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/webmcp/execute_code.go",
+          "symbol": "handleExecuteCodeWithRedact"
+        }
+      ],
+      "id": "agent-safety:surface:execute-code-output",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/webmcp/webmcp_test.go",
+          "symbol": "TestExecuteCodeBashSuccessTimeoutAndTruncation"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal.go",
+          "symbol": "state.guardCommandWithProvenance"
+        }
+      ],
+      "id": "agent-safety:surface:terminal-output",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/terminal/terminal_test.go",
+          "symbol": "TestTerminalForegroundPersistentCwdTimeoutAndTruncation"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/worker_py.go",
+          "symbol": "workerScript"
+        }
+      ],
+      "id": "cli-plugins:registrar:register_middleware",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/plugins/plugins_test.go",
+          "symbol": "TestLivePythonHermesPluginEndToEnd"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runSessionsSetJournalMode"
+        }
+      ],
+      "id": "cli-sessions:clean-markers",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_extended_test.go",
+          "symbol": "TestCLIExtended_SessionsAndInsightsSubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runSQLiteExec"
+        }
+      ],
+      "id": "cli-sessions:optimize",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_extended_test.go",
+          "symbol": "TestCLIExtended_SessionsAndInsightsSubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runSessionsOptimize"
+        }
+      ],
+      "id": "cli-sessions:repair",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_extended_test.go",
+          "symbol": "TestCLIExtended_SessionsAndInsightsSubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runSessionsRepair"
+        }
+      ],
+      "id": "cli-sessions:set-journal-mode",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_extended_test.go",
+          "symbol": "TestCLIExtended_SessionsAndInsightsSubcommands"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runSessionsCleanMarkers"
+        }
+      ],
+      "id": "cli-worktree:list",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestCLIWorktreeBackupImportAuthSkillsCatalog"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/cli_maintenance_auth.go",
+          "symbol": "runWorktreeSubcommand"
+        }
+      ],
+      "id": "cli-worktree:prune",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestCLIWorktreeBackupImportAuthSkillsCatalog"
+        }
+      ]
+    },
+    {
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
+          "symbol": "formatGoalStatus"
+        }
+      ],
+      "id": "hermes_cli:slash-impl:goal",
+      "status": "PORTED",
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
+          "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        }
+      ]
+    },
+    {
+      "id": "agent-safety:file:credential-name-globs-and-broad-root",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes-core/safety/file_safety.go",
+          "symbol": "IsCredentialName"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes-core/safety/safety_test.go",
+          "symbol": "TestCredentialNameGlobsBroadRootAndLocations"
+        }
+      ]
+    },
+    {
+      "id": "tools-search:equally-rare-gate-tokens",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/media/tool_search.go",
+          "symbol": "handleToolSearch"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/media/media_test.go",
+          "symbol": "TestToolSearchEquallyRareQueryWords"
+        }
+      ]
+    },
+    {
+      "id": "tools-exec:file:lint-delta-preexisting-filter",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/lint_and_drift.go",
+          "symbol": "runPostWriteLintDelta"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/filetools/parity2_test.go",
+          "symbol": "TestPostWriteLintDeltaAndMultiLangSuppression"
+        }
+      ]
     }
-  ]
+  ],
+  "inventoryFile": "inventory.json",
+  "schemaVersion": 1
 }

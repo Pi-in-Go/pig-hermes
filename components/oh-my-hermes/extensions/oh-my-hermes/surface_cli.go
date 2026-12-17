@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
 )
@@ -371,7 +371,7 @@ func registerSurfaceAndHooks(ext *sdk.Extension, st *surfaceState) {
 	})
 
 	ext.RegisterCommand("omh-model", sdk.CommandOptions{
-		Description: "Inspect or set OMH category model chains (/omh-model [category model [thinking]])",
+		Description: "Inspect or set OMH category model chains (/omh-model [category model [thinking] | fav <provider/model> | favs])",
 		Handler: func(ctx sdk.Context, args string) error {
 			fields := strings.Fields(args)
 			if len(fields) == 0 {
@@ -379,6 +379,36 @@ func registerSurfaceAndHooks(ext *sdk.Extension, st *surfaceState) {
 					return st.runInteractiveModelOverlay(ctx)
 				}
 				st.show(ctx, st.renderModelChains())
+				return nil
+			}
+			if strings.EqualFold(fields[0], "favs") || strings.EqualFold(fields[0], "favorites") {
+				favs := ReadModelFavorites(st.paths().Home)
+				if len(favs) == 0 {
+					st.show(ctx, "No OMH model favorites saved. Use `/omh-model fav <provider/model>`.")
+					return nil
+				}
+				st.show(ctx, "OMH Favorite Models:\n  ★ "+strings.Join(favs, "\n  ★ "))
+				return nil
+			}
+			if strings.EqualFold(fields[0], "fav") || strings.EqualFold(fields[0], "favorite") {
+				if len(fields) < 2 {
+					st.show(ctx, "Usage: /omh-model fav <provider/model>")
+					return nil
+				}
+				starred, err := ToggleModelFavorite(st.paths().Home, fields[1])
+				if err != nil {
+					st.show(ctx, "omh-model fav error: "+err.Error())
+					return nil
+				}
+				if !strings.Contains(fields[1], "/") {
+					st.show(ctx, "Usage: /omh-model fav <provider/model>")
+					return nil
+				}
+				stateWord := "Removed from"
+				if starred {
+					stateWord = "Added to"
+				}
+				st.show(ctx, fmt.Sprintf("%s OMH favorite models: %s", stateWord, fields[1]))
 				return nil
 			}
 			if len(fields) >= 2 {
