@@ -106,30 +106,79 @@ func registerMemoryTool(ext *sdk.Extension, cfg *config.Config, memStore *memory
 		Description: memoryToolDescription,
 		Parameters:  memoryToolSchema(),
 		Execute: func(ctx sdk.Context, params map[string]any) (any, error) {
-			return handleMemoryTool(ctx, memStore, params), nil
+			return handleMemoryToolWithConfig(ctx, memStore, cfg, params), nil
 		},
 	})
 }
 
-func handleMemoryTool(ctx sdk.Context, memStore *memory.Store, params map[string]any) sdk.ToolResult {
-	if memStore == nil {
-		return jsonToolError("Memory is not available. It may be disabled in config or this environment.")
-	}
-
+func parseMemoryToolParams(params map[string]any) (memory.Target, []memory.Operation, string) {
 	targetStr := stringParam(params, "target")
 	if targetStr == "" {
 		targetStr = string(memory.TargetMemory)
 	}
 	target := memory.Target(strings.ToLower(strings.TrimSpace(targetStr)))
 	if target != memory.TargetMemory && target != memory.TargetUser {
-		return jsonToolError(fmt.Sprintf("Invalid memory target '%s'. Use 'memory' or 'user'.", targetStr))
+		return "", nil, fmt.Sprintf("Invalid memory target '%s'. Use 'memory' or 'user'.", targetStr)
 	}
-
 	ops, errMsg := parseMemoryOperations(params, target)
+	if errMsg != "" {
+		return "", nil, errMsg
+	}
+	return target, ops, ""
+}
+
+func handleMemoryTool(ctx sdk.Context, memStore *memory.Store, params map[string]any) sdk.ToolResult {
+	return handleMemoryToolWithConfig(ctx, memStore, nil, params)
+}
+
+func handleMemoryToolWithConfig(ctx sdk.Context, memStore *memory.Store, cfg *config.Config, params map[string]any) sdk.ToolResult {
+	if memStore == nil {
+		return jsonToolError("Memory is not available. It may be disabled in config or this environment.")
+	}
+	target, ops, errMsg := parseMemoryToolParams(params)
 	if errMsg != "" {
 		return jsonToolError(errMsg)
 	}
+	if cfg != nil && cfg.MemoryReviewChanges {
+		return handleReviewedMemoryChange(ctx, memStore, target, ops)
+	}
+	return applyMemoryToolOps(ctx, memStore, target, ops)
+}
 
+func handleReviewedMemoryChange(ctx sdk.Context, memStore *memory.Store, target memory.Target, ops []memory.Operation) sdk.ToolResult {
+	pending := memStore.PendingStore()
+	if pending == nil {
+		return jsonToolError("Memory review queue is unavailable.")
+	}
+	sessionID := safeSessionID(ctx)
+	rec, err := pending.Add(sessionID, target, ops)
+	if err != nil {
+		return jsonToolError(err.Error())
+	}
+	if ctx.HasUI() {
+		confirmed, cerr := ctx.Confirm("Review memory change", "Apply this pending memory change?\n"+rec.Summary)
+		if cerr == nil {
+			if ok, _ := confirmed.(bool); ok {
+				res := applyMemoryToolOps(ctx, memStore, target, ops)
+				if res.IsError {
+					return res
+				}
+				_ = pending.Remove(rec.ID)
+				return res
+			}
+		}
+	}
+	return jsonToolOK(map[string]any{
+		"pending_review": true,
+		"pending_id":     rec.ID,
+		"target":         string(target),
+		"summary":        rec.Summary,
+		"operations":     len(ops),
+		"message":        "Memory change queued for review. Use /memory pending, /memory approve " + rec.ID + ", or /memory reject " + rec.ID + ".",
+	})
+}
+
+func applyMemoryToolOps(ctx sdk.Context, memStore *memory.Store, target memory.Target, ops []memory.Operation) sdk.ToolResult {
 	goCtx := contextFromSDK(ctx)
 	res, err := memStore.Apply(goCtx, target, ops)
 	if err != nil {

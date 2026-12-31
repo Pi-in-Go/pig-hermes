@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // ChromeState is the structured payload emitted by surface extension's
@@ -677,6 +677,7 @@ func renderStatusRuleFull(
 	p palette,
 	startedAt time.Time,
 	sessionCount int,
+	lastTurnEndedAt time.Time,
 ) string {
 	if width < 10 {
 		return ""
@@ -709,8 +710,6 @@ func renderStatusRuleFull(
 	segBg := width >= 88
 	segSubagents := width >= 92
 	segCacheHit := width >= 96
-	segLatency := width >= 104
-	segTps := width >= 110
 
 	var leftParts []string
 
@@ -883,8 +882,8 @@ func renderStatusRuleFull(
 
 		// 6. Idle since last turn (`✓ 58s`): hide immediately at 0s (upstream IdleSince
 		// shows once >=1s elapsed or when budget permits).
-		if segDuration && working == nil && !footer.LastTurnEndedAt.IsZero() && time.Since(footer.LastTurnEndedAt) >= time.Second {
-			idleText := "✓ " + fmtHermesDuration(time.Since(footer.LastTurnEndedAt))
+		if segDuration && working == nil && !lastTurnEndedAt.IsZero() && time.Since(lastTurnEndedAt) >= time.Second {
+			idleText := "✓ " + fmtHermesDuration(time.Since(lastTurnEndedAt))
 			if fits(idleText) {
 				leftParts = append(leftParts, fg(mutedGold, idleText))
 			}
@@ -920,23 +919,7 @@ func renderStatusRuleFull(
 			}
 		}
 
-		// 9. Latency (`◷ 1.9s`).
-		if segLatency && okField("latency") && footer.LastTurnFirstOutput > 0 {
-			latText := fmt.Sprintf("◷ %.1fs", footer.LastTurnFirstOutput.Seconds())
-			if fits(latText) {
-				leftParts = append(leftParts, fg(mutedGold, latText))
-			}
-		}
-
-		// 10. Output throughput (`↑ 3 t/s`).
-		if segTps && okField("tps") && footer.LastTurnTokensPerSec > 0 {
-			tpsText := fmt.Sprintf("↑ %.0f t/s", footer.LastTurnTokensPerSec)
-			if fits(tpsText) {
-				leftParts = append(leftParts, fg(mutedGold, tpsText))
-			}
-		}
-
-		// 11. Voice label (only when provided by extension; upstream omits `voice off`
+		// 9. Voice label (only when provided by extension; upstream omits `voice off`
 		// once a turn has produced context usage and title on narrow/mid widths).
 		if segVoice && okField("voice") && chrome != nil && strings.TrimSpace(chrome.VoiceLabel) != "" {
 			vl := strings.TrimSpace(chrome.VoiceLabel)

@@ -7,7 +7,7 @@
 - **Name:** `hermes-agent`
 - **Version:** `1.0.3`
 - **Repo:** https://github.com/NousResearch/hermes-agent
-- **Commit:** `0d1146454c1f98757ec420f14ab480c29dc8367e`
+- **Commit:** `3f7925dc868bae511b908c5bcdf18eee4ba114e9`
 
 ## Summary
 

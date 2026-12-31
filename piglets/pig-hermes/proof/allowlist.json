@@ -42,7 +42,7 @@
       "exact": "OnSessionBeforeCompact",
       "refFile": "PiG extensions/sdk/context.go",
       "refTerms": ["AppendEntry"],
-      "why": "PiG v0.8.0 SDK supports AppendEntry and OnSessionBeforeCompact but cannot append an in-place non-compaction message rewrite entry."
+      "why": "PiG 1.0.0 SDK supports AppendEntry and OnSessionBeforeCompact but cannot append an in-place non-compaction message rewrite entry."
     },
     {
       "id": "host-assistant-output-rewrite",
@@ -53,7 +53,7 @@
       "exact": "transform_llm_output",
       "refFile": "piglets/pig-hermes/PARITY.md",
       "refTerms": ["transform_llm_output"],
-      "why": "PiG v0.8.0 MarkdownTransformerFunc is display-only; no model-visible assistant text post-transform hook exists in the SDK."
+      "why": "PiG 1.0.0 MarkdownTransformerFunc is display-only; no model-visible assistant text post-transform hook exists in the SDK."
     }
   ]
 }

@@ -132,10 +132,6 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 		return errResult(fmt.Sprintf("patch: %v", err)), nil
 	}
 
-	if err := s.checkWriteGuard(ctx, rawPath, absPath); err != nil {
-		return errResult(fmt.Sprintf("patch: %v", err)), nil
-	}
-
 	raw, err := os.ReadFile(absPath)
 	if err != nil {
 		return errResult(fmt.Sprintf("patch: %v", err)), nil
@@ -162,6 +158,11 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 		}), nil
 	}
 
+	diff := generateUnifiedDiff(absPath, content, updated)
+	if err := s.checkWriteGuardWithPreview(ctx, rawPath, absPath, diff); err != nil {
+		return errResult(fmt.Sprintf("patch: %v", err)), nil
+	}
+
 	if mgr := checkpoints.Default(); mgr != nil && s.checkpointsEnabled() {
 		if cwd := safeCwd(ctx); cwd != "" {
 			_, _ = mgr.EnsureTurnSnapshot(cwd, "before patch "+filepath.Base(absPath))
@@ -178,7 +179,6 @@ func (s *state) executePatchReplace(ctx sdk.Context, params map[string]any) (any
 		s.recordRead(absPath, info, true)
 	}
 
-	diff := generateUnifiedDiff(absPath, content, updated)
 	lintWarn := runPostWriteLintDelta(absPath, &content, updated)
 	msg := fmt.Sprintf("Patched %s (%d replacement(s), strategy: %s)\n%s", absPath, count, strategy, diff)
 	details := map[string]any{
@@ -279,9 +279,6 @@ func (s *state) executePatchV4A(ctx sdk.Context, params map[string]any) (any, er
 		if err != nil {
 			return errResult(fmt.Sprintf("patch: %v", err)), nil
 		}
-		if err := s.checkWriteGuard(ctx, absPath, absPath); err != nil {
-			return errResult(fmt.Sprintf("patch: %v", err)), nil
-		}
 
 		switch op.op {
 		case v4aAdd:
@@ -333,9 +330,6 @@ func (s *state) executePatchV4A(ctx sdk.Context, params map[string]any) (any, er
 			dstPath, err := resolvePath(cwd, op.newPath)
 			if err != nil {
 				return errResult(fmt.Sprintf("patch: move %s -> %s: %v", op.path, op.newPath, err)), nil
-			}
-			if err := s.checkWriteGuard(ctx, dstPath, dstPath); err != nil {
-				return errResult(fmt.Sprintf("patch: %v", err)), nil
 			}
 			srcEntry, err := loadVirtual(absPath)
 			if err != nil {
@@ -430,6 +424,16 @@ func (s *state) executePatchV4A(ctx sdk.Context, params map[string]any) (any, er
 				newBytes: writeBytes,
 				diff:     generateUnifiedDiff(op.path, orig, current),
 			})
+		}
+	}
+
+	for _, p := range planned {
+		guardPath, guardRaw := p.absPath, p.rawPath
+		if p.op == v4aMove && p.dstPath != "" {
+			guardPath, guardRaw = p.dstPath, p.newPath
+		}
+		if err := s.checkWriteGuardWithPreview(ctx, guardRaw, guardPath, p.diff); err != nil {
+			return errResult(fmt.Sprintf("patch: %v", err)), nil
 		}
 	}
 

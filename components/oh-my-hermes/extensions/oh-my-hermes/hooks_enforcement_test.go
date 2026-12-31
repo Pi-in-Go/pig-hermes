@@ -430,7 +430,7 @@ func TestMemoryPrefetchMergesStructuredRecordsAndDeduplicates(t *testing.T) {
 	}
 }
 
-func TestOMHRoleAliasAndOMHInteractEndToEnd(t *testing.T) {
+func TestOMHRoleAliasAndRetiredInteractRemoved(t *testing.T) {
 	setupTempOMH(t)
 	h := StartHost(t, ohmyhermes.Extension(), HostOptions{
 		Mode: "tui",
@@ -455,40 +455,28 @@ func TestOMHRoleAliasAndOMHInteractEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected omh_role get result: err=%v payload=%v", isErr, payload)
 	}
 
-	// 2. Verify omh_interact with high-confidence technical query.
-	raw, errMsg = h.Tool("omh_interact", map[string]any{
-		"message": "review the security architecture and audit race conditions",
-		"source":  "hermes",
-		"mode":    "plan",
-		"limit":   4,
-	})
-	if errMsg != "" {
-		t.Fatalf("omh_interact failed: %s", errMsg)
-	}
-	payload, isErr = parseToolJSON(t, raw)
-	if isErr || payload["schema"] != "chat_interaction/v1" {
-		t.Fatalf("unexpected omh_interact payload: err=%v payload=%v", isErr, payload)
-	}
-	if payload["suggested_route"] == "" || payload["workflow_plan"] == nil || payload["recommendations"] == nil {
-		t.Fatalf("missing required chat_interaction/v1 fields: %v", payload)
+	// 2. v7 retires omh_interact, omh_route_answer and omh_search from the tool surface.
+	for _, retired := range []string{"omh_interact", "omh_route_answer", "omh_search"} {
+		if h.tools[retired] {
+			t.Fatalf("retired v6 tool %q must not be registered in v7", retired)
+		}
 	}
 
-	// 3. Verify omh_interact emits route_question when confidence is low.
-	raw, errMsg = h.Tool("omh_interact", map[string]any{
-		"message": "zzz qqq",
-		"source":  "slack",
-		"mode":    "auto",
-		"limit":   3,
-	})
+	// 3. omh_status covers routing context and reports the v7 settings block.
+	raw, errMsg = h.Tool("omh_status", map[string]any{"preset": "focused", "limit": 3})
 	if errMsg != "" {
-		t.Fatalf("omh_interact low-confidence failed: %s", errMsg)
+		t.Fatalf("omh_status failed: %s", errMsg)
 	}
 	payload, isErr = parseToolJSON(t, raw)
-	if isErr {
-		t.Fatalf("omh_interact low-confidence returned error: %v", payload)
+	if isErr || payload["schema"] != "omh_status/v1" || payload["settings"] == nil {
+		t.Fatalf("unexpected omh_status payload: err=%v payload=%v", isErr, payload)
 	}
-	if q, _ := payload["route_question"].(string); strings.TrimSpace(q) == "" {
-		t.Fatalf("expected route_question on low confidence, got %v", payload)
+
+	// 4. v7 Places/Handover commands are registered.
+	for _, cmd := range []string{"places", "inbox", "signals", "artifacts", "handover"} {
+		if !h.cmds[cmd] {
+			t.Fatalf("expected v7 slash command /%s to be registered", cmd)
+		}
 	}
 }
 

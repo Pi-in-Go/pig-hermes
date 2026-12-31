@@ -9,7 +9,7 @@
       "name": "hermes-agent",
       "authors": ["Nous Research"],
       "url": "https://github.com/NousResearch/hermes-agent",
-      "revision": "0d1146454c1f98757ec420f14ab480c29dc8367e",
+      "revision": "3f7925dc868bae511b908c5bcdf18eee4ba114e9",
       "license": "MIT",
       "licenseFile": "licenses/hermes-agent-LICENSE",
       "attributionFile": "CREDITS.md"

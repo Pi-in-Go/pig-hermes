@@ -2109,31 +2109,31 @@
     },
     {
       "category": "permission",
-      "description": "v1.0.3 CredentialNameGlobs, IsCredentialName, IsBroadRoot, and CredentialLocations outbound upload path guards",
+      "description": "v1.1.2 CredentialNameGlobs, IsCredentialName, IsBroadRoot, and CredentialLocations outbound upload path guards",
       "id": "agent-safety:file:credential-name-globs-and-broad-root",
       "name": "credential-name-globs-and-broad-root",
-      "upstreamRef": "agent/file_safety.py#v1.0.3"
+      "upstreamRef": "agent/file_safety.py#v1.1.2"
     },
     {
       "category": "tool",
-      "description": "v1.0.3 tool_search admits every equally-rare query token via corpus DF gate",
+      "description": "v1.1.2 tool_search admits every equally-rare query token via corpus DF gate",
       "id": "tools-search:equally-rare-gate-tokens",
       "name": "equally-rare-gate-tokens",
-      "upstreamRef": "tools/tool_search_catalog.py#v1.0.3"
+      "upstreamRef": "tools/tool_search_catalog.py#v1.1.2"
     },
     {
       "category": "tool",
-      "description": "v1.0.3 post-write delta lint filtering, ancestor tsconfig.json skip, and .js/.ts/.rs/go vet checks",
+      "description": "v1.1.2 post-write delta lint filtering, ancestor tsconfig.json skip, and .js/.ts/.rs/go vet checks",
       "id": "tools-exec:file:lint-delta-preexisting-filter",
       "name": "lint-delta-preexisting-filter",
-      "upstreamRef": "tools/builtin/files/lint.py#v1.0.3"
+      "upstreamRef": "tools/builtin/files/lint.py#v1.1.2"
     }
   ],
   "schemaVersion": 1,
   "upstream": {
-    "commit": "0d1146454c1f98757ec420f14ab480c29dc8367e",
+    "commit": "3f7925dc868bae511b908c5bcdf18eee4ba114e9",
     "extractedAt": "2026-12-13",
-    "extractor": "hermes-agent-1.0.3-source",
+    "extractor": "hermes-agent-1.1.2-source",
     "name": "hermes-agent",
     "repoUrl": "https://github.com/NousResearch/hermes-agent",
     "version": "1.0.3"

@@ -16,8 +16,8 @@ import (
 // UpstreamVersion and UpstreamCommit record the pinned NousResearch/hermes-agent
 // release tag and full 40-character commit SHA.
 const (
-	UpstreamVersion = "v0.23.6"
-	UpstreamCommit  = "a6d60eda2aa6d0bf59189a79647ca8e35600a141"
+	UpstreamVersion = "v1.1.2"
+	UpstreamCommit  = "3f7925dc868bae511b908c5bcdf18eee4ba114e9"
 )
 
 // RemovedMemoryProviders lists memory providers removed in Hermes Agent v0.23.6.
@@ -121,17 +121,19 @@ type Config struct {
 	MaxConcurrent           int
 	Yolo                    bool
 	yoloFlag                atomic.Bool
-	ApprovalMode            string   // "manual" (default), "smart", "off"
-	ApprovalTimeoutSec      int      // default 300
-	ApprovalDeny            []string // approvals.deny unconditional fnmatch globs
-	ApprovalSmartPolicy     string   // approvals.smart_policy
-	ApprovalDenialBreaker   int      // approvals.denial_breaker_threshold (default 3)
-	ApprovalCronMode        string   // "deny" (default) or "approve"
-	ApprovalSingleQueryMode string   // "deny" (default) or "approve"
-	ApprovalUnattendedMode  string   // "deny" (default) or "approve"
-	RedactSecrets           *bool    // security.redact_secrets (nil = default true)
-	RedactPhoneNumbers      *bool    // security.redact_phone_numbers (nil = default true)
-	TerminalEnvPassthrough  []string // terminal.env_passthrough allowlist (non-blocklisted vars only)
+	ApprovalMode            string            // "manual" (default), "smart", "off"
+	ApprovalTimeoutSec      int               // default 300
+	ApprovalDeny            []string          // approvals.deny unconditional fnmatch globs
+	ApprovalSmartPolicy     string            // approvals.smart_policy
+	ApprovalDenialBreaker   int               // approvals.denial_breaker_threshold (default 3)
+	ApprovalCronMode        string            // "deny" (default) or "approve"
+	ApprovalSingleQueryMode string            // "deny" (default) or "approve"
+	ApprovalUnattendedMode  string            // "deny" (default) or "approve"
+	ApprovalTools           map[string]string // approvals.tools rules: tool[/arg=glob] -> allow|ask|deny
+	MemoryReviewChanges     bool              // memory.review_changes: queue memory batches for review
+	RedactSecrets           *bool             // security.redact_secrets (nil = default true)
+	RedactPhoneNumbers      *bool             // security.redact_phone_numbers (nil = default true)
+	TerminalEnvPassthrough  []string          // terminal.env_passthrough allowlist (non-blocklisted vars only)
 	Raw                     map[string]string
 	MCPServers              map[string]MCPServerConfig
 }
@@ -245,6 +247,7 @@ func Default() *Config {
 		MaxConcurrent:  10,
 		Raw:            make(map[string]string),
 		MCPServers:     make(map[string]MCPServerConfig),
+		ApprovalTools:  make(map[string]string),
 	}
 }
 
@@ -525,6 +528,12 @@ func parseSimpleYAML(content string, cfg *Config) {
 			fullKey = p + "." + k
 		}
 		cfg.Raw[fullKey] = v
+		if strings.HasPrefix(fullKey, "approvals.tools.") {
+			if cfg.ApprovalTools == nil {
+				cfg.ApprovalTools = make(map[string]string)
+			}
+			cfg.ApprovalTools[strings.TrimPrefix(fullKey, "approvals.tools.")] = v
+		}
 		applyScalar(cfg, fullKey, v)
 	}
 	flushSeqItem()
@@ -625,6 +634,8 @@ func applyScalar(cfg *Config, key, val string) {
 		cfg.ApprovalSingleQueryMode = NormalizeBinaryApprovalMode(val)
 	case "approvals.unattended_mode":
 		cfg.ApprovalUnattendedMode = NormalizeBinaryApprovalMode(val)
+	case "memory.review_changes", "memory.review", "memory.approval_gate":
+		cfg.MemoryReviewChanges = parseBoolish(val)
 	case "security.redact_secrets":
 		b := parseBoolish(val)
 		cfg.RedactSecrets = &b

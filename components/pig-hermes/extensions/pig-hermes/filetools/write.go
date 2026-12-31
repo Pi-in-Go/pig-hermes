@@ -125,24 +125,26 @@ func (s *state) executeWriteFile(ctx sdk.Context, params map[string]any) (any, e
 		}
 	}
 
-	if err := s.checkWriteGuard(ctx, rawPath, absPath); err != nil {
-		return errResult(fmt.Sprintf("write_file: %v", err)), nil
-	}
-
 	if err := s.checkStaleness(absPath); err != nil {
 		return errResult(fmt.Sprintf("write_file: %v", err)), nil
 	}
 
 	// Compute rewrite hint when overwriting an existing >=20KB file with >=80% identical lines,
-	// and retain any existing file text for post-write delta lint filtering.
+	// retain existing file text for post-write lint filtering, and compute a proposed diff
+	// preview for approval prompts.
 	rewriteHint := ""
+	preview := generateUnifiedDiff(absPath, "", content)
 	var preContentPtr *string
 	if existing, err := os.ReadFile(absPath); err == nil {
 		prev := string(existing)
 		preContentPtr = &prev
+		preview = generateUnifiedDiff(absPath, prev, content)
 		if len(existing) >= 20*1024 && lineOverlapRatio(prev, content) >= 0.80 {
 			rewriteHint = "Note: >=80% of this >=20KB file was unchanged; prefer `patch` for targeted edits."
 		}
+	}
+	if err := s.checkWriteGuardWithPreview(ctx, rawPath, absPath, preview); err != nil {
+		return errResult(fmt.Sprintf("write_file: %v", err)), nil
 	}
 
 	if mgr := checkpoints.Default(); mgr != nil && s.cfg != nil && s.checkpointsEnabled() {
@@ -230,6 +232,10 @@ func lineOverlapRatio(a, b string) float64 {
 // checkWriteGuard enforces hard-denied system/credential paths, HERMES_WRITE_SAFE_ROOT,
 // and approval-gated classes (ssh_config_write, shell_rc_write, protected_instruction_write).
 func (s *state) checkWriteGuard(ctx sdk.Context, rawPath, absPath string) error {
+	return s.checkWriteGuardWithPreview(ctx, rawPath, absPath, "")
+}
+
+func (s *state) checkWriteGuardWithPreview(ctx sdk.Context, rawPath, absPath, preview string) error {
 	resolved := filepath.Clean(absPath)
 	if real, err := filepath.EvalSymlinks(absPath); err == nil {
 		resolved = filepath.Clean(real)
@@ -285,9 +291,17 @@ func (s *state) checkWriteGuard(ctx sdk.Context, rawPath, absPath string) error 
 	}
 
 	if safeHasUI(ctx) {
+		prompt := fmt.Sprintf("Write to %s (%s)?", absPath, reason)
+		if trimmed := strings.TrimSpace(preview); trimmed != "" {
+			const maxPreviewChars = 4000
+			if len(trimmed) > maxPreviewChars {
+				trimmed = trimmed[:maxPreviewChars] + "\n… (diff truncated)"
+			}
+			prompt += "\n\nProposed change:\n" + trimmed
+		}
 		confirmed, err := ctx.Confirm(
 			"Confirm sensitive file write",
-			fmt.Sprintf("Write to %s (%s)?", absPath, reason),
+			prompt,
 		)
 		if err != nil {
 			return fmt.Errorf("sensitive path guard (%s): confirmation failed: %v", reason, err)

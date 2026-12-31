@@ -38,6 +38,7 @@ func Extension() *sdk.Extension {
 		checkpoints.SetDefault(checkpoints.NewManager(p.Home))
 	}
 	memStore := memory.NewStore(p.MemoriesDir, cfg.MemoryLimit, cfg.UserLimit)
+	registerToolPolicyHook(ext, cfg)
 
 	filetools.Register(ext, cfg)
 	terminal.Register(ext, cfg)

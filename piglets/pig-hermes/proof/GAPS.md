@@ -1,7 +1,7 @@
-# pig-hermes Parity Gaps vs Upstream Hermes Agent (pinned `v1.0.3` / `0d114645`)
+# pig-hermes Parity Gaps vs Upstream Hermes Agent (pinned `v1.1.2` / `3f7925dc`)
 
-Pinned upstream baseline: `NousResearch/hermes-agent` `v1.0.3` (`0d114645`) and `rlaope/oh-my-hermes` `omher-v1.3.1` (`oh-my-hermes-pig`).
-Extension parity updated through `hermes-agent` `v1.0.3` (`0d114645`) and `oh-my-hermes` `omher-v1.3.1`; the visual/PTY capture table below was captured against upstream `hermes-agent` `v0.23.6` baseline.
+Pinned upstream baseline: `NousResearch/hermes-agent` `v1.1.2` (`3f7925dc`) and `rlaope/oh-my-hermes` `v7.0.3` (`oh-my-hermes-pig`).
+Extension parity updated through `hermes-agent` `v1.1.2` (`3f7925dc`) and `oh-my-hermes` `v7.0.3`; the visual/PTY capture table below was captured against upstream `hermes-agent` `v1.1.2` baseline.
 Reference capture binary: `~/.local/bin/hermes --tui` run with isolated `HERMES_HOME=/tmp/fleet-parity/pig-hermes/hermes-iso-home/.hermes` seeded from `~/.hermes/config.yaml` + `~/.codex/auth.json` (`openai-codex` / `gpt-5.6-luna`). Real `~/.hermes` untouched.
 Piglet binaries: `/tmp/fleet-parity/pig-hermes/bin/pig-hermes` and `/tmp/fleet-parity/pig-hermes/bin/oh-my-hermes-pig`.
 Captures: `/tmp/fleet-parity/pig-hermes/cap/{upstream,piglet,omh}/*.{txt,ansi,cursor}` (120×40).
@@ -27,10 +27,13 @@ Captures: `/tmp/fleet-parity/pig-hermes/cap/{upstream,piglet,omh}/*.{txt,ansi,cu
 
 ## Core Hooks Needed
 
-1. **Adopted:** `fe.Editor.Autocomplete`, `ctx.HasCustomFrontend()`, `fe.HardwareCursorSession`, `ctx.ShowDialog(sdk.ModalDialogRequest)` (for `/help` modal with `Backdrop: "dim"`), `ctx.Select` + `ctx.ModelRegistry()` + `ctx.SetModel()` (for 2-step `/model` provider→model picker), and `fe.Footer` per-turn telemetry (`LastTurnEndedAt`, `LastTurnFirstOutput`, `LastTurnTokensPerSec`).
+1. **Adopted in target PiG 1.0.0 SDK `v0.9.6`:** `ctx.Select` + `ctx.ModelRegistry()` + `ctx.SetModel()` (2-step `/model` provider→model picker), `ctx.HasCustomFrontend()` (interface probe with safe fallback), `fe.ScreenSession` + `fe.StructuredTranscriptSession` + `fe.FormDialog`/`FormCard`, and `ctx.ShowDialog` where available through an interface probe. The removed pre-1.0 additive APIs (`fe.HardwareCursorSession`, `fe.Editor.Autocomplete`/`fe.Autocomplete*`, `fe.Footer.LastTurnEndedAt`/`LastTurnFirstOutput`/`LastTurnTokensPerSec`, `fe.Footer.SessionID`, `fe.QueuedMessages`) are no longer referenced: the frontend parses `dock.below` SelectList lines for completions, tracks the last completed turn locally for `✓` idle time, and drops the unavailable latency/throughput segments.
 2. **Remaining — Separate `primary` vs `accent` Theme Token (`extensions/sdk/frontend/frontend.go` `fe.Theme.Colors`)**
    - **API:** Distinct `primary` (`#FFD700`) and `accent` (`#FFBF00`) keys on `fe.Theme.Colors`.
    - **Blocks visible difference:** ToolTrail `▾`/`●` bullets and composer `/cmd` highlights currently render in `#FFD700` (`38;2;255;215;0`) instead of upstream's `#FFBF00` (`38;2;255;191;0`).
 3. **Remaining — Voice State on `fe.Footer` (`extensions/sdk/frontend/frontend.go` `fe.Footer`)**
    - **API:** Optional `VoiceState string` (if/when voice mode is added).
    - **Blocks visible difference:** StatusRule `voice off` / `● rec` segment.
+4. **Remaining — Modal dialog API (`ctx.ShowDialog`)**
+   - **API:** Target SDK `v0.9.6` exposes `FormDialog`/`FormCard` but not `ctx.ShowDialog(sdk.ModalDialogRequest)`; `/help` and other multi-line dialogs fall back to inline/pager presentation.
+5. **Remaining — Hosted OCR / document extraction** — PDF text extraction is ported; hosted AnyDoc/OCR extraction remains unavailable in the target host.

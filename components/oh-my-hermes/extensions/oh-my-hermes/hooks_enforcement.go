@@ -337,7 +337,7 @@ func registerOrchestrationHooks(
 			}
 		}
 		switch toolName {
-		case "omh_dag", "omh_team", "omh_loop":
+		case "omh_dag", "omh_loop":
 			ctx.SetStatus("omh", surf.statusText())
 			if ctx.HasUI() {
 				if lines := surf.renderDAGWidgetLines(); len(lines) > 0 {

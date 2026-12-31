@@ -188,26 +188,38 @@ func TestFakeHostIntegrationAllOMHToolsCommandsSeamsAndHooks(t *testing.T) {
 		},
 	})
 
-	// 1. Verify all 9 omh_* tools are registered
+	// 1. Verify the v7 omh_* tools are registered and retired v6 tools are not
 	expectedTools := []string{
 		"omh_delegate_route",
 		"omh_dag",
-		"omh_team",
 		"omh_loop",
 		"omh_todo",
 		"omh_completion",
 		"omh_run_summary",
 		"omh_remember",
 		"omh_roles",
+		"omh_status",
+		"omh_memory",
+		"omh_gather_evidence",
+		"omh_maestro",
 	}
 	for _, name := range expectedTools {
 		if !h.tools[name] {
 			t.Errorf("expected tool %q to be registered", name)
 		}
 	}
+	for _, retired := range []string{
+		"omh_capabilities", "omh_context", "omh_document_plan", "omh_hud",
+		"omh_interact", "omh_probe", "omh_recommend", "omh_resume",
+		"omh_route_answer", "omh_search", "omh_source_trust", "omh_team",
+	} {
+		if h.tools[retired] {
+			t.Errorf("retired v6 tool %q must not be registered in v7", retired)
+		}
+	}
 
-	// 2. Verify all 5 slash commands are registered
-	expectedCmds := []string{"dag", "bots", "omh-model", "omh-hud", "omh-theme"}
+	// 2. Verify all slash commands (including v7 Places/Handover) are registered
+	expectedCmds := []string{"dag", "bots", "omh-model", "omh-hud", "omh-theme", "places", "inbox", "signals", "artifacts", "handover"}
 	for _, name := range expectedCmds {
 		if !h.cmds[name] {
 			t.Errorf("expected slash command %q to be registered", name)
@@ -348,15 +360,29 @@ func TestFakeHostIntegrationAllOMHToolsCommandsSeamsAndHooks(t *testing.T) {
 		t.Fatalf("todo.Default() not unified with omh_todo: %+v", sharedItems)
 	}
 
-	// 8. omh_team + omh_loop
-	raw, _ = h.Tool("omh_team", map[string]any{
-		"action":  "create",
+	// 8. omh_dag team lanes (v7: omh_dag replaces the retired omh_team) + omh_loop
+	raw, _ = h.Tool("omh_dag", map[string]any{
+		"action":  "team_create",
 		"team_id": "team-1",
 		"title":   "Parallel Build",
 		"lanes":   []any{map[string]any{"lane_id": "lane-a", "title": "Slice A", "role": "implementer"}},
 	})
 	if payload, isErr = parseToolJSON(t, raw); isErr {
-		t.Fatalf("omh_team create failed: %v", payload)
+		t.Fatalf("omh_dag team_create failed: %v", payload)
+	}
+	raw, _ = h.Tool("omh_dag", map[string]any{
+		"action":  "team_record",
+		"team_id": "team-1",
+		"lane_id": "lane-a",
+		"status":  "completed",
+		"result":  "slice done",
+	})
+	if payload, isErr = parseToolJSON(t, raw); isErr {
+		t.Fatalf("omh_dag team_record failed: %v", payload)
+	}
+	raw, _ = h.Tool("omh_dag", map[string]any{"action": "team_list"})
+	if payload, isErr = parseToolJSON(t, raw); isErr || int(payload["count"].(float64)) != 1 {
+		t.Fatalf("omh_dag team_list failed: %v", payload)
 	}
 	raw, _ = h.Tool("omh_loop", map[string]any{
 		"action":           "create",
@@ -460,13 +486,20 @@ func TestFakeHostIntegrationAllOMHToolsCommandsSeamsAndHooks(t *testing.T) {
 		t.Fatalf("expected usage.Default() tokens in omh_run_summary, got %v", u)
 	}
 
-	// 12. Exercise all 5 slash commands
+	// 12. Exercise all slash commands, including v7 Places/Handover tabs
 	for _, cmd := range []struct{ name, args string }{
 		{"dag", "dag-1"},
 		{"bots", ""},
 		{"omh-model", ""},
 		{"omh-hud", ""},
 		{"omh-theme", "kanagawa"},
+		{"places", ""},
+		{"inbox", ""},
+		{"signals", ""},
+		{"artifacts", ""},
+		{"handover", "status"},
+		{"handover", "propagate the fix budget=12000"},
+		{"handover", "list"},
 	} {
 		if errMsg := h.Command(cmd.name, cmd.args); errMsg != "" {
 			t.Errorf("slash command /%s %q failed: %s", cmd.name, cmd.args, errMsg)

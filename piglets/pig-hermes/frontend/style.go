@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 
 // palette holds resolved truecolor hex tokens for Hermes TUI rendering.

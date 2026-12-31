@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 func TestNativeHermesOverlaysAndTitleStates(t *testing.T) {

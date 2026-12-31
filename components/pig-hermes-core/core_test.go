@@ -217,10 +217,10 @@ display:
 }
 
 func TestUpstreamVersionAndV0236Deprecations(t *testing.T) {
-	if config.UpstreamVersion != "v0.23.6" {
-		t.Fatalf("expected UpstreamVersion v0.23.6, got %q", config.UpstreamVersion)
+	if config.UpstreamVersion != "v1.1.2" {
+		t.Fatalf("expected UpstreamVersion v1.1.2, got %q", config.UpstreamVersion)
 	}
-	if len(config.UpstreamCommit) != 40 || config.UpstreamCommit != "a6d60eda2aa6d0bf59189a79647ca8e35600a141" {
+	if len(config.UpstreamCommit) != 40 || config.UpstreamCommit != "3f7925dc868bae511b908c5bcdf18eee4ba114e9" {
 		t.Fatalf("unexpected UpstreamCommit: %q", config.UpstreamCommit)
 	}
 

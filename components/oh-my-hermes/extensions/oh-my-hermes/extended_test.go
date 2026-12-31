@@ -181,115 +181,201 @@ func TestOnboardFlagPreprocessorAndSessionStartCard(t *testing.T) {
 	}
 }
 
-func TestExtendedToolsStatusHudContextRecommendProbeCapabilitiesResume(t *testing.T) {
+func TestExtendedToolsV7StatusAndRetiredToolsRemoved(t *testing.T) {
 	setupTempOMH(t)
-	t.Setenv("HERMES_HOME", t.TempDir())
+	hermesHome := t.TempDir()
+	t.Setenv("HERMES_HOME", hermesHome)
 	t.Setenv("OMH_LSP_TOOLS", "1")
 	cwd := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(hermesHome, "config.yaml"), []byte("plugins:\n  entries:\n    omh:\n      settings:\n        main_session: free\n        card_contract: on\n        card_review: on\ndelegation:\n  backend: omh\n"), 0o600); err != nil {
+		t.Fatalf("write config.yaml: %v", err)
+	}
 
 	h := StartHost(t, ohmyhermes.Extension(), HostOptions{
 		Mode: "print",
 		Cwd:  cwd,
 	})
 
-	// Verify all 25 tools (21 omh_* + 4 lsp_*) are registered.
-	expected25 := []string{
-		"omh_delegate_route", "omh_dag", "omh_team", "omh_loop",
+	// Verify the consolidated v7 tool surface is registered.
+	expected := []string{
+		"omh_delegate_route", "omh_dag", "omh_loop",
 		"omh_todo", "omh_completion", "omh_run_summary", "omh_remember",
-		"omh_roles", "omh_maestro",
-		"omh_status", "omh_hud", "omh_context", "omh_recommend",
-		"omh_probe", "omh_capabilities", "omh_memory", "omh_resume",
-		"omh_gather_evidence", "omh_document_plan", "omh_source_trust",
+		"omh_roles", "omh_role", "omh_maestro",
+		"omh_status", "omh_memory", "omh_gather_evidence",
 		"lsp_definition", "lsp_references", "lsp_rename", "lsp_diagnostics",
 	}
-	for _, name := range expected25 {
+	for _, name := range expected {
 		if !h.tools[name] {
 			t.Errorf("expected tool %q to be registered", name)
 		}
 	}
-
-	// omh_status
-	raw, errMsg := h.Tool("omh_status", map[string]any{"limit": 3})
-	if errMsg != "" {
-		t.Fatalf("omh_status transport error: %s", errMsg)
-	}
-	p, isErr := parseToolJSON(t, raw)
-	if isErr || p["ok"] != true || p["schema"] != "omh_status/v1" {
-		t.Fatalf("unexpected omh_status result: isErr=%v payload=%v", isErr, p)
-	}
-
-	// omh_hud across presets
-	for _, preset := range []string{"minimal", "focused", "full"} {
-		raw, errMsg = h.Tool("omh_hud", map[string]any{"preset": preset, "tokens_remaining": 42000})
-		if errMsg != "" {
-			t.Fatalf("omh_hud(%s) transport error: %s", preset, errMsg)
-		}
-		p, isErr = parseToolJSON(t, raw)
-		if isErr || p["ok"] != true || p["preset"] != preset {
-			t.Fatalf("unexpected omh_hud(%s) result: %v", preset, p)
-		}
-	}
-
-	// omh_context
-	raw, errMsg = h.Tool("omh_context", map[string]any{
-		"message":                "Decompose this service migration into a dependency DAG",
-		"source":                 "hermes",
-		"limit":                  2,
-		"include_prompt_context": true,
-	})
-	if errMsg != "" {
-		t.Fatalf("omh_context transport error: %s", errMsg)
-	}
-	p, isErr = parseToolJSON(t, raw)
-	if isErr || p["ok"] != true || p["message_sha256"] == "" || p["prompt_context"] == "" {
-		t.Fatalf("unexpected omh_context result: %v", p)
-	}
-
-	// omh_recommend
-	raw, errMsg = h.Tool("omh_recommend", map[string]any{"message": "audit diffs and run qa regression checks", "limit": 4})
-	if errMsg != "" {
-		t.Fatalf("omh_recommend transport error: %s", errMsg)
-	}
-	p, isErr = parseToolJSON(t, raw)
-	if isErr || p["ok"] != true || p["suggested_route"] != "review" {
-		t.Fatalf("expected suggested_route=review for qa query, got: %v", p)
-	}
-
-	// omh_probe
-	raw, errMsg = h.Tool("omh_probe", map[string]any{"include_parity": true, "include_roadmap": true})
-	if errMsg != "" {
-		t.Fatalf("omh_probe transport error: %s", errMsg)
-	}
-	p, isErr = parseToolJSON(t, raw)
-	if isErr || p["ok"] != true || p["parity"] == nil || p["roadmap"] == nil {
-		t.Fatalf("unexpected omh_probe result: %v", p)
-	}
-
-	// omh_capabilities: summary, list, inspect, export
-	for _, req := range []map[string]any{
-		{"action": "summary"},
-		{"action": "list", "section": "roles"},
-		{"action": "inspect", "id": "verifier"},
-		{"action": "export", "section": "evidence_boundaries"},
+	for _, retired := range []string{
+		"omh_capabilities", "omh_context", "omh_document_plan", "omh_hud",
+		"omh_interact", "omh_probe", "omh_recommend", "omh_resume",
+		"omh_route_answer", "omh_search", "omh_source_trust", "omh_team",
 	} {
-		raw, errMsg = h.Tool("omh_capabilities", req)
-		if errMsg != "" {
-			t.Fatalf("omh_capabilities(%v) transport error: %s", req, errMsg)
-		}
-		p, isErr = parseToolJSON(t, raw)
-		if isErr || p["ok"] != true {
-			t.Fatalf("omh_capabilities(%v) failed: %v", req, p)
+		if h.tools[retired] {
+			t.Errorf("retired v6 tool %q must not be registered in v7", retired)
 		}
 	}
 
-	// omh_resume
-	raw, errMsg = h.Tool("omh_resume", map[string]any{"limit": 5})
-	if errMsg != "" {
-		t.Fatalf("omh_resume transport error: %s", errMsg)
+	// omh_status covers the retired omh_hud presets and exposes v7 settings.
+	for _, preset := range []string{"minimal", "focused", "full"} {
+		raw, errMsg := h.Tool("omh_status", map[string]any{"preset": preset, "tokens_remaining": 42000, "limit": 3})
+		if errMsg != "" {
+			t.Fatalf("omh_status(%s) transport error: %s", preset, errMsg)
+		}
+		p, isErr := parseToolJSON(t, raw)
+		if isErr || p["ok"] != true || p["schema"] != "omh_status/v1" || p["preset"] != preset {
+			t.Fatalf("unexpected omh_status(%s) result: %v", preset, p)
+		}
+		metrics, _ := p["metrics"].(map[string]any)
+		if metrics["tokens_remaining"] != float64(42000) {
+			t.Fatalf("omh_status(%s) metrics = %v, want tokens_remaining=42000", preset, metrics)
+		}
+		settings, _ := p["settings"].(map[string]any)
+		if settings["main_session"] != "free" || settings["card_contract"] != true || settings["card_review"] != true || settings["delegation_backend"] != "omh" {
+			t.Fatalf("omh_status(%s) settings = %v, want v7 config values", preset, settings)
+		}
+		if preset != "minimal" && p["dags"] == nil {
+			t.Errorf("omh_status(%s) missing dags summary", preset)
+		}
+		if preset == "full" && (p["teams"] == nil || p["loops"] == nil) {
+			t.Errorf("omh_status(full) missing teams/loops summaries")
+		}
 	}
-	p, isErr = parseToolJSON(t, raw)
-	if isErr || p["ok"] != true || p["schema"] != "omh_resume/v1" {
-		t.Fatalf("unexpected omh_resume result: %v", p)
+	raw, _ := h.Tool("omh_status", map[string]any{"preset": "bogus"})
+	if p, isErr := parseToolJSON(t, raw); !isErr || p["ok"] != false {
+		t.Fatalf("expected invalid preset error, got isErr=%v payload=%v", isErr, p)
+	}
+}
+
+func TestOMHV7PlacesHandoverAndSettingsBehavior(t *testing.T) {
+	omhHome := setupTempOMH(t)
+	hermesHome := t.TempDir()
+	t.Setenv("HERMES_HOME", hermesHome)
+	if err := os.WriteFile(filepath.Join(hermesHome, "config.yaml"), []byte("plugins:\n  entries:\n    omh:\n      settings:\n        main_session: free\n        card_review: on\ndelegation:\n  backend: omh\n"), 0o600); err != nil {
+		t.Fatalf("write config.yaml: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(hermesHome, "cron"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hermesHome, "cron", "jobs.json"), []byte(`{"jobs":[{"id":"j1","name":"nightly-review","schedule_display":"0 9 * * *","state":"scheduled","next_run_at":"2027-01-01T09:00:00Z"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	pathsFn := func() ohmyhermes.OMHPaths { return ohmyhermes.ResolvePaths(omhHome) }
+	dags := ohmyhermes.NewDAGStore(pathsFn)
+	if _, _, err := dags.Create("sess-v7", "dag-ready", "Ready DAG", []ohmyhermes.DAGNode{
+		{ID: "plan", Title: "Plan"},
+		{ID: "build", Title: "Build", DependsOn: []string{"plan"}},
+	}); err != nil {
+		t.Fatalf("seed DAG: %v", err)
+	}
+	if _, err := dags.SetStatus("dag-ready", "failed"); err != nil {
+		t.Fatalf("fail DAG: %v", err)
+	}
+	loops := ohmyhermes.NewLoopStore(pathsFn)
+	if _, err := loops.Create("sess-v7", "loop-v7", "Converge tests", "workspace-write", 3); err != nil {
+		t.Fatalf("seed loop: %v", err)
+	}
+	completions := ohmyhermes.NewCompletionStore(pathsFn)
+	if _, err := completions.Record("sess-v7", "comp-v7", "Prepared only", []string{"wrote patch"}, nil); err != nil {
+		t.Fatalf("seed completion: %v", err)
+	}
+
+	h := StartHost(t, ohmyhermes.Extension(), HostOptions{Mode: "print", Cwd: t.TempDir()})
+	lastMessage := func() string {
+		calls := h.CallsTo("sendMessage")
+		for i := len(calls) - 1; i >= 0; i-- {
+			content, _ := calls[i].Args["content"].(string)
+			if content == "" {
+				if msg, ok := calls[i].Args["message"].(map[string]any); ok {
+					content, _ = msg["content"].(string)
+				}
+			}
+			if content != "" {
+				return content
+			}
+		}
+		return ""
+	}
+
+	// /places hub and tabs render real state.
+	if errMsg := h.Command("places", ""); errMsg != "" {
+		t.Fatalf("/places failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "OMH Places") || !strings.Contains(out, "Signals") || !strings.Contains(out, "Inbox") {
+		t.Fatalf("unexpected /places output: %s", out)
+	}
+	if errMsg := h.Command("inbox", ""); errMsg != "" {
+		t.Fatalf("/inbox failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "nightly-review") || !strings.Contains(out, "comp-v7") {
+		t.Fatalf("unexpected /inbox output: %s", out)
+	}
+	if errMsg := h.Command("signals", ""); errMsg != "" {
+		t.Fatalf("/signals failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "dag-ready") || !strings.Contains(out, "loop-v7") || !strings.Contains(out, "comp-v7") {
+		t.Fatalf("unexpected /signals output: %s", out)
+	}
+	if errMsg := h.Command("artifacts", ""); errMsg != "" {
+		t.Fatalf("/artifacts failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "runtime/") {
+		t.Fatalf("unexpected /artifacts output: %s", out)
+	}
+
+	// /handover status reflects config, and creating/list/on/off persist.
+	if errMsg := h.Command("handover", ""); errMsg != "" {
+		t.Fatalf("/handover failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "main_session:       free") || !strings.Contains(out, "card_review:        on") || !strings.Contains(out, "delegation.backend: omh") || !strings.Contains(out, "card_contract:      on") {
+		t.Fatalf("unexpected /handover status: %s", out)
+	}
+	if errMsg := h.Command("handover", "propagate the fix budget=12000"); errMsg != "" {
+		t.Fatalf("/handover create failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "Handover recorded") || !strings.Contains(out, "12000") {
+		t.Fatalf("unexpected /handover create output: %s", out)
+	}
+	rawRec, err := os.ReadFile(filepath.Join(omhHome, "runtime", "handover", "records.json"))
+	if err != nil || !strings.Contains(string(rawRec), "propagate the fix") || !strings.Contains(string(rawRec), "12000") {
+		t.Fatalf("handover record not persisted: err=%v raw=%s", err, string(rawRec))
+	}
+	if errMsg := h.Command("handover", "list"); errMsg != "" {
+		t.Fatalf("/handover list failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "propagate the fix") {
+		t.Fatalf("unexpected /handover list output: %s", out)
+	}
+	if errMsg := h.Command("handover", "on"); errMsg != "" {
+		t.Fatalf("/handover on failed: %s", errMsg)
+	}
+	if out := lastMessage(); !strings.Contains(out, "enabled") {
+		t.Fatalf("unexpected /handover on output: %s", out)
+	}
+
+	// main_session/card_contract/card_review settings alter the main calibration prompt.
+	resRaw := h.Fire(sdk.EventBeforeAgentStart, map[string]any{
+		"prompt": "ship it",
+		"systemPromptOptions": map[string]any{
+			"sections": map[string]any{},
+		},
+	})
+	var resp struct {
+		PigPromptOptions struct {
+			Sections map[string]string `json:"sections"`
+		} `json:"_pigPromptOptions"`
+	}
+	if err := json.Unmarshal(resRaw, &resp); err != nil {
+		t.Fatalf("unmarshal before_agent_start: %v", err)
+	}
+	cal := resp.PigPromptOptions.Sections[ohmyhermes.SectionOMHMainCalibration]
+	if !strings.Contains(cal, "main_session: free") || !strings.Contains(cal, "card_contract: on") || !strings.Contains(cal, "card_review: on") {
+		t.Fatalf("v7 settings not reflected in main calibration prompt: %q", cal)
 	}
 }
 
@@ -490,104 +576,5 @@ func TestOMHGatherEvidenceAllowlistMetacharactersAndPathEscape(t *testing.T) {
 	p, isErr = parseToolJSON(t, raw)
 	if isErr || p["ok"] != true || p["all_passed"] != true {
 		t.Fatalf("expected allowlisted go vet + go test to pass, got isErr=%v payload=%v", isErr, p)
-	}
-}
-
-func TestOMHDocumentPlanPersistenceShowAndMark(t *testing.T) {
-	omhHome := setupTempOMH(t)
-	h := StartHost(t, ohmyhermes.Extension(), HostOptions{Mode: "print", Cwd: t.TempDir()})
-
-	// Plan
-	raw, errMsg := h.Tool("omh_document_plan", map[string]any{
-		"action":       "plan",
-		"plan_id":      "spec-doc-1",
-		"source":       "docs/architecture.md",
-		"lines":        250,
-		"budget_chars": 8000, // 100 lines/chunk -> 3 chunks
-	})
-	if errMsg != "" {
-		t.Fatalf("plan transport error: %s", errMsg)
-	}
-	p, isErr := parseToolJSON(t, raw)
-	if isErr || p["ok"] != true || int(p["chunks_count"].(float64)) != 3 {
-		t.Fatalf("expected 3 chunks, got isErr=%v payload=%v", isErr, p)
-	}
-
-	// Verify file persisted under <omh_home>/documents/<plan_id>/plan.json
-	planFile := filepath.Join(omhHome, "documents", "spec-doc-1", "plan.json")
-	if _, err := os.Stat(planFile); err != nil {
-		t.Fatalf("expected persisted plan at %s: %v", planFile, err)
-	}
-
-	// Mark chunk 1 covered
-	raw, _ = h.Tool("omh_document_plan", map[string]any{
-		"action":  "mark",
-		"plan_id": "spec-doc-1",
-		"chunk":   1,
-		"state":   "covered",
-		"note":    "Reviewed overview",
-	})
-	p, isErr = parseToolJSON(t, raw)
-	if isErr || p["chunk"].(map[string]any)["state"] != "covered" {
-		t.Fatalf("mark failed: %v", p)
-	}
-
-	// Show with pagination
-	raw, _ = h.Tool("omh_document_plan", map[string]any{
-		"action":  "show",
-		"plan_id": "spec-doc-1",
-		"from":    1,
-		"limit":   2,
-	})
-	p, isErr = parseToolJSON(t, raw)
-	if isErr || len(p["chunks"].([]any)) != 2 {
-		t.Fatalf("show failed: %v", p)
-	}
-	firstChunk := p["chunks"].([]any)[0].(map[string]any)
-	if firstChunk["state"] != "covered" || firstChunk["note"] != "Reviewed overview" {
-		t.Errorf("expected persisted mark on chunk 1, got %v", firstChunk)
-	}
-}
-
-func TestOMHSourceTrustFailClosedCeiling(t *testing.T) {
-	setupTempOMH(t)
-	h := StartHost(t, ohmyhermes.Extension(), HostOptions{Mode: "print", Cwd: t.TempDir()})
-
-	// 1. Empty claims -> fail-closed (all_allowed=false)
-	raw, _ := h.Tool("omh_source_trust", map[string]any{
-		"topic":  "empty",
-		"claims": []any{},
-	})
-	p, isErr := parseToolJSON(t, raw)
-	if isErr || p["all_allowed"] != false || p["overall_state"] != "blocked_empty_claims" {
-		t.Fatalf("expected fail-closed empty claims, got %v", p)
-	}
-
-	// 2. Full tier x claim_kind matrix
-	raw, _ = h.Tool("omh_source_trust", map[string]any{
-		"topic": "matrix",
-		"claims": []map[string]any{
-			{"tier": "upstream_official", "claim_kind": "approach", "claim": "use context.WithTimeout"},
-			{"tier": "upstream_official", "claim_kind": "finding", "claim": "Go 1.22 fixed loop var"},
-			{"tier": "upstream_official", "claim_kind": "completion", "claim": "docs say tests pass"},
-			{"tier": "practitioner_heuristic", "claim_kind": "approach", "claim": "prefer table-driven tests"},
-			{"tier": "practitioner_heuristic", "claim_kind": "finding", "claim": "blog claims zero allocs"},
-			{"tier": "unattributed", "claim_kind": "approach", "claim": "heard this works"},
-		},
-	})
-	p, isErr = parseToolJSON(t, raw)
-	if isErr || p["ok"] != true || p["all_allowed"] != false {
-		t.Fatalf("expected overall blocked matrix, got isErr=%v payload=%v", isErr, p)
-	}
-	evals := p["evaluations"].([]any)
-	wantAllowed := []bool{true, true, false, true, false, false}
-	if len(evals) != len(wantAllowed) {
-		t.Fatalf("expected %d evals, got %d", len(wantAllowed), len(evals))
-	}
-	for i, want := range wantAllowed {
-		got := evals[i].(map[string]any)["allowed"].(bool)
-		if got != want {
-			t.Errorf("claim[%d] allowed=%v, want %v (eval=%v)", i, got, want, evals[i])
-		}
 	}
 }

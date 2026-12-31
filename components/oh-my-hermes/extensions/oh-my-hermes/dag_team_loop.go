@@ -992,25 +992,28 @@ func registerDAGTeamLoopTools(ext *sdk.Extension, dags *DAGStore, teams *TeamSto
 		return nil
 	})
 
-	// 1. omh_dag
+	// 1. omh_dag (v7: takes over parallel team lanes from the retired omh_team)
 	ext.RegisterTool(sdk.ToolDefinition{
 		Name:          "omh_dag",
 		Label:         "OMH DAG",
-		Description:   "Create and manage topological work DAGs (cycle detection, dependency readiness, frontier computation) under $OMH_HOME/runtime/dag/.",
-		PromptSnippet: "Manage dependency DAGs with omh_dag (create, list, get, ready, update_node, complete, fail).",
+		Description:   "Create and manage topological work DAGs (cycle detection, dependency readiness, frontier computation) under $OMH_HOME/runtime/dag/, and track parallel team lanes under $OMH_HOME/runtime/team/.",
+		PromptSnippet: "Manage dependency DAGs (create, list, get, ready, update_node, complete, fail) and parallel team lanes (team_create, team_status, team_record, team_list) with omh_dag.",
 		Parameters: sdk.Schema{
 			"type": "object",
 			"properties": map[string]any{
 				"action": map[string]any{
 					"type": "string",
-					"enum": []string{"create", "list", "get", "ready", "update_node", "complete", "fail"},
+					"enum": []string{"create", "list", "get", "ready", "update_node", "complete", "fail", "team_create", "team_status", "team_record", "team_list"},
 				},
-				"run_id":  map[string]any{"type": "string"},
-				"title":   map[string]any{"type": "string"},
-				"node_id": map[string]any{"type": "string"},
-				"status":  map[string]any{"type": "string"},
-				"result":  map[string]any{"type": "string"},
-				"error":   map[string]any{"type": "string"},
+				"run_id":           map[string]any{"type": "string"},
+				"title":            map[string]any{"type": "string"},
+				"node_id":          map[string]any{"type": "string"},
+				"status":           map[string]any{"type": "string"},
+				"result":           map[string]any{"type": "string"},
+				"error":            map[string]any{"type": "string"},
+				"team_id":          map[string]any{"type": "string"},
+				"lane_id":          map[string]any{"type": "string"},
+				"child_session_id": map[string]any{"type": "string"},
 				"nodes": map[string]any{
 					"type": "array",
 					"items": map[string]any{
@@ -1024,6 +1027,18 @@ func registerDAGTeamLoopTools(ext *sdk.Extension, dags *DAGStore, teams *TeamSto
 							"write_scope": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 						},
 						"required": []string{"id"},
+					},
+				},
+				"lanes": map[string]any{
+					"type": "array",
+					"items": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"lane_id":  map[string]any{"type": "string"},
+							"title":    map[string]any{"type": "string"},
+							"role":     map[string]any{"type": "string"},
+							"category": map[string]any{"type": "string"},
+						},
 					},
 				},
 			},
@@ -1096,79 +1111,38 @@ func registerDAGTeamLoopTools(ext *sdk.Extension, dags *DAGStore, teams *TeamSto
 					return errorToolResult(err.Error()), nil
 				}
 				return jsonToolResult(map[string]any{"ok": true, "dag": run}, false), nil
-			default:
-				return errorToolResult(fmt.Sprintf("unsupported omh_dag action %q", action)), nil
-			}
-		},
-	})
-
-	// 2. omh_team
-	ext.RegisterTool(sdk.ToolDefinition{
-		Name:          "omh_team",
-		Label:         "OMH Team",
-		Description:   "Create and track checked parallel team lanes, automatically latching subagent start/stop events.",
-		PromptSnippet: "Track parallel team lanes with omh_team (create, status, record, list).",
-		Parameters: sdk.Schema{
-			"type": "object",
-			"properties": map[string]any{
-				"action":           map[string]any{"type": "string", "enum": []string{"create", "status", "record", "list"}},
-				"team_id":          map[string]any{"type": "string"},
-				"title":            map[string]any{"type": "string"},
-				"lane_id":          map[string]any{"type": "string"},
-				"status":           map[string]any{"type": "string"},
-				"result":           map[string]any{"type": "string"},
-				"child_session_id": map[string]any{"type": "string"},
-				"lanes": map[string]any{
-					"type": "array",
-					"items": map[string]any{
-						"type": "object",
-						"properties": map[string]any{
-							"lane_id":  map[string]any{"type": "string"},
-							"title":    map[string]any{"type": "string"},
-							"role":     map[string]any{"type": "string"},
-							"category": map[string]any{"type": "string"},
-						},
-					},
-				},
-			},
-			"required": []string{"action"},
-		},
-		Execute: func(ctx sdk.Context, params map[string]any) (any, error) {
-			action := strings.ToLower(paramString(params, "action"))
-			teamID := paramString(params, "team_id")
-			switch action {
-			case "create":
+			case "team_create":
 				lanes := parseTeamLanes(params["lanes"])
-				rec, err := teams.Create(resolveSessionID(ctx), teamID, paramString(params, "title"), lanes)
+				rec, err := teams.Create(resolveSessionID(ctx), paramString(params, "team_id"), paramString(params, "title"), lanes)
 				if err != nil {
 					return errorToolResult(err.Error()), nil
 				}
 				return jsonToolResult(map[string]any{"ok": true, "team": rec}, false), nil
-			case "status":
-				rec, err := teams.Get(teamID)
+			case "team_status":
+				rec, err := teams.Get(paramString(params, "team_id"))
 				if err != nil {
 					return errorToolResult(err.Error()), nil
 				}
 				return jsonToolResult(map[string]any{"ok": true, "team": rec}, false), nil
-			case "record":
-				rec, err := teams.RecordLane(teamID, paramString(params, "lane_id"), paramString(params, "status"), paramString(params, "result"), paramString(params, "child_session_id"))
+			case "team_record":
+				rec, err := teams.RecordLane(paramString(params, "team_id"), paramString(params, "lane_id"), paramString(params, "status"), paramString(params, "result"), paramString(params, "child_session_id"))
 				if err != nil {
 					return errorToolResult(err.Error()), nil
 				}
 				return jsonToolResult(map[string]any{"ok": true, "team": rec}, false), nil
-			case "list":
+			case "team_list":
 				list, err := teams.List()
 				if err != nil {
 					return errorToolResult(err.Error()), nil
 				}
 				return jsonToolResult(map[string]any{"ok": true, "teams": list, "count": len(list)}, false), nil
 			default:
-				return errorToolResult(fmt.Sprintf("unsupported omh_team action %q", action)), nil
+				return errorToolResult(fmt.Sprintf("unsupported omh_dag action %q", action)), nil
 			}
 		},
 	})
 
-	// 3. omh_loop
+	// 2. omh_loop
 	ext.RegisterTool(sdk.ToolDefinition{
 		Name:          "omh_loop",
 		Label:         "OMH Loop",

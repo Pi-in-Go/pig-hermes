@@ -338,7 +338,10 @@ func (s *surfaceState) renderOMHStatusCard() string {
 	fmt.Fprintf(&b, "  Teams:       %d total (%d active) | Delegations: %d\n", len(teamList), activeTeams, len(s.teams.Delegations()))
 	fmt.Fprintf(&b, "  Loops:       %d total (%d active)\n", len(loopList), activeLoops)
 	fmt.Fprintf(&b, "  Memory:      %d episodic notes | %d durable records\n", notesCount, len(recs))
+	settings := ReadOMHSettings(s.paths)
 	fmt.Fprintf(&b, "  Routing:     %d categories (%d overridden)\n", len(chains), overrideCount)
+	fmt.Fprintf(&b, "  Settings:    main_session=%s card_contract=%s card_review=%s delegation.backend=%s\n",
+		nonEmpty(settings.MainSession, "default"), onOff(settings.CardContract), onOff(settings.CardReview), nonEmpty(settings.DelegationBackend, "hermes"))
 	fmt.Fprintf(&b, "  Usage:       in=%d out=%d cost=$%.4f turns=%d tools=%d", inTok, outTok, cost, turns, toolCalls)
 	return b.String()
 }
@@ -510,10 +513,46 @@ func registerSurfaceAndHooks(ext *sdk.Extension, st *surfaceState) {
 	})
 
 	ext.RegisterCommand("omh-status", sdk.CommandOptions{
-		Description: "Display the full OMH DAG, team, loop, memory, and routing status card",
+		Description: "Display the full OMH DAG, team, loop, memory, routing, and v7 settings status card",
 		Handler: func(ctx sdk.Context, args string) error {
 			st.show(ctx, st.renderOMHStatusCard())
 			return nil
+		},
+	})
+
+	// v7 Places hub and its tabs (replaces the old Ctrl+S bots shortcut).
+	ext.RegisterCommand("places", sdk.CommandOptions{
+		Description: "Open the OMH Places hub (Inbox, Signals, Artifacts, Board, Bots)",
+		Handler: func(ctx sdk.Context, args string) error {
+			st.show(ctx, st.renderPlacesHub())
+			return nil
+		},
+	})
+	ext.RegisterCommand("inbox", sdk.CommandOptions{
+		Description: "Show scheduled runs and recent completion results",
+		Handler: func(ctx sdk.Context, args string) error {
+			st.show(ctx, st.renderInbox())
+			return nil
+		},
+	})
+	ext.RegisterCommand("signals", sdk.CommandOptions{
+		Description: "Show OMH items that need you (failed/ready DAGs, active loops, pending records)",
+		Handler: func(ctx sdk.Context, args string) error {
+			st.show(ctx, st.renderSignals())
+			return nil
+		},
+	})
+	ext.RegisterCommand("artifacts", sdk.CommandOptions{
+		Description: "List persisted OMH documents, handovers, and runtime artifacts",
+		Handler: func(ctx sdk.Context, args string) error {
+			st.show(ctx, st.renderArtifacts())
+			return nil
+		},
+	})
+	ext.RegisterCommand("handover", sdk.CommandOptions{
+		Description: "Propose or inspect measured OMH handovers (/handover <target> [budget=N] | status | list | on | off)",
+		Handler: func(ctx sdk.Context, args string) error {
+			return st.runHandover(ctx, args)
 		},
 	})
 
@@ -560,18 +599,31 @@ func registerSurfaceAndHooks(ext *sdk.Extension, st *surfaceState) {
 		if st.isChildAgentContext(ctx, data) {
 			sections.Set(SectionOMHChildCalibration, omhChildCalibrationPrompt)
 		} else {
-			sections.Set(SectionOMHMainCalibration, omhMainCalibrationPrompt)
+			mainCal := omhMainCalibrationPrompt
+			settings := ReadOMHSettings(st.paths)
+			if settings.MainSession == "free" {
+				mainCal += " main_session: free — keep everyday work in this chat and hand project edits to a checked handover/card."
+			}
+			if settings.CardContract {
+				mainCal += " card_contract: on — a card needs a goal, constraints, a done-when command, evidence, and known facts before it closes."
+			}
+			if settings.CardReview {
+				mainCal += " card_review: on — record the author, reviewer, and whether the review was independent."
+			}
+			sections.Set(SectionOMHMainCalibration, mainCal)
 		}
 		return nil, nil
 	})
 }
 
 const (
-	omhAwarenessPrompt = "Oh My Hermes (OMH) orchestration layer is active. Available orchestration tools: " +
-		"omh_dag (topological work DAGs), omh_team (parallel lanes), omh_loop (bounded loops), " +
+	omhAwarenessPrompt = "Oh My Hermes (OMH) orchestration layer is active. Available tools: " +
+		"omh_dag (topological work DAGs plus team_create/team_status/team_record/team_list lanes), omh_loop (bounded loops), " +
 		"omh_delegate_route (category/identity model routing), omh_todo (unified session checklist with plan_stage), " +
 		"omh_completion (prepared-vs-observed evidence boundary), omh_run_summary (usage & ledger summary), " +
-		"omh_remember (episodic notes), and omh_roles (9 built-in roles + custom identities)."
+		"omh_remember (episodic notes), omh_status (runtime + HUD presets), omh_memory (durable memory records), " +
+		"omh_gather_evidence (allowlisted verification), and omh_roles (9 built-in roles + custom identities). " +
+		"Retired v6 tools are served by commands instead: recommend, probe, hud, and /places /inbox /signals /artifacts /handover."
 
 	omhDelegationProtocolPrompt = "When delegating work, choose an OMH category (deep, quick, ultrabrain, architect, " +
 		"review, research, writing, forensics, visual-engineering, artistry) or role/identity so OMH routes the subagent " +

@@ -495,6 +495,33 @@ func runGoalsSubcommand(env clihook.Env, args []string) int {
 	case "status", "show", "list":
 		fmt.Fprintln(out, formatGoalStatus(g))
 		return 0
+	case "continue":
+		rounds := 1
+		if len(args) > 1 {
+			n, err := strconv.Atoi(strings.TrimSpace(args[1]))
+			if err != nil || n < 1 {
+				fmt.Fprintln(errOut, "usage: goals continue [N]")
+				return 2
+			}
+			rounds = n
+		}
+		st.mu.Lock()
+		st.loadGoalLocked()
+		if st.goal == nil {
+			st.mu.Unlock()
+			fmt.Fprintln(errOut, "No active goal to continue.")
+			return 1
+		}
+		if st.goal.MaxTurns <= 0 {
+			st.goal.MaxTurns = st.goalDefaultMaxTurns()
+		}
+		st.goal.MaxTurns += rounds * st.goalDefaultMaxTurns()
+		st.goal.Paused = false
+		msg := fmt.Sprintf("Goal continued: +%d round(s) (%d/%d turns)", rounds, st.goal.TurnsUsed, st.goal.MaxTurns)
+		st.persistGoalLocked()
+		st.mu.Unlock()
+		fmt.Fprintln(out, msg)
+		return 0
 	case "clear":
 		st.mu.Lock()
 		st.goal = nil
@@ -503,7 +530,7 @@ func runGoalsSubcommand(env clihook.Env, args []string) int {
 		fmt.Fprintln(out, "Goal cleared.")
 		return 0
 	default:
-		fmt.Fprintln(errOut, "usage: goals [status|show|clear]")
+		fmt.Fprintln(errOut, "usage: goals [status|show|continue [N]|clear]")
 		return 2
 	}
 }
