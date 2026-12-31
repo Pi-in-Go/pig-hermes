@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
@@ -59,7 +59,7 @@ func TestProjectTrustStateGate(t *testing.T) {
 	}
 
 	t.Run("trusted_loads_context_and_skills_without_notice", func(t *testing.T) {
-		ctx := testctx.NewWithTrustState(t, repo, sdk.ProjectTrustStateTrusted, true)
+		ctx := testctx.NewWithTrustState(t, repo, testctx.ProjectTrustStateTrusted, true)
 		ctxSec, skSec := runPrompt(ctx, cfg)
 		if !strings.Contains(ctxSec, "PROJECT_SECRET_INSTRUCTIONS") {
 			t.Fatalf("trusted did not load project context: %q", ctxSec)
@@ -73,7 +73,7 @@ func TestProjectTrustStateGate(t *testing.T) {
 	})
 
 	t.Run("refused_blocks_context_and_skills_and_warns_even_with_ui", func(t *testing.T) {
-		ctx := testctx.NewWithTrustState(t, repo, sdk.ProjectTrustStateRefused, true)
+		ctx := testctx.NewWithTrustState(t, repo, testctx.ProjectTrustStateRefused, true)
 		ctxSec, skSec := runPrompt(ctx, cfg)
 		if strings.Contains(ctxSec, "PROJECT_SECRET_INSTRUCTIONS") {
 			t.Fatalf("refused leaked project context: %q", ctxSec)
@@ -88,7 +88,7 @@ func TestProjectTrustStateGate(t *testing.T) {
 	})
 
 	t.Run("undecided_blocks_context_and_skills_and_warns_without_ui", func(t *testing.T) {
-		ctx := testctx.NewWithTrustState(t, repo, sdk.ProjectTrustStateUndecided, false)
+		ctx := testctx.NewWithTrustState(t, repo, testctx.ProjectTrustStateUndecided, false)
 		ctxSec, skSec := runPrompt(ctx, cfg)
 		if strings.Contains(ctxSec, "PROJECT_SECRET_INSTRUCTIONS") {
 			t.Fatalf("undecided leaked project context: %q", ctxSec)
@@ -120,7 +120,7 @@ func TestProjectTrustStateGate(t *testing.T) {
 		cfgWithDir := config.Default()
 		cfgWithDir.Raw = map[string]string{"skills.trusted_project_dirs": repo}
 
-		ctxUndecided := testctx.NewWithTrustState(t, repo, sdk.ProjectTrustStateUndecided, false)
+		ctxUndecided := testctx.NewWithTrustState(t, repo, testctx.ProjectTrustStateUndecided, false)
 		ctxSec, skSec := runPrompt(ctxUndecided, cfgWithDir)
 		if strings.Contains(ctxSec, "PROJECT_SECRET_INSTRUCTIONS") {
 			t.Fatalf("trusted_project_dirs should not unlock context files without PiG trust")
@@ -129,7 +129,7 @@ func TestProjectTrustStateGate(t *testing.T) {
 			t.Fatalf("trusted_project_dirs did not load project skill: %q", skSec)
 		}
 
-		ctxRefused := testctx.NewWithTrustState(t, repo, sdk.ProjectTrustStateRefused, true)
+		ctxRefused := testctx.NewWithTrustState(t, repo, testctx.ProjectTrustStateRefused, true)
 		_, skSecRefused := runPrompt(ctxRefused, cfgWithDir)
 		if strings.Contains(skSecRefused, "repo-skill") {
 			t.Fatalf("refused should block project skill even when in trusted_project_dirs")

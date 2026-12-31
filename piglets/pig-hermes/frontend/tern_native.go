@@ -10,11 +10,11 @@ import (
 	"strings"
 	"sync"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
 	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
-	"github.com/stencil-hq/tern-sdk/go/tern"
-	"github.com/stencil-hq/tern-sdk/go/tern/ui"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
+	"github.com/stencil-hq/tern/sdk/go/tern"
+	"github.com/stencil-hq/tern/sdk/go/tern/ui"
 )
 
 const (

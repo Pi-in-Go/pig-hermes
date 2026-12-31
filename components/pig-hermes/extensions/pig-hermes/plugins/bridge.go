@@ -18,8 +18,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/binutil"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
@@ -1048,9 +1048,7 @@ func registerPortableMCPServers(ext *sdk.Extension, m Manifest, cfg *config.Conf
 				mcpCfg.Headers = orderedStringsFromMap(srv.Headers)
 			}
 		} else if srv.Command != "" {
-			inheritEnv := false
 			mcpCfg.Type = "stdio"
-			mcpCfg.InheritEnv = &inheritEnv
 			cmdPath := srv.Command
 			if strings.HasPrefix(cmdPath, "./") || strings.HasPrefix(cmdPath, "../") {
 				cmdPath = filepath.Join(m.Dir, cmdPath)

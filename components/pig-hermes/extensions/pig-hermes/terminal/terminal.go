@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/safety"
@@ -623,12 +623,13 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 	// 4. Interactive approval prompt (or unattended/non-UI fail-closed).
 	if safeHasUI(ctx) {
 		comp := newApprovalPromptComponentOptions(command, reason, !oneShot, !oneShot, smartDenied, "")
-		comp.emitInlineEnd = ctx.HasCustomFrontend()
-		timeoutSec := s.cfg.EffectiveApprovalTimeout()
+		if fe, ok := any(ctx).(interface{ HasCustomFrontend() bool }); ok {
+			comp.emitInlineEnd = fe.HasCustomFrontend()
+		}
+		_ = s.cfg.EffectiveApprovalTimeout()
 		customRaw, customErr := ctx.Custom(comp, sdk.RemoteOverlayOptions{
-			Title:     "Approval Required",
-			Overlay:   false,
-			TimeoutMs: timeoutSec * 1000,
+			Title:   "Approval Required",
+			Overlay: false,
 			Blocked: &sdk.RemoteOverlayBlocked{
 				Kind:    "permission",
 				Message: reason,
@@ -636,7 +637,7 @@ func (s *state) guardCommandWithProvenance(ctx sdk.Context, command string) (gua
 		})
 		var action, tellInstruction string
 		var hasTellInstruction bool
-		if errors.Is(customErr, sdk.ErrOverlayTimedOut) {
+		if errors.Is(customErr, context.DeadlineExceeded) {
 			postChoice = "timeout"
 			return guardOutcome{}, fmt.Errorf(
 				"BLOCKED: Command timed out without user response. The user has NOT consented to this action. Do NOT retry this command, do NOT rephrase it, and do NOT attempt the same outcome via a different command. Stop the current workflow and wait for the user to respond before taking any further destructive or irreversible action. Silence is not consent.",

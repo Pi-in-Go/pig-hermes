@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	hermespaths "github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 )
@@ -803,7 +803,7 @@ func buildProbePayload(p OMHPaths, includeParity, includeRoadmap bool, dags *DAG
 
 	if includeParity {
 		payload["parity"] = map[string]any{
-			"omh_tools_core":     21,
+			"omh_tools_core":     12,
 			"lsp_tools_optional": 4,
 			"bundled_skills":     len(bundledOMHSkills),
 			"builtin_roles":      len(BuiltinRoles()),
@@ -872,10 +872,10 @@ func runOMHProbeSubcommand(env clihook.Env, args []string) int {
 
 func allOMHToolNames(includeLSP bool) []string {
 	names := []string{
-		// Original 10 OMH tools
+		// v7 consolidated OMH tools: omh_dag absorbs team lanes and omh_status
+		// absorbs the retired omh_hud telemetry presets.
 		"omh_delegate_route",
 		"omh_dag",
-		"omh_team",
 		"omh_loop",
 		"omh_todo",
 		"omh_completion",
@@ -883,18 +883,9 @@ func allOMHToolNames(includeLSP bool) []string {
 		"omh_remember",
 		"omh_roles",
 		"omh_maestro",
-		// 11 Extended OMH tools
 		"omh_status",
-		"omh_hud",
-		"omh_context",
-		"omh_recommend",
-		"omh_probe",
-		"omh_capabilities",
 		"omh_memory",
-		"omh_resume",
 		"omh_gather_evidence",
-		"omh_document_plan",
-		"omh_source_trust",
 	}
 	if includeLSP {
 		names = append(names, "lsp_definition", "lsp_references", "lsp_rename", "lsp_diagnostics")

@@ -1,7 +1,7 @@
 # oh-my-hermes-pig: layers rlaope/oh-my-hermes orchestration, DAG, category routing,
 # evidence boundaries, and OMH memory/HUD cleanly onto pig-hermes via extends:.
 name: oh-my-hermes-pig
-description: "An homage to rlaope/oh-my-hermes layered onto pig-hermes via extends: — adds OMH roles, category model routing, DAG & team orchestration, durable loops, evidence-gated completion dossiers, OMH memory provider, and /dag /bots /omh-model commands in a single fused Go binary."
+description: "An homage to rlaope/oh-my-hermes v7.0.3 layered onto pig-hermes v1.1.2 via extends: — adds OMH roles, category model routing, consolidated omh_dag (DAG + team lanes) and omh_status (runtime + HUD presets), durable loops, evidence-gated completion dossiers, OMH memory provider, v7 Places/Handover commands, and /dag /bots /omh-model commands in a single fused Go binary."
 extends:
   source: local:../pig-hermes/piglet.yaml
   version: "^0.1.0"

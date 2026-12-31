@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend/terntest"
-	"github.com/stencil-hq/tern-sdk/go/tern"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/stencil-hq/tern/sdk/go/tern"
 	"strings"
 	"testing"
 	"time"
@@ -104,7 +104,6 @@ func TestTernNativeWelcomeToolsAndStructuredTranscript(t *testing.T) {
 				ThinkingLevel: "high",
 				Cwd:           "/tmp/hermes-proj",
 				GitBranch:     "main",
-				SessionID:     "abc123459999",
 				ContextUsage:  fe.ContextUsage{Tokens: 25000, ContextWindow: 100000, Percent: 25},
 				ExtensionStatuses: []string{
 					"☤ work · default · mem 12%",
@@ -204,8 +203,19 @@ func TestTernNativeWelcomeToolsAndStructuredTranscript(t *testing.T) {
 			},
 		},
 	)
-	if len(terntest.NodesByKind(ops, tern.KindToast)) != 1 {
-		t.Fatalf("expected 1 regular toast node, got %d", len(terntest.NodesByKind(ops, tern.KindToast)))
+	var noticeNodes []map[string]any
+	for _, n := range terntest.NodesByKind(ops, tern.KindAnsi) {
+		if terntest.Props(n)["chatPart"] == "notice" {
+			noticeNodes = append(noticeNodes, n)
+		}
+	}
+	if len(noticeNodes) != 1 {
+		t.Fatalf("expected 1 regular notice node for the toast, got %d", len(noticeNodes))
+	}
+	textRaw, _ := terntest.Prop(noticeNodes[0], "text")
+	text, _ := textRaw.(string)
+	if !strings.Contains(text, "approvals: yolo mode active") {
+		t.Fatalf("regular toast notice text = %q, want approvals warning", text)
 	}
 	if rules := terntest.NodesByRole(ops, "hermes.compaction"); len(rules) != 1 || rules[0]["k"] != tern.KindRule {
 		t.Fatalf("expected 1 hermes.compaction rule node, got %#v", rules)
@@ -405,8 +415,8 @@ func TestTernNativeWorkingStopAndFormCard(t *testing.T) {
 	}
 }
 
-func TestTernNativePickerAutocompleteAndFallbacks(t *testing.T) {
-	// 1. Picker & autocomplete render natively in Tern.
+func TestTernNativePickerAndFallbacks(t *testing.T) {
+	// 1. Picker renders natively in Tern.
 	host := terntest.NewHost(t)
 	host.OpenReady(Frontend(), nil)
 	ops := host.ApplyOps(
@@ -419,13 +429,6 @@ func TestTernNativePickerAutocompleteAndFallbacks(t *testing.T) {
 				Text:     "/mo",
 				Cursor:   3,
 				Sendable: true,
-				Autocomplete: &fe.Autocomplete{
-					Prefix:  "/mo",
-					IsSlash: true,
-					Items: []fe.AutocompleteItem{
-						{Value: "model", Label: "/model", Description: "Select model"},
-					},
-				},
 			},
 		},
 		fe.Op{

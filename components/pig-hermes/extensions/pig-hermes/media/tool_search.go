@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 const (
@@ -175,13 +175,63 @@ func handleToolSearch(params map[string]any, fetch toolFetcher) sdk.ToolResult {
 	queryLower := strings.ToLower(query)
 	tokens := tokenizeSearchText(query)
 
+	// Upstream tools/tool_search_catalog.py (`_gate_tokens`): compute document
+	// frequency over the catalog and collect all equally-rare query tokens so
+	// multi-word queries like "owned echo" admit tools matching every rarest word
+	// rather than dropping all but one rare word.
+	docFreq := make(map[string]int)
+	entryTokens := make([]map[string]bool, len(allTools))
+	for i, info := range allTools {
+		if info.Name == "" {
+			continue
+		}
+		tokSet := make(map[string]bool)
+		for _, t := range tokenizeSearchText(info.Name + " " + info.Description + " " + string(info.Parameters)) {
+			tokSet[t] = true
+		}
+		entryTokens[i] = tokSet
+		for t := range tokSet {
+			docFreq[t]++
+		}
+	}
+	var gateTokens map[string]bool
+	if len(tokens) > 1 {
+		minDF := 0
+		for _, tok := range tokens {
+			df := docFreq[tok]
+			if df > 0 && (minDF == 0 || df < minDF) {
+				minDF = df
+			}
+		}
+		if minDF > 0 {
+			gateTokens = make(map[string]bool)
+			for _, tok := range tokens {
+				if docFreq[tok] == minDF {
+					gateTokens[tok] = true
+				}
+			}
+		}
+	}
+
 	type scored struct {
 		entry ToolCatalogEntry
 	}
 	matches := make([]scored, 0, len(allTools))
-	for _, info := range allTools {
+	for i, info := range allTools {
 		if info.Name == "" {
 			continue
+		}
+		if len(gateTokens) > 0 && !strings.EqualFold(info.Name, query) {
+			admitted := false
+			for gt := range gateTokens {
+				if entryTokens[i][gt] {
+					admitted = true
+					break
+				}
+			}
+			if !admitted {
+				continue
+			}
 		}
 		score := scoreToolInfo(info, queryLower, tokens)
 		if score <= 0 {

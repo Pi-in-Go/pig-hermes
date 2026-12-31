@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
@@ -47,7 +47,10 @@ func registerCLI() {
 	cli.RegisterSubcommand("worktree", "List and prune isolated Hermes git worktrees (list, prune)", runWorktreeSubcommand)
 	cli.RegisterSubcommand("backup", "Create a full zip backup or quick state snapshot of HERMES_HOME", runBackupSubcommand)
 	cli.RegisterSubcommand("import", "Restore a Hermes backup archive into HERMES_HOME (--force, --keep-host)", runImportSubcommand)
-	cli.RegisterSubcommand("goals", "Inspect or clear the active standing goal (status, clear)", runGoalsSubcommand)
+	cli.RegisterSubcommand("goals", "Inspect or clear the active standing goal (status, continue, clear)", runGoalsSubcommand)
+	cli.RegisterSubcommand("machines", "Manage saved SSH machines (list, add, show, remove, allow, deny)", runMachinesSubcommand)
+	cli.RegisterSubcommand("files", "List or restore retained checkpoint versions of one file (versions, restore)", runFilesSubcommand)
+	cli.RegisterSubcommand("approvals", "Inspect or test per-tool approvals.tools rules (list, test <tool> [json-args])", runApprovalsSubcommand)
 	cli.RegisterSubcommand("auth", "Inspect provider API credentials and credential pool (status, pool)", runAuthSubcommand)
 	cli.RegisterSubcommand("hooks", "Inspect, test, diagnose, and manage configured shell hooks (list, test, revoke, doctor)", runHooksSubcommand)
 }

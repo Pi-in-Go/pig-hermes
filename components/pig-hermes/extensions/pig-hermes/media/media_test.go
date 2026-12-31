@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 )
@@ -120,6 +120,43 @@ func TestToolSearchValidationAndCompatQueries(t *testing.T) {
 	sr := res.StructuredContent.(ToolSearchResult)
 	if len(sr.Matches) == 0 || sr.Matches[0].Name != "browser_exec" {
 		t.Fatalf("expected browser_exec match, got %+v", sr.Matches)
+	}
+}
+
+func TestToolSearchEquallyRareQueryWords(t *testing.T) {
+	catalog := []sdk.ToolInfo{
+		{
+			Name:        "manage_connections",
+			Description: "Connect the accounts the user owned and install servers",
+		},
+		{
+			Name:        "mcp__editor__echo",
+			Description: "drifted echo",
+		},
+		{
+			Name:        "session_search",
+			Description: "Search past sessions",
+		},
+	}
+	r := handleToolSearch(map[string]any{
+		"query": "owned echo",
+		"limit": 5,
+	}, func() ([]sdk.ToolInfo, error) {
+		return catalog, nil
+	})
+	if r.IsError {
+		t.Fatalf("unexpected error: %s", r.Content)
+	}
+	res, ok := r.StructuredContent.(ToolSearchResult)
+	if !ok {
+		t.Fatalf("unexpected structured result type: %T", r.StructuredContent)
+	}
+	got := map[string]bool{}
+	for _, m := range res.Matches {
+		got[m.Name] = true
+	}
+	if !got["manage_connections"] || !got["mcp__editor__echo"] || len(got) != 2 {
+		t.Fatalf("expected {manage_connections, mcp__editor__echo}, got %+v", res.Matches)
 	}
 }
 

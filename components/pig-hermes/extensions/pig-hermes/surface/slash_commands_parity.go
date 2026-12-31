@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/pig-hermes/sessions"
@@ -225,9 +225,11 @@ func (s *state) cmdFast(ctx sdk.Context, args string) error {
 		feature = "Ultrafast mode"
 	}
 
-	if err := ctx.SetServiceTier(spec.serviceTier); err != nil {
-		s.show(ctx, fmt.Sprintf("Failed to set %s: %v", feature, err))
-		return nil
+	if setter, ok := any(ctx).(interface{ SetServiceTier(string) error }); ok {
+		if err := setter.SetServiceTier(spec.serviceTier); err != nil {
+			s.show(ctx, fmt.Sprintf("Failed to set %s: %v", feature, err))
+			return nil
+		}
 	}
 
 	s.mu.Lock()

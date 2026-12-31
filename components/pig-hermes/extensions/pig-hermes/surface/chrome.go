@@ -7,10 +7,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/usage"
 )
@@ -256,6 +257,42 @@ func (s *state) stopBusySpinner(ctx sdk.Context) {
 
 func safeHasUI(ctx sdk.Context) bool {
 	return ctx.HasUI()
+}
+
+// customFrontendCheck reports whether ctx is backed by a custom frontend that
+// intercepts internal __HERMES_*__ carrier widgets/overlays. Pi-in-Go/PiG SDK
+// v0.9.5 does not export Context.HasCustomFrontend(); we use an interface
+// assertion so stock TUI fails safe (never leaking raw carrier markers) while
+// remaining forward-compatible with hosts that expose HasCustomFrontend().
+var (
+	customFrontendCheckMu sync.RWMutex
+	customFrontendCheckFn = func(ctx sdk.Context) bool {
+		if fe, ok := any(ctx).(interface{ HasCustomFrontend() bool }); ok {
+			return fe.HasCustomFrontend()
+		}
+		return false
+	}
+)
+
+func customFrontendCheck(ctx sdk.Context) bool {
+	customFrontendCheckMu.RLock()
+	fn := customFrontendCheckFn
+	customFrontendCheckMu.RUnlock()
+	return fn(ctx)
+}
+
+// SetCustomFrontendCheckForTest overrides customFrontendCheck in tests and
+// returns a restore function.
+func SetCustomFrontendCheckForTest(fn func(sdk.Context) bool) func() {
+	customFrontendCheckMu.Lock()
+	prev := customFrontendCheckFn
+	customFrontendCheckFn = fn
+	customFrontendCheckMu.Unlock()
+	return func() {
+		customFrontendCheckMu.Lock()
+		customFrontendCheckFn = prev
+		customFrontendCheckMu.Unlock()
+	}
 }
 
 // ── ANSI Truecolor & Display Width Helpers ───────────────────────────────────
@@ -765,7 +802,7 @@ func renderHermesFooterWithOpts(st *state, width int, extStatuses map[string]str
 }
 
 func (s *state) installFooterRenderer(ctx sdk.Context) {
-	if !ctx.HasUI() || ctx.HasCustomFrontend() {
+	if !ctx.HasUI() || customFrontendCheck(ctx) {
 		return
 	}
 	_ = ctx.SetFooterRenderer(func(width int) []string {

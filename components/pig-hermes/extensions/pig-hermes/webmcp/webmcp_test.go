@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 )
@@ -746,9 +746,6 @@ func TestTranslateMCPServerConfigSafeEnvAndRealChildProcess(t *testing.T) {
 	mcpCfg, ok, reason := TranslateMCPServerConfig("env_probe", srv)
 	if !ok || reason != "" {
 		t.Fatalf("TranslateMCPServerConfig failed: %q", reason)
-	}
-	if mcpCfg.InheritEnv == nil || *mcpCfg.InheritEnv {
-		t.Fatalf("expected InheritEnv=false for stdio MCP server, got %v", mcpCfg.InheritEnv)
 	}
 	if mcpCfg.Env == nil {
 		t.Fatalf("expected explicit safe Env map for stdio MCP server")

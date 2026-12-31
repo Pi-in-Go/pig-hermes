@@ -10,30 +10,39 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+)
+
+// ProjectTrustState mirrors PiG's three-state project trust model for tests.
+type ProjectTrustState string
+
+const (
+	ProjectTrustStateTrusted   ProjectTrustState = "trusted"
+	ProjectTrustStateRefused   ProjectTrustState = "refused"
+	ProjectTrustStateUndecided ProjectTrustState = "undecided"
 )
 
 // New starts an in-memory sdk.Extension over net.Pipe() with a minimal fake
 // host responding to host RPCs with safe empty defaults, returning a real
 // sdk.Context wired to that host. The connection shuts down on t.Cleanup.
 func New(t *testing.T, cwd string) sdk.Context {
-	return NewWithTrustState(t, cwd, sdk.ProjectTrustStateUndecided, false)
+	return NewWithTrustState(t, cwd, ProjectTrustStateUndecided, false)
 }
 
-// NewWithTrust is like New but configures the fake host's projectTrustState reply
+// NewWithTrust is like New but configures the fake host's isProjectTrusted reply
 // ("trusted" when hostTrusted, "refused" otherwise).
 func NewWithTrust(t *testing.T, cwd string, hostTrusted bool) sdk.Context {
-	state := sdk.ProjectTrustStateRefused
+	state := ProjectTrustStateRefused
 	if hostTrusted {
-		state = sdk.ProjectTrustStateTrusted
+		state = ProjectTrustStateTrusted
 	}
 	return NewWithTrustState(t, cwd, state, false)
 }
 
-// NewWithTrustState starts a fake host answering projectTrustState with state,
-// or returning an RPC error when state == "" (simulating an older host that
-// does not implement projectTrustState). hasUI sets the ready frame's state.hasUI flag.
-func NewWithTrustState(t *testing.T, cwd string, state sdk.ProjectTrustState, hasUI bool) sdk.Context {
+// NewWithTrustState starts a fake host answering isProjectTrusted / projectTrustState
+// according to state, or returning an RPC error when state == "" or undecided.
+// hasUI sets the ready frame's state.hasUI flag.
+func NewWithTrustState(t *testing.T, cwd string, state ProjectTrustState, hasUI bool) sdk.Context {
 	t.Helper()
 	if cwd == "" {
 		cwd = t.TempDir()
@@ -123,7 +132,14 @@ func NewWithTrustState(t *testing.T, cwd string, state sdk.ProjectTrustState, ha
 				case "getActiveTools":
 					res = map[string]any{"tools": []string{}}
 				case "isProjectTrusted":
-					res = map[string]any{"trusted": state == sdk.ProjectTrustStateTrusted}
+					switch state {
+					case ProjectTrustStateTrusted:
+						res = map[string]any{"trusted": true}
+					case ProjectTrustStateRefused:
+						res = map[string]any{"trusted": false}
+					default:
+						rpcErr = "project trust undecided"
+					}
 				case "projectTrustState":
 					if state == "" {
 						rpcErr = "unknown method: projectTrustState"

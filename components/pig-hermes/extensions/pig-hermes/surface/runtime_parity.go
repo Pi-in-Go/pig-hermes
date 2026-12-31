@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // explicitThinkingFlag records whether the user passed --thinking or --reasoning on the CLI
@@ -80,7 +80,9 @@ func ApplyRuntimeConfig(ctx sdk.Context, st *state) {
 		tier := st.serviceTier
 		st.mu.RUnlock()
 		if tier != "" {
-			_ = ctx.SetServiceTier(tier)
+			if setter, ok := any(ctx).(interface{ SetServiceTier(string) error }); ok {
+				_ = setter.SetServiceTier(tier)
+			}
 		}
 	}
 	// 3. Apply default hermes-cli active toolset (matching upstream's 19 active tools

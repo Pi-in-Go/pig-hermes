@@ -6,9 +6,9 @@
 
 - **oh-my-hermes** — oh-my-hermes contributors (`@rlaope`)  
   URL: https://github.com/rlaope/oh-my-hermes  
-  Pinned revision: `e1c729b799f266891aa5724ecad223d587b21205` (v5.0.1)  
+  Pinned revision: `b5405a729c652b66f3723989d912e53bb470446a` (v7.0.3)  
   License: MIT (`licenses/oh-my-hermes-LICENSE`)
 - **hermes-agent** — Nous Research  
   URL: https://github.com/NousResearch/hermes-agent  
-  Pinned revision: `a6d60eda2aa6d0bf59189a79647ca8e35600a141` (`v0.23.6`)  
+  Pinned revision: `3f7925dc868bae511b908c5bcdf18eee4ba114e9` (`v1.1.2`)  
   License: MIT (`licenses/hermes-agent-LICENSE`)

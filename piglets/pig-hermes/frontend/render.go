@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // completionItem is a parsed autocomplete suggestion row extracted from PiG's
@@ -27,6 +27,13 @@ type completionItem struct {
 }
 
 var selectLineRe = regexp.MustCompile(`^\s*(→|❯)?\s*(\S+)(?:\s{2,}(.*))?$`)
+
+// isSlashCompletionText reports whether text is a bare slash command token
+// (such as "/mo") that opens the slash-completion popup.
+func isSlashCompletionText(text string) bool {
+	trimmed := strings.TrimLeft(text, " \t")
+	return strings.HasPrefix(trimmed, "/") && !strings.ContainsAny(trimmed, " \t")
+}
 
 // stripRightScrollbar removes a trailing modern SelectList scrollbar glyph
 // (`█`, `┃`, `│`, `░`, `▒`, `▓`) separated by whitespace from the end of a SelectList row.
@@ -324,10 +331,10 @@ func truncateLeftCwd(cwd string, maxW int) string {
 //
 //	─ ready │ gpt 6.1 sol │ 13.9k/272k │ [█░░░░░░░░░] 5% │ 20s │ ◎ 27% │ 2 sessions   ─ …/work
 func renderStatusRule(footer *fe.Footer, working *fe.Working, spinFrame int, width int, p palette) string {
-	return renderStatusRuleWithMeta(footer, working, spinFrame, width, p, time.Time{}, 0)
+	return renderStatusRuleWithMeta(footer, working, spinFrame, width, p, time.Time{}, 0, time.Time{})
 }
 
-func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame int, width int, p palette, startedAt time.Time, sessionCount int) string {
+func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame int, width int, p palette, startedAt time.Time, sessionCount int, lastTurnEndedAt time.Time) string {
 	if width < 10 {
 		return ""
 	}
@@ -399,8 +406,8 @@ func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame 
 		}
 
 		// 5. Idle time since last completed turn (`✓ 58s`)
-		if !footer.LastTurnEndedAt.IsZero() && working == nil && width >= 80 {
-			leftParts = append(leftParts, fg(mutedGold, "✓ "+fmtHermesDuration(time.Since(footer.LastTurnEndedAt))))
+		if !lastTurnEndedAt.IsZero() && working == nil && width >= 80 {
+			leftParts = append(leftParts, fg(mutedGold, "✓ "+fmtHermesDuration(time.Since(lastTurnEndedAt))))
 		}
 
 		// 6. Latest cache-hit rate (`◎ 27%`)
@@ -415,17 +422,7 @@ func renderStatusRuleWithMeta(footer *fe.Footer, working *fe.Working, spinFrame 
 			leftParts = append(leftParts, fg(chColor, fmt.Sprintf("◎ %d%%", ch)))
 		}
 
-		// 7. Time to first output latency (`◷ 1.9s`)
-		if footer.LastTurnFirstOutput > 0 && width >= 104 {
-			leftParts = append(leftParts, fg(mutedGold, fmt.Sprintf("◷ %.1fs", footer.LastTurnFirstOutput.Seconds())))
-		}
-
-		// 8. Output throughput (`↑ 3 t/s`)
-		if footer.LastTurnTokensPerSec > 0 && width >= 110 {
-			leftParts = append(leftParts, fg(mutedGold, fmt.Sprintf("↑ %.0f t/s", footer.LastTurnTokensPerSec)))
-		}
-
-		// 9. Session count (when > 1, matching upstream `N sessions`)
+		// 7. Session count (when > 1, matching upstream `N sessions`)
 		if sessionCount > 1 && width >= 88 {
 			leftParts = append(leftParts, fg(p.accent, fmt.Sprintf("%d sessions", sessionCount)))
 		}
@@ -2226,54 +2223,21 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		cp := *s.lastFooter
 		footer = &cp
 	}
-	// Prefer PiG's structured fe.Editor.Autocomplete node (no line scraping);
-	// fall back to parseAutocompleteLines only for legacy/unit-test frames.
+	// Track when a Working indicator ends so the status rule can show the
+	// idle-since-last-turn duration without relying on removed Footer fields.
+	if working != nil {
+		s.wasWorking = true
+	} else if s.wasWorking {
+		s.wasWorking = false
+		s.lastTurnEndedAt = time.Now()
+	}
+	// Parse PiG's dock.below SelectList lines into completion rows.
 	var completions []completionItem
 	var trailingBelow []string
 	isSlashCompletion := false
-	if editor != nil && editor.Autocomplete != nil && len(editor.Autocomplete.Items) > 0 {
-		ac := editor.Autocomplete
-		isSlashCompletion = ac.IsSlash
-		maxVis := ac.MaxVisible
-		if maxVis <= 0 || maxVis > 16 {
-			maxVis = 16
-		}
-		start := ac.FirstVisible
-		if start < 0 {
-			start = 0
-		}
-		if start > len(ac.Items) {
-			start = 0
-		}
-		end := start + maxVis
-		if end > len(ac.Items) {
-			end = len(ac.Items)
-		}
-		visible := ac.Items[start:end]
-		completions = make([]completionItem, 0, len(visible))
-		for i, it := range visible {
-			name := it.Label
-			if name == "" {
-				name = it.Value
-			}
-			desc := strings.TrimSpace(it.Description)
-			if desc == name {
-				desc = ""
-			}
-			completions = append(completions, completionItem{
-				selected: start+i == ac.Selected,
-				name:     name,
-				desc:     desc,
-			})
-		}
-		// Discard any SelectList mirror lines from dock.below while keeping trailing widgets.
-		_, trailingBelow = parseAutocompleteLines(belowLines)
-	} else {
-		completions, trailingBelow = parseAutocompleteLines(belowLines)
-		if editor != nil {
-			trimmed := strings.TrimLeft(editor.Text, " \t")
-			isSlashCompletion = strings.HasPrefix(trimmed, "/") && !strings.ContainsAny(trimmed, " \t")
-		}
+	completions, trailingBelow = parseAutocompleteLines(belowLines)
+	if editor != nil {
+		isSlashCompletion = isSlashCompletionText(editor.Text)
 	}
 
 	var dock []string
@@ -2383,9 +2347,8 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	// Render Hermes StatusRule directly above the composer.
-	// When structured autocomplete is open (live PiG runtime), upstream floats
-	// the completions FloatBox over the StatusRule directly above `❯ /...`.
-	hideStatusForCompletions := len(completions) > 0 && (editor != nil && editor.Autocomplete != nil)
+	// The completions FloatBox floats over the composer in the ANSI fallback;
+	// keep the StatusRule visible underneath (matching the pre-1.0 layout).
 	statusBarPos := "top"
 	statusBarHidden := false
 	if s.chromeState != nil {
@@ -2396,13 +2359,13 @@ func (s *session) composeFrameLocked(width, rows int) []string {
 		}
 	}
 	var statusRuleLine string
-	if !hideStatusForCompletions && !statusBarHidden {
+	if !statusBarHidden {
 		liveCount := s.sessionCount
 		if s.chromeState != nil && s.chromeState.LiveSessionCount > 0 {
 			liveCount = s.chromeState.LiveSessionCount
 		}
 		if footer != nil || len(extFooterLines) == 0 {
-			statusRuleLine = renderStatusRuleFull(footer, working, s.chromeState, s.spinFrame, width, p, s.startedAt, liveCount)
+			statusRuleLine = renderStatusRuleFull(footer, working, s.chromeState, s.spinFrame, width, p, s.startedAt, liveCount, s.lastTurnEndedAt)
 		} else {
 			statusRuleLine = renderMergedExtStatusRule(extFooterLines[0], working, s.spinFrame, width, p)
 		}

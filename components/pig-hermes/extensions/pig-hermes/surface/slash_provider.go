@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // hermesSlashOrder matches upstream Hermes Agent's COMMAND_REGISTRY order
@@ -196,7 +196,7 @@ var hermesSlashDescriptions = map[string]string{
 	"login":         "Sign in with a provider account",
 	"copy":          "Copy the last assistant response to clipboard (usage: /copy [number])",
 	"quit":          "Exit the CLI (use --delete to also remove session history) (usage: /quit [--delete])",
-	"goal":          "Set a standing goal Hermes works on across turns until achieved (usage: /goal [text | -- <text> | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait])",
+	"goal":          "Set a standing goal Hermes works on across turns until achieved (usage: /goal [text | -- <text> | draft <text> | show | gate add <cmd> | pause | resume | continue [N] | clear | status | wait <pid> | unwait])",
 	"subgoal":       "Add or manage extra criteria on the active goal (usage: /subgoal [text | remove N | clear])",
 	"worktree":      "Show, list, create, or prune isolated git worktrees (usage: /worktree [new [name]|list|prune [--dry-run]])",
 	"snapshot":      "Create or restore state snapshots of Hermes config/state (usage: /snapshot [create|restore <id>|prune])",
@@ -220,7 +220,7 @@ var hermesSlashDescriptions = map[string]string{
 	"focus":         "Toggle focus view — show only your prompt and the final response (usage: /focus [on|off|status])",
 	"footer":        "Toggle gateway runtime-metadata footer on final replies (usage: /footer [on|off|status])",
 	"verbose":       "Cycle tool progress display: off -> new -> all -> verbose",
-	"approvals":     "Show or set the persistent dangerous-command approval mode (usage: /approvals [manual|smart|off])",
+	"approvals":     "Show or set the persistent dangerous-command approval mode, or list/test per-tool rules (usage: /approvals [manual|smart|off|list|test <tool> [key=value ...]])",
 	"autoprune":     "Turn automatic pruning of old sessions on or off (usage: /autoprune [on|off|later|status])",
 	"whoami":        "Show your slash command access (admin / user)",
 	"config":        "Show current configuration",

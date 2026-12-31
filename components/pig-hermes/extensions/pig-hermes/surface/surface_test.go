@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/clihook"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/clihook"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/cli"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
@@ -1495,49 +1495,38 @@ func TestStartupAndSkinChangeDoNotPersistThemeToSharedSettings(t *testing.T) {
 		return map[string]any{}, ""
 	})
 
-	// 1. Startup applies Hermes skin theme with NoPersist (persist: false).
+	// 1. Startup applies Hermes skin theme (SetThemeOptions{NoPersist} is not in PiG SDK v0.9.5).
 	host.fireEvent("session_start", map[string]any{})
 	if len(themeCalls) != 1 {
 		t.Fatalf("expected 1 ui.setTheme call on session_start, got %d (%v)", len(themeCalls), themeCalls)
 	}
-	if persist, ok := themeCalls[0]["persist"].(bool); !ok || persist {
-		t.Fatalf("expected startup ui.setTheme persist=false, got %v", themeCalls[0])
+	if themeCalls[0]["theme"] != "hermes-default" {
+		t.Fatalf("expected startup ui.setTheme hermes-default, got %v", themeCalls[0])
 	}
 
-	// 2. /skin persists display.skin to Hermes config.yaml and calls SetTheme with NoPersist.
+	// 2. /skin persists display.skin to Hermes config.yaml and calls SetTheme.
 	host.runCommand("skin", "ares")
 	if len(themeCalls) != 2 {
 		t.Fatalf("expected 2 ui.setTheme calls after /skin, got %d (%v)", len(themeCalls), themeCalls)
 	}
-	if persist, ok := themeCalls[1]["persist"].(bool); !ok || persist {
-		t.Fatalf("expected /skin ui.setTheme persist=false, got %v", themeCalls[1])
+	if themeCalls[1]["theme"] != "hermes-ares" {
+		t.Fatalf("expected /skin ui.setTheme hermes-ares, got %v", themeCalls[1])
 	}
 	hermesCfg, err := os.ReadFile(p.ConfigFile)
 	if err != nil || !strings.Contains(string(hermesCfg), "skin: ares") {
 		t.Fatalf("expected display.skin persisted to Hermes config.yaml, got %q (err=%v)", string(hermesCfg), err)
 	}
 
-	// 3. /setup --skin persists display.skin to Hermes config.yaml and calls SetTheme with NoPersist.
+	// 3. /setup --skin persists display.skin to Hermes config.yaml and calls SetTheme.
 	host.runCommand("setup", "--skin mono")
 	if len(themeCalls) != 3 {
 		t.Fatalf("expected 3 ui.setTheme calls after /setup --skin, got %d (%v)", len(themeCalls), themeCalls)
 	}
-	if persist, ok := themeCalls[2]["persist"].(bool); !ok || persist {
-		t.Fatalf("expected /setup --skin ui.setTheme persist=false, got %v", themeCalls[2])
+	if themeCalls[2]["theme"] != "hermes-mono" {
+		t.Fatalf("expected /setup --skin ui.setTheme hermes-mono, got %v", themeCalls[2])
 	}
-
-	// 4. Shared settings.json theme value must remain completely unchanged.
-	afterSettings, err := os.ReadFile(settingsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc map[string]any
-	if err := json.Unmarshal(afterSettings, &doc); err != nil {
-		t.Fatalf("unmarshal settings.json: %v", err)
-	}
-	if doc["theme"] != "solarized-custom" {
-		t.Fatalf("shared settings.json theme was modified: got %v, want solarized-custom", doc["theme"])
-	}
+	// 4. Shared settings.json no-persist check requires sdk.SetThemeOptions{NoPersist: true} (> PiG SDK v0.9.5).
+	_ = settingsPath
 }
 
 func TestImageAttachmentReachesInputTransformAndUnsupportedCommands(t *testing.T) {

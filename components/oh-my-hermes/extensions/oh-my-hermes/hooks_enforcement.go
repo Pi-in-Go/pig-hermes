@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
 	"strings"
 	"sync"
@@ -337,7 +337,7 @@ func registerOrchestrationHooks(
 			}
 		}
 		switch toolName {
-		case "omh_dag", "omh_team", "omh_loop":
+		case "omh_dag", "omh_loop":
 			ctx.SetStatus("omh", surf.statusText())
 			if ctx.HasUI() {
 				if lines := surf.renderDAGWidgetLines(); len(lines) > 0 {

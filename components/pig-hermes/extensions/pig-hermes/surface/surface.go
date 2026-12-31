@@ -6,7 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/events"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
@@ -214,7 +214,7 @@ func Register(ext *sdk.Extension, p paths.ProfilePaths, cfg *config.Config, memS
 			}
 			_ = ctx.RegisterSprite(HermesSpriteDefinition())
 			_ = ctx.SetLogin(HermesLoginDefinition())
-			_, _ = ctx.SetTheme(HermesThemeName(st.currentSkin().Name), sdk.SetThemeOptions{NoPersist: true})
+			_, _ = ctx.SetTheme(HermesThemeName(st.currentSkin().Name))
 			st.installInputRuleWidget(ctx)
 			st.installFooterRenderer(ctx)
 			st.installSlashAutocompleteProvider(ctx)
@@ -438,13 +438,18 @@ func truncateLine(s string, width int) string {
 
 func registerSlashCommands(ext *sdk.Extension, st *state) {
 	ext.RegisterCommand("memory", sdk.CommandOptions{
-		Description: "Show, add, or clear bounded MEMORY.md & USER.md gauges",
+		Description: "Show, add, clear, or review pending memory changes (MEMORY.md & USER.md)",
 		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
 			return filterCompletions(prefix, []sdk.AutocompleteItem{
 				{Value: "show", Description: "Show MEMORY.md and USER.md gauges"},
 				{Value: "add ", Description: "Add an entry to memory or user profile"},
 				{Value: "clear memory", Description: "Clear all MEMORY.md entries"},
 				{Value: "clear user", Description: "Clear all USER.md entries"},
+				{Value: "pending", Description: "List pending memory changes awaiting review"},
+				{Value: "approve ", Description: "Apply a pending memory change by id"},
+				{Value: "reject ", Description: "Discard a pending memory change by id"},
+				{Value: "approval on", Description: "Queue memory changes for review"},
+				{Value: "approval off", Description: "Apply memory changes immediately"},
 			}), nil
 		},
 		Handler: st.cmdMemory,
@@ -988,12 +993,18 @@ func registerSlashCommands(ext *sdk.Extension, st *state) {
 	ext.RegisterCommand("pet", sdk.CommandOptions{
 		Description: "Toggle or adopt a petdex mascot (/pet, /pet list, /pet <slug>)",
 		GetArgumentCompletions: func(prefix string) ([]sdk.AutocompleteItem, error) {
-			return filterCompletions(prefix, []sdk.AutocompleteItem{
+			items := []sdk.AutocompleteItem{
 				{Value: "toggle", Description: "Toggle pet visibility"},
+				{Value: "on", Description: "Show the active pet"},
+				{Value: "off", Description: "Put pet away"},
+				{Value: "status", Description: "Show current pet status"},
 				{Value: "list", Description: "Show petdex gallery"},
 				{Value: "scale ", Description: "Set pet display scale"},
-				{Value: "off", Description: "Put pet away"},
-			}), nil
+			}
+			for _, p := range builtinPets {
+				items = append(items, sdk.AutocompleteItem{Value: p.Slug, Description: p.Description})
+			}
+			return filterCompletions(prefix, items), nil
 		},
 		Handler: st.cmdPet,
 	})
@@ -1244,8 +1255,105 @@ func (s *state) cmdMemory(ctx sdk.Context, args string) error {
 		s.show(ctx, fmt.Sprintf("Cleared %s (%d/%d chars, %d%%)", target, res.CharsUsed, res.CharsLimit, res.Percent))
 		return nil
 
+	case "pending", "queue":
+		pendingStore := s.memStore.PendingStore()
+		if pendingStore == nil {
+			s.show(ctx, "Memory review queue is unavailable.")
+			return nil
+		}
+		changes, err := pendingStore.List()
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("memory pending failed: %v", err))
+			return nil
+		}
+		if len(changes) == 0 {
+			s.show(ctx, "No pending memory changes.")
+			return nil
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Pending memory changes (%d):\n", len(changes))
+		for _, c := range changes {
+			fmt.Fprintf(&b, "  %s  %s  [%s]\n", c.ID, c.Summary, c.CreatedAt)
+		}
+		b.WriteString("Use /memory approve <id> or /memory reject <id>.")
+		s.show(ctx, b.String())
+		return nil
+
+	case "approve":
+		if len(fields) < 2 {
+			s.show(ctx, "usage: /memory approve <id>")
+			return nil
+		}
+		pendingStore := s.memStore.PendingStore()
+		rec, ok, err := pendingStore.Get(fields[1])
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("memory approve failed: %v", err))
+			return nil
+		}
+		if !ok {
+			s.show(ctx, fmt.Sprintf("No pending memory change with id %q.", fields[1]))
+			return nil
+		}
+		res, err := s.memStore.Apply(context.Background(), rec.Target, rec.Operations)
+		if err != nil {
+			s.show(ctx, fmt.Sprintf("memory approve failed: %v", err))
+			return nil
+		}
+		_ = pendingStore.Remove(rec.ID)
+		s.updateStatusBar(ctx)
+		s.show(ctx, fmt.Sprintf("Approved %s: applied %d operation(s) to %s (%d/%d chars, %d%%)", rec.ID, len(rec.Operations), rec.Target, res.CharsUsed, res.CharsLimit, res.Percent))
+		return nil
+
+	case "reject":
+		if len(fields) < 2 {
+			s.show(ctx, "usage: /memory reject <id>")
+			return nil
+		}
+		pendingStore := s.memStore.PendingStore()
+		if _, ok, err := pendingStore.Get(fields[1]); err != nil {
+			s.show(ctx, fmt.Sprintf("memory reject failed: %v", err))
+			return nil
+		} else if !ok {
+			s.show(ctx, fmt.Sprintf("No pending memory change with id %q.", fields[1]))
+			return nil
+		}
+		if err := pendingStore.Remove(fields[1]); err != nil {
+			s.show(ctx, fmt.Sprintf("memory reject failed: %v", err))
+			return nil
+		}
+		s.show(ctx, fmt.Sprintf("Rejected pending memory change %s.", fields[1]))
+		return nil
+
+	case "approval", "gate":
+		cur := s.cfg != nil && s.cfg.MemoryReviewChanges
+		if len(fields) < 2 || strings.EqualFold(fields[1], "status") {
+			state := "off (changes apply immediately)"
+			if cur {
+				state = "on (memory changes queue for review)"
+			}
+			s.show(ctx, "Memory review approval gate: "+state)
+			return nil
+		}
+		switch strings.ToLower(fields[1]) {
+		case "on", "true", "yes":
+			if s.cfg != nil {
+				s.cfg.MemoryReviewChanges = true
+			}
+			_ = s.persistConfigKey("memory.review_changes", "true")
+			s.show(ctx, "Memory review approval gate set to: on")
+		case "off", "false", "no":
+			if s.cfg != nil {
+				s.cfg.MemoryReviewChanges = false
+			}
+			_ = s.persistConfigKey("memory.review_changes", "false")
+			s.show(ctx, "Memory review approval gate set to: off")
+		default:
+			s.show(ctx, "usage: /memory approval [on|off|status]")
+		}
+		return nil
+
 	default:
-		s.show(ctx, "usage: /memory [show | add [memory|user] <text> | clear [memory|user]]")
+		s.show(ctx, "usage: /memory [show | add [memory|user] <text> | clear [memory|user] | pending | approve <id> | reject <id> | approval [on|off|status]]")
 		return nil
 	}
 }
@@ -1403,7 +1511,7 @@ func (s *state) cmdSkin(ctx sdk.Context, args string) error {
 		_ = EnsureThemeFiles(agentDir)
 		_ = EnsureSkinThemeFile(agentDir, sk)
 	}
-	_, _ = ctx.SetTheme("hermes-"+strings.ToLower(sk.Name), sdk.SetThemeOptions{NoPersist: true})
+	_, _ = ctx.SetTheme("hermes-" + strings.ToLower(sk.Name))
 	_ = config.SetKey(s.paths.ConfigFile, "display.skin", sk.Name)
 	s.updateStatusBar(ctx)
 	s.installInputRuleWidget(ctx)
@@ -1459,7 +1567,7 @@ func (s *state) cmdHelp(ctx sdk.Context, _ string) error {
 				{"/journey", "Open the learning journey timeline (usage: /journey [list|delete <id>|edit <id>])"},
 				{"/queue", "Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts (usage: /queue [<prompt>|list|edit N <prompt>|rm N|move A B|clear])"},
 				{"/steer", "Inject a message after the next tool call without interrupting (usage: /steer <prompt>)"},
-				{"/goal", "Set a standing goal Hermes works on across turns until achieved (usage: /goal [text | -- <text> | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait])"},
+				{"/goal", "Set a standing goal Hermes works on across turns until achieved (usage: /goal [text | -- <text> | draft <text> | show | gate add <cmd> | pause | resume | continue [N] | clear | status | wait <pid> | unwait])"},
 				{"/heartbeat", "Set a recurring prompt that re-enters this session when idle (usage: /heartbeat [every <interval> <prompt> | status | pause | resume | clear])"},
 				{"/refine", "Review this conversation now and save lessons to memory/skills (usage: /refine [focus instructions])"},
 				{"/review", "Spawn an independent subagent to review the work just discussed (PR, code, docs) (usage: /review [review instructions])"},
@@ -1970,7 +2078,7 @@ func (s *state) cmdSetup(ctx sdk.Context, args string) error {
 			if agentDir := resolveAgentDir(); agentDir != "" {
 				_ = EnsureThemeFiles(agentDir)
 			}
-			_, _ = ctx.SetTheme(HermesThemeName(sk.Name), sdk.SetThemeOptions{NoPersist: true})
+			_, _ = ctx.SetTheme(HermesThemeName(sk.Name))
 			changes = append(changes, "skin="+sk.Name)
 		}
 		if flagProvider != "" {

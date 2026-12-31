@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/checkpoints"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/memory"
@@ -38,6 +38,7 @@ func Extension() *sdk.Extension {
 		checkpoints.SetDefault(checkpoints.NewManager(p.Home))
 	}
 	memStore := memory.NewStore(p.MemoriesDir, cfg.MemoryLimit, cfg.UserLimit)
+	registerToolPolicyHook(ext, cfg)
 
 	filetools.Register(ext, cfg)
 	terminal.Register(ext, cfg)

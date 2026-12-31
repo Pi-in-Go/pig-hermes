@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/config"
 	"github.com/Pi-in-Go/pig-hermes/components/pig-hermes-core/paths"
 )
@@ -284,8 +284,10 @@ func (s *state) buildChromeStatePayload(ctx sdk.Context) ChromeStatePayload {
 
 // syncChromeStateWidget pushes the structured chrome/status-rule state to the
 // native pig-hermes frontend via widget `hermes_chrome_state`.
+// Only emitted when a custom frontend is active so stock TUI never renders raw
+// `__HERMES_CHROME_STATE__:` carrier markers.
 func (s *state) syncChromeStateWidget(ctx sdk.Context) {
-	if !safeHasUI(ctx) {
+	if !safeHasUI(ctx) || !customFrontendCheck(ctx) {
 		return
 	}
 	payload, err := json.Marshal(s.buildChromeStatePayload(ctx))
@@ -472,8 +474,10 @@ func (s *state) buildWelcomeDataPayload(ctx sdk.Context) WelcomeDataPayload {
 
 // syncWelcomeDataWidget pushes the structured welcome panel payload to the
 // native pig-hermes frontend via widget `hermes_welcome_data`.
+// Only emitted when a custom frontend is active so stock TUI never renders raw
+// `__HERMES_WELCOME_DATA__:` carrier markers.
 func (s *state) syncWelcomeDataWidget(ctx sdk.Context) {
-	if !safeHasUI(ctx) {
+	if !safeHasUI(ctx) || !customFrontendCheck(ctx) {
 		return
 	}
 	payload, err := json.Marshal(s.buildWelcomeDataPayload(ctx))

@@ -9,13 +9,13 @@
   <img src="https://img.shields.io/badge/Go-1.26+-00ADD8" alt="Go: 1.26+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
   <br>
-  <a href="https://github.com/NousResearch/hermes-agent"><img src="https://img.shields.io/badge/Upstream-hermes--agent%20v0.23.6-8A2BE2" alt="Upstream: hermes-agent v0.23.6"></a>
+  <a href="https://github.com/NousResearch/hermes-agent"><img src="https://img.shields.io/badge/Upstream-hermes--agent%20v1.1.2-8A2BE2" alt="Upstream: hermes-agent v1.1.2"></a>
   <a href="https://pi-in-go.dev"><img src="https://img.shields.io/badge/PiG-pi--in--go.dev-25c99b" alt="PiG: pi-in-go.dev"></a>
 </p>
 
 ---
 
-`pig-hermes` ports [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) (`v0.23.6`) and [rlaope/oh-my-hermes](https://github.com/rlaope/oh-my-hermes) (`v5.0.1`, `oh-my-hermes-pig`) to [PiG](https://github.com/MichaelKinsy/PiG) as fused Go binaries with fullscreen terminal and native [Tern](https://stencil.so/tern) frontends.
+`pig-hermes` ports [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) (`v1.1.2`) and [rlaope/oh-my-hermes](https://github.com/rlaope/oh-my-hermes) (`v7.0.3`, `oh-my-hermes-pig`) to [PiG](https://github.com/Pi-in-Go/PiG) as fused Go binaries with fullscreen terminal and native [Tern](https://stencil.so/tern) frontends.
 
 ## Build and run
 

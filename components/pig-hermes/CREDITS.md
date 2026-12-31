@@ -6,5 +6,5 @@
 
 - **hermes-agent** — Nous Research  
   URL: https://github.com/NousResearch/hermes-agent  
-  Pinned revision: `a6d60eda2aa6d0bf59189a79647ca8e35600a141` (`v0.23.6`)  
+  Pinned revision: `3f7925dc868bae511b908c5bcdf18eee4ba114e9` (`v1.1.2`)  
   License: MIT (`licenses/hermes-agent-LICENSE`)

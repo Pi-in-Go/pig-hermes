@@ -23,9 +23,9 @@ import (
 	"sync"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
 	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 
 // Frontend is the member's factory, the symbol the Piglet build registers.
@@ -165,6 +165,8 @@ type session struct {
 	welcomeToolsOpen   bool
 	welcomeSkillsOpen  bool
 	lastFooter         *fe.Footer
+	lastTurnEndedAt    time.Time
+	wasWorking         bool
 	terminalFocused    bool
 	pendingFocusCursor int // >= 0 while an async s.env.Edit cursor move is in flight
 	pendingSlashEcho   string
@@ -182,7 +184,6 @@ type session struct {
 var (
 	_ fe.ScreenSession               = (*session)(nil)
 	_ fe.StructuredTranscriptSession = (*session)(nil)
-	_ fe.HardwareCursorSession       = (*session)(nil)
 )
 
 func (s *session) HardwareCursor() (row, col int, ok bool) {
@@ -366,7 +367,7 @@ func (s *session) HandleInput(data string) bool {
 	// clears the draft). Consume single Esc when completions are open so PiG's
 	// editor does not prematurely dismiss the popup on first Esc.
 	if tui.MatchesKey(data, tui.Key.Escape) {
-		if ed, hasEd := s.findEditorLocked(); hasEd && ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 && ed.Text != "" {
+		if ed, hasEd := s.findEditorLocked(); hasEd && isSlashCompletionText(ed.Text) {
 			now := time.Now()
 			if !s.lastEscAt.IsZero() && now.Sub(s.lastEscAt) <= 500*time.Millisecond {
 				s.lastEscAt = time.Time{}
