@@ -50,8 +50,10 @@ func NewWithTrustState(t *testing.T, cwd string, state ProjectTrustState, hasUI 
 	extConn, hostConn := net.Pipe()
 	ext := sdk.New("pig-hermes-test")
 	ctxCh := make(chan sdk.Context, 1)
+	releaseCh := make(chan struct{})
 	ext.Command("__test_ctx", "capture test context", func(ctx sdk.Context, _ string) error {
 		ctxCh <- ctx
+		<-releaseCh
 		return nil
 	})
 	done := make(chan error, 1)
@@ -181,6 +183,7 @@ func NewWithTrustState(t *testing.T, cwd string, state ProjectTrustState, hasUI 
 	}
 
 	t.Cleanup(func() {
+		close(releaseCh)
 		_ = writeFrame(map[string]any{
 			"type":     "shutdown",
 			"shutdown": map[string]any{"reason": "test"},
