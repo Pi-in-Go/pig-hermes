@@ -242,7 +242,6 @@ type skillsHubOverlayData struct {
 	SkillName     string   `json:"skill_name,omitempty"`
 	SkillDesc     string   `json:"skill_desc,omitempty"`
 	SkillPath     string   `json:"skill_path,omitempty"`
-	Detail        string   `json:"detail,omitempty"`
 	Err           string   `json:"err,omitempty"`
 }
 
@@ -269,7 +268,7 @@ func (c *skillsHubComponent) RenderNative(width int) []string {
 			SkillName:   sk.Name,
 			SkillDesc:   sk.Description,
 			SkillPath:   sk.Path,
-			Detail:      c.detail,
+			Err:         c.err,
 		}, width)
 	default:
 		counts := make([]int, len(c.categories))

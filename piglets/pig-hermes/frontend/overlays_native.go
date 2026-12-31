@@ -37,7 +37,6 @@ type hermesSkillsHubOverlayData struct {
 	SkillName     string   `json:"skill_name,omitempty"`
 	SkillDesc     string   `json:"skill_desc,omitempty"`
 	SkillPath     string   `json:"skill_path,omitempty"`
-	Detail        string   `json:"detail,omitempty"`
 	Err           string   `json:"err,omitempty"`
 }
 
@@ -136,6 +135,12 @@ func tryRenderHermesOverlay(lines []string, termWidth, termRows int, p palette) 
 			return nil, false
 		}
 		return renderHermesAgentsOverlay(d, termWidth, termRows, p), true
+	case "journey":
+		var d hermesJourneyOverlayData
+		if json.Unmarshal(env.Data, &d) != nil {
+			return nil, false
+		}
+		return renderHermesJourneyOverlay(d, termWidth, termRows, p), true
 	default:
 		return nil, false
 	}
@@ -375,6 +380,24 @@ func renderHermesSkillsHubOverlay(d hermesSkillsHubOverlayData, termWidth int, p
 		innerW = termWidth - 6
 	}
 
+	if d.Stage == "" || d.Stage == "category" {
+		if d.Err != "" {
+			var rows []string
+			for _, l := range wrapMultilinePlain("error: "+d.Err, innerW) {
+				rows = append(rows, fg(p.label, l))
+			}
+			rows = append(rows, fg(p.muted, "Esc/q cancel"))
+			return renderFloatBoxSized(rows, innerW, termWidth, p.border)
+		}
+		if len(d.Categories) == 0 {
+			var rows []string
+			for _, l := range wrapMultilinePlain("No skills installed yet. Type /skills browse to see the catalog, or /skills install <name>.", innerW) {
+				rows = append(rows, fg(p.muted, l))
+			}
+			rows = append(rows, fg(p.muted, "Esc/q cancel"))
+			return renderFloatBoxSized(rows, innerW, termWidth, p.border)
+		}
+	}
 	var rows []string
 	switch d.Stage {
 	case "skill":
@@ -418,32 +441,19 @@ func renderHermesSkillsHubOverlay(d hermesSkillsHubOverlayData, termWidth int, p
 			}
 		}
 		if d.SkillPath != "" {
-			rows = append(rows, fg(p.muted, truncatePlain("path: "+d.SkillPath, innerW)))
-		}
-		if d.Detail != "" {
-			rows = append(rows, "")
-			shown := 0
-			for _, l := range strings.Split(d.Detail, "\n") {
-				rows = append(rows, fg(p.text, truncatePlain(l, innerW)))
-				shown++
-				if shown >= 12 {
-					rows = append(rows, fg(p.muted, "…"))
-					break
-				}
+			for _, l := range wrapMultilinePlain("path: "+d.SkillPath, innerW) {
+				rows = append(rows, fg(p.muted, l))
 			}
 		}
 		if d.Err != "" {
-			rows = append(rows, fg(p.label, truncatePlain("error: "+d.Err, innerW)))
+			for _, l := range wrapMultilinePlain("error: "+d.Err, innerW) {
+				rows = append(rows, fg(p.label, l))
+			}
 		}
 		rows = append(rows, fg(p.muted, "i reinspect · x reinstall · Enter/Esc back · q close"))
 
 	default: // "category"
 		rows = append(rows, fgBold(p.accent, "Skills Hub"))
-		if len(d.Categories) == 0 {
-			rows = append(rows, fg(p.muted, "No skills installed"))
-			rows = append(rows, fg(p.muted, "Esc/q cancel"))
-			return renderFloatBoxSized(rows, innerW, termWidth, p.border)
-		}
 		rows = append(rows, fg(p.muted, "select a category"))
 		off := overlayWindowOffset(d.Selected, len(d.Categories), visibleCount)
 		if off > 0 {

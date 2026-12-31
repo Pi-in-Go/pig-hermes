@@ -5,7 +5,7 @@
 ## Upstream Pin
 
 - **Name:** `hermes-agent`
-- **Version:** `1.0.3`
+- **Version:** `1.1.2`
 - **Repo:** https://github.com/NousResearch/hermes-agent
 - **Commit:** `3f7925dc868bae511b908c5bcdf18eee4ba114e9`
 
@@ -14,13 +14,13 @@
 | Category | Total | Ported | Host | Designed Out | Gap | In-Scope % | Actionable % | Diff | Runtime | Unit |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `cli` | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% | 0 | 0 | 1 |
-| `command` | 107 | 105 | 0 | 0 | 2 | 98.1% | 98.1% | 0 | 1 | 104 |
+| `command` | 107 | 107 | 0 | 0 | 0 | 100.0% | 100.0% | 0 | 1 | 106 |
 | `daemon` | 3 | 0 | 0 | 3 | 0 | 100.0% | 100.0% | 0 | 0 | 0 |
 | `permission` | 47 | 47 | 0 | 0 | 0 | 100.0% | 100.0% | 0 | 0 | 47 |
 | `plugin` | 1 | 1 | 0 | 0 | 0 | 100.0% | 100.0% | 0 | 0 | 1 |
 | `tool` | 79 | 77 | 0 | 0 | 2 | 97.5% | 97.5% | 0 | 18 | 59 |
-| `ui` | 66 | 63 | 0 | 0 | 3 | 95.5% | 95.5% | 0 | 1 | 62 |
-| **overall** | **304** | **294** | **0** | **3** | **7** | **97.7%** | **97.7%** | **0** | **20** | **274** |
+| `ui` | 66 | 65 | 0 | 0 | 1 | 98.5% | 98.5% | 0 | 1 | 64 |
+| **overall** | **304** | **298** | **0** | **3** | **3** | **99.0%** | **99.0%** | **0** | **20** | **278** |
 
 ## cli
 
@@ -85,9 +85,9 @@
 | `hermes_cli:slash-impl:hatch` | hatch | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdPet` | `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestExtendedSlashCommandsViaFakeHost` |
 | `hermes_cli:slash-impl:heartbeat` | heartbeat | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go:state.queueEnqueue` | `components/pig-hermes/extensions/pig-hermes/surface/parity_test.go:TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff` |
 | `hermes_cli:slash-impl:import` | import | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/journey_export_import.go:state.cmdImport` | `components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go:TestExportAndImportSlashCommands`; `components/pig-hermes/extensions/pig-hermes/surface/hermes_fix5_test.go:TestJourneyAndExportImportCommands` |
-| `hermes_cli:slash-impl:journey` | journey | `GAP` | `unproven` | — | /journey overlay differs from upstream (cmd_journey) |
+| `hermes_cli:slash-impl:journey` | journey | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/journey_overlay.go:state.cmdJourney` | `components/pig-hermes/extensions/pig-hermes/surface/journey_parity_test.go:TestLearningGraphJourneyRenderAndMutations`; `piglets/pig-hermes/frontend/overlays_journey_test.go:TestHermesJourneyOverlayTimelineItemAndEmptyLayouts` |
 | `hermes_cli:slash-impl:loop` | loop | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go:state.cmdRollback` | `components/pig-hermes/extensions/pig-hermes/surface/parity_test.go:TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff` |
-| `hermes_cli:slash-impl:moa` | moa | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdMoa` | `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestExtendedSlashCommandsViaFakeHost`; /moa bare usage wording differs from upstream (cmd_moa) |
+| `hermes_cli:slash-impl:moa` | moa | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdMoa` | `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestExtendedSlashCommandsViaFakeHost`; `components/pig-hermes/extensions/pig-hermes/surface/overlay_integration_parity_test.go:TestMoaUsageAndJourneyJSONParity` |
 | `hermes_cli:slash-impl:model` | model | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/overlays_native.go:modelPickerComponent.HandleInput` | `components/pig-hermes/extensions/pig-hermes/surface/parity_test.go:TestSlashParity_ModelFlagsAndGuards` |
 | `hermes_cli:slash-impl:personality` | personality | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/personality_skins_parity.go:state.cmdPersonalityV2` | `components/pig-hermes/extensions/pig-hermes/surface/parity_test.go:TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff`; /personality renders inline list instead of upstream collapsible system message (cmd_personality) |
 | `hermes_cli:slash-impl:pet` | pet | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdPet` | `components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go:TestPetSlashCommandAllSubcommandsAndHatchedPets`; `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestExtendedSlashCommandsViaFakeHost` |
@@ -121,9 +121,9 @@
 | `slash:heartbeat` | heartbeat | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go:state.queueEnqueue` | `components/pig-hermes/extensions/pig-hermes/surface/parity_test.go:TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff` |
 | `slash:history` | history | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdVoice` | `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestSlashProviderIncludesNewCommands` |
 | `slash:import` | import | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/journey_export_import.go:state.cmdImport` | `components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go:TestExportAndImportSlashCommands` |
-| `slash:journey` | journey | `GAP` | `unproven` | — | /journey overlay differs from upstream (cmd_journey) |
+| `slash:journey` | journey | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/journey_overlay.go:state.cmdJourney` | `components/pig-hermes/extensions/pig-hermes/surface/journey_parity_test.go:TestLearningGraphJourneyRenderAndMutations`; `piglets/pig-hermes/frontend/overlays_journey_test.go:TestHermesJourneyOverlayTimelineItemAndEmptyLayouts` |
 | `slash:loop` | loop | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_parity.go:state.cmdRollback` | `components/pig-hermes/extensions/pig-hermes/surface/parity_test.go:TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff` |
-| `slash:moa` | moa | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdMoa` | `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestExtendedSlashCommandsViaFakeHost`; /moa bare usage wording differs from upstream (cmd_moa) |
+| `slash:moa` | moa | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdMoa` | `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestExtendedSlashCommandsViaFakeHost`; `components/pig-hermes/extensions/pig-hermes/surface/overlay_integration_parity_test.go:TestMoaUsageAndJourneyJSONParity` |
 | `slash:personality` | personality | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/personality_skins_parity.go:state.cmdPersonalityV2` | `components/pig-hermes/extensions/pig-hermes/surface/parity_test.go:TestSlashParity_PersonalityCustomSkinsHeartbeatLoopDiff`; /personality renders inline list instead of upstream collapsible system message (cmd_personality) |
 | `slash:pet` | pet | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdPet` | `components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go:TestPetSlashCommandAllSubcommandsAndHatchedPets`; `components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go:TestSlashProviderIncludesNewCommands` |
 | `slash:plan` | plan | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go:state.cmdPlan` | `components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go:TestAutopruneAndPlanSlashCommands` |
@@ -356,8 +356,8 @@
 | `ui-tui:layout:status-rule-pane` | status-rule-pane | `PORTED` | `unit-proven` | `piglets/pig-hermes/frontend/render.go:session.composeFrameLocked` | `piglets/pig-hermes/frontend/welcome_status_test.go:TestChromeStateStatusbarHideBottomAndSegments` |
 | `ui-tui:overlay:agents` | agents | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/overlays_live.go:state.cmdAgents` | `components/pig-hermes/extensions/pig-hermes/surface/overlays_gap_test.go:TestAgentsOverlayComponentPlainAndNativeAndKeys`; `components/pig-hermes/extensions/pig-hermes/surface/slash_gap_closure_test.go:TestAgentsOverlayCustomFrontendAndBgTask` |
 | `ui-tui:overlay:modelPicker` | modelPicker | `GAP` | `unproven` | — | 3-step searchable provider->model->reasoning FloatBox + ^d notice + stock-TUI ctx.Select fallback implemented; inline fast-mode toggle and pricing/context badges require #206 frontend |
-| `ui-tui:overlay:sessions` | sessions | `GAP` | `unproven` | — | live session list and transcript background differ from upstream (picker_sessions: 74 diff lines) |
-| `ui-tui:overlay:skillsHub` | skillsHub | `GAP` | `unproven` | — | bare /skills opens different layout than upstream SkillsHub (cmd_skills) |
+| `ui-tui:overlay:sessions` | sessions | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/session_commands.go:state.cmdSessions` | `components/pig-hermes/extensions/pig-hermes/surface/sessions_overlay_parity_test.go:TestSessionsOverlayMetadataAndKeys`; `piglets/pig-hermes/frontend/overlays_skills_sessions_test.go:TestHermesSessionsOverlayUpstreamLayoutAndMetadata` |
+| `ui-tui:overlay:skillsHub` | skillsHub | `PORTED` | `unit-proven` | `components/pig-hermes/extensions/pig-hermes/surface/overlays_live.go:openSkillsHubOverlay` | `components/pig-hermes/extensions/pig-hermes/surface/skills_hub_parity_test.go:TestSkillsHubCategoriesFilterAndActions`; `piglets/pig-hermes/frontend/overlays_skills_sessions_test.go:TestHermesSkillsHubOverlayUpstreamLayout` |
 | `ui-tui:status:rule-segments` | rule-segments | `PORTED` | `unit-proven` | `piglets/pig-hermes/frontend/welcome_status.go:renderUpstreamSessionPanel` | `piglets/pig-hermes/frontend/welcome_status_test.go:TestChromeStateStatusbarHideBottomAndSegments` |
 | `ui:hermes-fullscreen-tui` | hermes-fullscreen-tui | `PORTED` | `runtime-proven` | `piglets/pig-hermes/frontend/frontend.go:Frontend` | `pty/hermes-vt100-floatbox-skin-and-resize`; `piglets/pig-hermes/frontend/frontend_test.go:TestScreenSessionAndStructuredTranscript` |
 
