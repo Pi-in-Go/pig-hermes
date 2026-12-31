@@ -360,6 +360,12 @@ func hermesOverlayMapper(ctx ternfe.OverlayContext) (tern.Element, bool) {
 			return nil, false
 		}
 		return buildHermesSkillsHubOverlay(ctx, d), true
+	case "journey":
+		var d hermesJourneyOverlayData
+		if json.Unmarshal(env.Data, &d) != nil {
+			return nil, false
+		}
+		return buildHermesJourneyOverlay(ctx, d), true
 	default:
 		return buildHermesFallbackDecodedOverlay(ctx, env.Kind, raw), true
 	}
@@ -742,9 +748,9 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 
 	switch d.Stage {
 	case "actions":
-		head = "Skill: " + d.SkillName
-		meta = d.SkillPath
-		hint = "i read SKILL.md · x inspect · Esc/Enter back · q close"
+		head = d.SkillName
+		meta = d.SelectedCat
+		hint = "i reinspect · x reinstall · Enter/Esc back · q close"
 		dismissLabel = "Back"
 		if d.SkillDesc != "" {
 			body = append(body, ui.Text{
@@ -752,23 +758,16 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 				Text:   d.SkillDesc,
 			})
 		}
-		if d.Detail != "" {
-			body = append(body, ui.Scroll{
-				Common: ui.Common{Key: "detail.scroll"},
-				Children: []tern.Element{
-					ui.Code{
-						Common: ui.Common{Key: "detail", Role: "hermes.overlay.skills.detail"},
-						Text:   d.Detail,
-						Lang:   "markdown",
-						Wrap:   true,
-					},
-				},
+		if d.SkillPath != "" {
+			body = append(body, ui.Text{
+				Common: ui.Common{Key: "path"},
+				Text:   "path: " + d.SkillPath,
 			})
 		}
 	case "skill":
-		head = "Skills Hub · " + d.SelectedCat
-		meta = fmt.Sprintf("%d skills", len(d.Skills))
-		hint = "↑↓/jk select · Enter open · Esc/Backspace back · q close"
+		head = d.SelectedCat
+		meta = fmt.Sprintf("%d skill(s)", len(d.Skills))
+		hint = "↑/↓ select · Enter open · 1-9,0 quick · Esc back · q close"
 		confirmLabel = "Open"
 		dismissLabel = "Back"
 		items := make([]tern.Element, 0, len(d.Skills))
@@ -793,7 +792,7 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 	default:
 		head = "Skills Hub"
 		meta = "select a category"
-		hint = "↑↓/jk select · Enter open · Esc/q close"
+		hint = "↑/↓ select · Enter open · 1-9,0 quick · Esc/q cancel"
 		confirmLabel = "Open"
 		dismissLabel = "Close"
 		items := make([]tern.Element, 0, len(d.Categories))
@@ -830,6 +829,124 @@ func buildHermesSkillsHubOverlay(ctx ternfe.OverlayContext, d hermesSkillsHubOve
 		Head:     ui.T(head),
 		Meta:     ui.T(meta),
 		Children: append(body, hermesOverlayFoot(ctx, hint, confirmLabel, dismissLabel)),
+	}
+}
+
+func buildHermesJourneyOverlay(ctx ternfe.OverlayContext, d hermesJourneyOverlayData) tern.Element {
+	head := "Journey"
+	meta := "learned skills & memories over time"
+	hint := "↑↓/jk move · Enter/→ open · e edit · d delete · g/G top/bottom · q close"
+	var lines []string
+	if d.Mode == "item" && d.Item != nil {
+		node := d.Item
+		label := node.FullLabel
+		if label == "" {
+			label = node.Label
+		}
+		head = node.Glyph + " " + label
+		if d.ItemBucket != "" {
+			meta = d.ItemBucket + " · " + node.Meta
+		} else {
+			meta = node.Meta
+		}
+		body := node.Body
+		if strings.TrimSpace(body) == "" {
+			body = "No additional detail recorded yet."
+		}
+		lines = strings.Split(body, "\n")
+		hint = "↑↓/jk scroll · PgUp/PgDn page · e edit · d delete · Esc/← back · q close"
+	} else if d.Count == 0 {
+		lines = []string{"No learning yet — your learned skills and memories will start mapping out here as you use Hermes.", "", "Esc/q close"}
+	} else {
+		var legend []string
+		for _, it := range d.Legend {
+			legend = append(legend, it.Glyph+" "+it.Label)
+		}
+		lines = append(lines, strings.Join(legend, "   "))
+		if len(d.Categories) > 0 {
+			var cats []string
+			for _, it := range d.Categories {
+				cats = append(cats, it.Glyph+" "+it.Label)
+			}
+			lines = append(lines, strings.Join(cats, "  "))
+		}
+		lines = append(lines, "")
+		for _, row := range d.Grid {
+			lines = append(lines, journeyRowText(row))
+		}
+		axisGap := 40 - visibleWidth(d.Axis.Start) - visibleWidth(d.Axis.End)
+		if axisGap < 1 {
+			axisGap = 1
+		}
+		lines = append(lines, d.Axis.Start+strings.Repeat(" ", axisGap)+d.Axis.End, "")
+		start := d.Cursor - 8
+		if start < 0 {
+			start = 0
+		}
+		end := start + 16
+		if end > len(d.Tree) {
+			end = len(d.Tree)
+		}
+		for idx := start; idx < end; idx++ {
+			row := d.Tree[idx]
+			active := idx == d.Cursor
+			pfx := "  "
+			if active {
+				pfx = "▸ "
+			}
+			switch row.Kind {
+			case "gap":
+				lines = append(lines, "")
+			case "slice":
+				lines = append(lines, pfx+row.BucketLabel+journeySliceMeta(row))
+			case "node":
+				if row.Node == nil {
+					continue
+				}
+				rail := "├─"
+				if row.Last {
+					rail = "└─"
+				}
+				label := row.Node.FullLabel
+				if label == "" {
+					label = row.Node.Label
+				}
+				extra := ""
+				if row.Node.Body != "" {
+					extra = "  ›"
+				}
+				lines = append(lines, pfx+rail+" "+row.Node.Glyph+" "+label+"  "+row.Node.Meta+extra)
+			}
+		}
+		lines = append(lines, "")
+		if len(d.Summary) > 0 {
+			lines = append(lines, strings.Join(d.Summary, " · "))
+		}
+	}
+	if d.Notice != "" {
+		lines = append(lines, "", d.Notice)
+	}
+	return ui.Overlay{
+		Common: ui.Common{Key: ctx.ID, Role: "hermes.overlay.journey"},
+		Modal:  !ctx.Overlay.NonCapturing,
+		Anchor: ui.AnchorCenter,
+		Size:   ui.SizeLG,
+		Head:   ui.T(head),
+		Meta:   ui.T(meta),
+		Children: []tern.Element{
+			ui.Scroll{
+				Common: ui.Common{Key: "scroll"},
+				Children: []tern.Element{
+					ui.Code{
+						Common: ui.Common{Key: "text", Role: "hermes.overlay.journey.text"},
+						Text:   strings.Join(lines, "\n"),
+						Lang:   "text",
+						Wrap:   true,
+					},
+				},
+			},
+			hermesOverlayFoot(ctx, hint, "", "Close"),
+		},
 	}
 }
 

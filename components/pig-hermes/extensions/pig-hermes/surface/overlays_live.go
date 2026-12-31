@@ -454,7 +454,21 @@ type skillsHubComponent struct {
 	stage      string // "category", "skill", "actions"
 	catIdx     int
 	skillIdx   int
-	detail     string
+	err        string
+}
+
+func skillsHubWindowOffset(selected, total, visible int) int {
+	if total <= visible {
+		return 0
+	}
+	off := selected - visible/2
+	if maxOff := total - visible; off > maxOff {
+		off = maxOff
+	}
+	if off < 0 {
+		off = 0
+	}
+	return off
 }
 
 func (c *skillsHubComponent) currentCat() string {
@@ -484,61 +498,94 @@ func (c *skillsHubComponent) RenderPlain(width int) []string {
 	var lines []string
 	switch c.stage {
 	case "category":
-		lines = append(lines, fmt.Sprintf("Skills Hub — Categories (%d)", len(c.categories)), "")
+		lines = append(lines, "Skills Hub", "select a category")
 		if len(c.categories) == 0 {
-			lines = append(lines, "  (no skills installed)")
+			lines = append(lines, "No skills installed yet. Type /skills browse to see the catalog, or /skills install <name>.")
+			lines = append(lines, "Esc/q cancel")
 		} else {
-			for i, cat := range c.categories {
+			off := skillsHubWindowOffset(c.catIdx, len(c.categories), 12)
+			end := off + 12
+			if end > len(c.categories) {
+				end = len(c.categories)
+			}
+			if off > 0 {
+				lines = append(lines, fmt.Sprintf(" ↑ %d more", off))
+			}
+			for i := off; i < end; i++ {
+				cat := c.categories[i]
 				prefix := "  "
 				if i == c.catIdx {
 					prefix = "▸ "
 				}
-				lines = append(lines, fmt.Sprintf("%s%s (%d skills)", prefix, cat, len(c.byCategory[cat])))
+				lines = append(lines, fmt.Sprintf("%s%d. %s · %d skills", prefix, i-off+1, cat, len(c.byCategory[cat])))
 			}
+			if end < len(c.categories) {
+				lines = append(lines, fmt.Sprintf(" ↓ %d more", len(c.categories)-end))
+			}
+			lines = append(lines, "↑/↓ select · Enter open · 1-9,0 quick · Esc/q cancel")
 		}
-		lines = append(lines, "", "↑/↓ move · Enter open category · Esc/q close")
 	case "skill":
 		cat := c.currentCat()
 		list := c.byCategory[cat]
-		lines = append(lines, fmt.Sprintf("Skills Hub — %s (%d)", cat, len(list)), "")
-		for i, sk := range list {
+		lines = append(lines, cat, fmt.Sprintf("%d skill(s)", len(list)))
+		if len(list) == 0 {
+			lines = append(lines, "no skills in this category", "Esc back · q close")
+			break
+		}
+		off := skillsHubWindowOffset(c.skillIdx, len(list), 12)
+		end := off + 12
+		if end > len(list) {
+			end = len(list)
+		}
+		if off > 0 {
+			lines = append(lines, fmt.Sprintf(" ↑ %d more", off))
+		}
+		for i := off; i < end; i++ {
 			prefix := "  "
 			if i == c.skillIdx {
 				prefix = "▸ "
 			}
-			row := prefix + sk.Name
-			if sk.Description != "" {
-				row += " — " + sk.Description
-			}
-			if len(row) > width-4 {
-				row = row[:width-5] + "…"
-			}
-			lines = append(lines, row)
+			lines = append(lines, fmt.Sprintf("%s%d. %s", prefix, i-off+1, list[i].Name))
 		}
-		lines = append(lines, "", "↑/↓ move · Enter inspect/actions · Esc back")
+		if end < len(list) {
+			lines = append(lines, fmt.Sprintf(" ↓ %d more", len(list)-end))
+		}
+		lines = append(lines, "↑/↓ select · Enter open · 1-9,0 quick · Esc back · q close")
 	case "actions":
 		sk, _ := c.currentSkill()
-		lines = append(lines, fmt.Sprintf("Skill: %s", sk.Name), "")
-		if c.detail != "" {
-			for _, l := range strings.Split(c.detail, "\n") {
-				if len(l) > width-4 {
-					l = l[:width-5] + "…"
-				}
-				lines = append(lines, l)
-				if len(lines) >= 18 {
-					lines = append(lines, "…")
-					break
-				}
-			}
-		} else {
-			lines = append(lines, "Path: "+sk.Path)
-			if sk.Description != "" {
-				lines = append(lines, "Description: "+sk.Description)
-			}
+		lines = append(lines, sk.Name, catOrSkill(c.currentCat()))
+		if sk.Description != "" {
+			lines = append(lines, sk.Description)
 		}
-		lines = append(lines, "", "i inspect full SKILL.md · x load/use · Esc back")
+		if sk.Path != "" {
+			lines = append(lines, "path: "+sk.Path)
+		}
+		if c.err != "" {
+			lines = append(lines, "error: "+c.err)
+		}
+		lines = append(lines, "i reinspect · x reinstall · Enter/Esc back · q close")
 	}
 	return lines
+}
+
+func catOrSkill(cat string) string {
+	if cat == "" {
+		return "skill"
+	}
+	return cat
+}
+
+func (c *skillsHubComponent) quickSelect(key string) (int, bool) {
+	n := 0
+	switch key {
+	case "0":
+		n = 10
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
+		n = int(key[0] - '0')
+	default:
+		return 0, false
+	}
+	return n, true
 }
 
 func (c *skillsHubComponent) HandleInput(data string) (sdk.RemoteComponentResult, error) {
@@ -546,7 +593,7 @@ func (c *skillsHubComponent) HandleInput(data string) (sdk.RemoteComponentResult
 	case "category":
 		switch data {
 		case "\x1b", "q", "Q", "\x03":
-			return sdk.RemoteComponentResult{Done: true, Value: nil}, nil
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "cancel"}}, nil
 		case "\x1b[A", "k":
 			if c.catIdx > 0 {
 				c.catIdx--
@@ -560,14 +607,23 @@ func (c *skillsHubComponent) HandleInput(data string) (sdk.RemoteComponentResult
 				c.stage = "skill"
 				c.skillIdx = 0
 			}
+		default:
+			if n, ok := c.quickSelect(data); ok && n <= len(c.categories) && n <= 10 {
+				next := skillsHubWindowOffset(c.catIdx, len(c.categories), 12) + n - 1
+				if next >= 0 && next < len(c.categories) {
+					c.catIdx = next
+					c.stage = "skill"
+					c.skillIdx = 0
+				}
+			}
 		}
 	case "skill":
 		list := c.byCategory[c.currentCat()]
 		switch data {
-		case "\x1b", "\x7f", "\b":
+		case "\x1b", "\x1b[D", "h", "\x7f", "\b":
 			c.stage = "category"
 		case "q", "Q", "\x03":
-			return sdk.RemoteComponentResult{Done: true, Value: nil}, nil
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "cancel"}}, nil
 		case "\x1b[A", "k":
 			if c.skillIdx > 0 {
 				c.skillIdx--
@@ -579,44 +635,67 @@ func (c *skillsHubComponent) HandleInput(data string) (sdk.RemoteComponentResult
 		case "\r", "\n":
 			if len(list) > 0 {
 				c.stage = "actions"
-				c.detail = ""
+				c.err = ""
+			}
+		default:
+			if n, ok := c.quickSelect(data); ok && n <= len(list) && n <= 10 {
+				next := skillsHubWindowOffset(c.skillIdx, len(list), 12) + n - 1
+				if next >= 0 && next < len(list) {
+					c.skillIdx = next
+					c.stage = "actions"
+					c.err = ""
+				}
 			}
 		}
 	case "actions":
 		sk, ok := c.currentSkill()
 		switch data {
-		case "\x1b", "\r", "\n":
+		case "\x1b", "\x1b[D", "h", "\r", "\n":
 			c.stage = "skill"
-			c.detail = ""
+			c.err = ""
 		case "q", "Q", "\x03":
-			return sdk.RemoteComponentResult{Done: true, Value: nil}, nil
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "cancel"}}, nil
 		case "i", "I":
 			if ok {
-				if raw, err := os.ReadFile(sk.Path); err == nil {
-					c.detail = strings.TrimSpace(string(raw))
+				if raw, err := os.ReadFile(sk.Path); err != nil {
+					c.err = err.Error()
+				} else {
+					fm := parseSkillFrontmatterFields(string(raw))
+					c.err = ""
+					if fm.Name != "" {
+						sk.Name = fm.Name
+					}
+					if fm.Description != "" {
+						sk.Description = fm.Description
+					}
+					list := c.byCategory[c.currentCat()]
+					if c.skillIdx >= 0 && c.skillIdx < len(list) {
+						list[c.skillIdx] = sk
+					}
 				}
 			}
 		case "x", "X":
 			if ok {
-				return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "inspect", "name": sk.Name, "path": sk.Path}}, nil
+				return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "install", "name": sk.Name, "path": sk.Path}}, nil
 			}
 		}
 	}
 	return sdk.RemoteComponentResult{}, nil
 }
 
-func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string]any, bool) {
-	if !customFrontendCheck(ctx) {
-		return nil, false
+func groupSkillsByCategory(skills []discoveredSkill, skillsDir string) ([]string, map[string][]discoveredSkill) {
+	root := skillsDir
+	if resolved, err := filepath.EvalSymlinks(skillsDir); err == nil && resolved != "" {
+		root = resolved
 	}
 	byCat := make(map[string][]discoveredSkill)
 	for _, sk := range skills {
 		if sk.Path != "" && skillRequiresUnavailableToolset(sk.Path) {
 			continue
 		}
-		cat := filepath.Base(filepath.Dir(filepath.Dir(sk.Path)))
-		if cat == "" || cat == "." || cat == "skills" {
-			cat = "general"
+		cat := "general"
+		if sk.Path != "" && root != "" {
+			cat = skillPathCategory(sk.Path, root)
 		}
 		byCat[cat] = append(byCat[cat], sk)
 	}
@@ -625,6 +704,14 @@ func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill) (map[string
 		cats = append(cats, c)
 	}
 	sort.Strings(cats)
+	return cats, byCat
+}
+
+func openSkillsHubOverlay(ctx sdk.Context, skills []discoveredSkill, skillsDir string) (map[string]any, bool) {
+	if !customFrontendCheck(ctx) {
+		return nil, false
+	}
+	cats, byCat := groupSkillsByCategory(skills, skillsDir)
 
 	comp := &skillsHubComponent{
 		categories: cats,
@@ -671,11 +758,15 @@ func (c *sessionsOverlayComponent) Render(width int) []string {
 		})
 	}
 	for _, it := range c.stored {
+		age := it.StartedAt
+		if strings.TrimSpace(age) == "" {
+			age = it.UpdatedAt
+		}
 		rows = append(rows, sessionRowPayload{
 			Kind:         "history",
 			ID:           it.ID,
 			Title:        it.Title,
-			Age:          relativeSessionAgeString(it.UpdatedAt),
+			Age:          relativeSessionAgeString(age),
 			MessageCount: it.MessageCount,
 			ConfirmDel:   c.confirmDel != "" && c.confirmDel == it.ID,
 		})
@@ -695,7 +786,9 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 		switch data {
 		case "\x1b", "\x03":
 			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "cancel"}}, nil
-		case "\x1b[B":
+		case "\x12": // Ctrl+R
+			return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "refresh"}}, nil
+		case "\x1b[B", "j":
 			if c.totalRows() > 1 {
 				c.sel = 1
 			}
@@ -717,6 +810,10 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 	switch data {
 	case "\x1b", "q", "Q", "\x03":
 		return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "cancel"}}, nil
+	case "\x12": // Ctrl+R
+		return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "refresh"}}, nil
+	case "\x0e": // Ctrl+N — upstream creates a new live session immediately
+		return sdk.RemoteComponentResult{Done: true, Value: map[string]any{"action": "new"}}, nil
 	case "\x1b[A", "k":
 		if c.sel > 0 {
 			c.sel--
@@ -727,9 +824,6 @@ func (c *sessionsOverlayComponent) HandleInput(data string) (sdk.RemoteComponent
 			c.sel++
 			c.confirmDel = ""
 		}
-	case "\x0e": // Ctrl+N
-		c.sel = 0
-		c.confirmDel = ""
 	case "\r", "\n":
 		idx := c.sel - 1
 		if idx >= 0 && idx < len(c.live) {

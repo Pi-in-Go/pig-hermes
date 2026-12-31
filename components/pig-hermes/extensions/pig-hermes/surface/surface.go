@@ -1368,13 +1368,11 @@ func (s *state) cmdSkills(ctx sdk.Context, args string) error {
 
 	switch sub {
 	case "list", "ls", "":
-		if len(skills) == 0 {
-			s.show(ctx, fmt.Sprintf("No skills found in %s/skills", paths.DisplayHermesHome(s.paths.Home)))
-			return nil
-		}
 		// Interactive 3-stage Skills Hub overlay when invoked bare (`/skills`) with UI.
+		// Upstream opens the hub even when no skills are installed and renders its
+		// empty state there.
 		if len(fields) == 0 && safeHasUI(ctx) {
-			if picked, ok := openSkillsHubOverlay(ctx, skills); ok {
+			if picked, ok := openSkillsHubOverlay(ctx, skills, s.paths.SkillsDir); ok {
 				if p, _ := picked["path"].(string); p != "" {
 					if raw, rerr := os.ReadFile(p); rerr == nil {
 						s.show(ctx, string(raw))
@@ -1382,6 +1380,10 @@ func (s *state) cmdSkills(ctx sdk.Context, args string) error {
 				}
 				return nil
 			}
+		}
+		if len(skills) == 0 {
+			s.show(ctx, fmt.Sprintf("No skills found in %s/skills", paths.DisplayHermesHome(s.paths.Home)))
+			return nil
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Hermes Skills (%d)\n", len(skills))

@@ -133,6 +133,7 @@ type sessionListItem struct {
 	Title        string
 	Source       string // "pig" or "hermes"
 	MessageCount int
+	StartedAt    string // display age (upstream picker uses started_at)
 	UpdatedAt    string
 	SortKey      string
 }
@@ -226,6 +227,7 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 					Title:        truncateLine(title, 60),
 					Source:       source,
 					MessageCount: sess.MessageCount,
+					StartedAt:    sess.When,
 					UpdatedAt:    ts,
 					SortKey:      ts,
 				})
@@ -253,6 +255,7 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 				Title:        truncateLine(title, 60),
 				Source:       source,
 				MessageCount: hit.TotalMessages,
+				StartedAt:    hit.When,
 				UpdatedAt:    ts,
 				SortKey:      ts,
 			})
@@ -289,6 +292,9 @@ func (s *state) cmdSessions(ctx sdk.Context, args string) error {
 				no := false
 				_ = ctx.SendMessage(statusMessageType, "HERMES:SLASH_ECHO_ONLY", true, sdk.SendMessageOptions{TriggerTurn: &no})
 				return nil
+			}
+			if action == "refresh" {
+				return s.cmdSessions(ctx, "")
 			}
 			id, _ := picked["id"].(string)
 			if action == "new" {

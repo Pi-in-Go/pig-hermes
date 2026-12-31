@@ -598,7 +598,7 @@
     {
       "id": "hermes_cli:slash-impl:moa",
       "status": "PORTED",
-      "why": "/moa bare usage wording differs from upstream (cmd_moa)",
+      "why": "/moa present in upstream v1.1.2; bare usage and queued turn match cmd_moa",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
@@ -609,6 +609,10 @@
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
           "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/overlay_integration_parity_test.go",
+          "symbol": "TestMoaUsageAndJourneyJSONParity"
         }
       ]
     },
@@ -827,7 +831,7 @@
     {
       "id": "slash:moa",
       "status": "PORTED",
-      "why": "/moa bare usage wording differs from upstream (cmd_moa)",
+      "why": "/moa present in upstream v1.1.2; bare usage and queued turn match cmd_moa",
       "code": [
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/slash_commands_extended.go",
@@ -838,6 +842,10 @@
         {
           "file": "components/pig-hermes/extensions/pig-hermes/surface/surface2_parity_test.go",
           "symbol": "TestExtendedSlashCommandsViaFakeHost"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/overlay_integration_parity_test.go",
+          "symbol": "TestMoaUsageAndJourneyJSONParity"
         }
       ]
     },
@@ -1006,23 +1014,111 @@
     },
     {
       "id": "ui-tui:overlay:sessions",
-      "status": "GAP",
-      "why": "live session list and transcript background differ from upstream (picker_sessions: 74 diff lines)"
+      "status": "PORTED",
+      "why": "Live/Stored picker matches upstream ActiveSessionSwitcher layout, metadata (started_at age, msgs, current/status/model), selection and key handling",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/session_commands.go",
+          "symbol": "state.cmdSessions"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_native.go",
+          "symbol": "renderHermesSessionsOverlay"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/sessions_overlay_parity_test.go",
+          "symbol": "TestSessionsOverlayMetadataAndKeys"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_skills_sessions_test.go",
+          "symbol": "TestHermesSessionsOverlayUpstreamLayoutAndMetadata"
+        }
+      ]
     },
     {
       "id": "ui-tui:overlay:skillsHub",
-      "status": "GAP",
-      "why": "bare /skills opens different layout than upstream SkillsHub (cmd_skills)"
+      "status": "PORTED",
+      "why": "Bare /skills opens upstream SkillsHub 3-stage layout with category grouping/filtering, 1-9,0 quick-select, reinspect and install actions",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/overlays_live.go",
+          "symbol": "openSkillsHubOverlay"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_native.go",
+          "symbol": "renderHermesSkillsHubOverlay"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/skills_hub_parity_test.go",
+          "symbol": "TestSkillsHubCategoriesFilterAndActions"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_skills_sessions_test.go",
+          "symbol": "TestHermesSkillsHubOverlayUpstreamLayout"
+        }
+      ]
     },
     {
       "id": "hermes_cli:slash-impl:journey",
-      "status": "GAP",
-      "why": "/journey overlay differs from upstream (cmd_journey)"
+      "status": "PORTED",
+      "why": "/journey ports upstream learning graph (learned skills + memory cards, edges/stats), timeline chart/legend/summary/axis, tree view, item body and delete/edit mutations",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_overlay.go",
+          "symbol": "state.cmdJourney"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/learning_graph.go",
+          "symbol": "buildLearningGraph"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_journey.go",
+          "symbol": "renderHermesJourneyOverlay"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_parity_test.go",
+          "symbol": "TestLearningGraphJourneyRenderAndMutations"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_journey_test.go",
+          "symbol": "TestHermesJourneyOverlayTimelineItemAndEmptyLayouts"
+        }
+      ]
     },
     {
       "id": "slash:journey",
-      "status": "GAP",
-      "why": "/journey overlay differs from upstream (cmd_journey)"
+      "status": "PORTED",
+      "why": "/journey ports upstream learning graph (learned skills + memory cards, edges/stats), timeline chart/legend/summary/axis, tree view, item body and delete/edit mutations",
+      "code": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_overlay.go",
+          "symbol": "state.cmdJourney"
+        },
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/learning_graph.go",
+          "symbol": "buildLearningGraph"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_journey.go",
+          "symbol": "renderHermesJourneyOverlay"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-hermes/extensions/pig-hermes/surface/journey_parity_test.go",
+          "symbol": "TestLearningGraphJourneyRenderAndMutations"
+        },
+        {
+          "file": "piglets/pig-hermes/frontend/overlays_journey_test.go",
+          "symbol": "TestHermesJourneyOverlayTimelineItemAndEmptyLayouts"
+        }
+      ]
     },
     {
       "id": "hermes_cli:slash-impl:export",

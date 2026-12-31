@@ -92,6 +92,7 @@ func TestJourneyAndExportImportCommands(t *testing.T) {
 	}
 	_ = os.MkdirAll(filepath.Join(p.SkillsDir, "coding", "my-skill"), 0o755)
 	_ = os.WriteFile(filepath.Join(p.SkillsDir, "coding", "my-skill", "SKILL.md"), []byte("---\nname: my-skill\ndescription: test\n---\nbody\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(p.SkillsDir, ".usage.json"), []byte(`{"my-skill":{"created_by":"agent","use_count":1,"last_activity_at":"2026-01-05T00:00:00Z"}}`), 0o600)
 	_ = os.MkdirAll(p.MemoriesDir, 0o755)
 	_ = os.WriteFile(filepath.Join(p.MemoriesDir, "MEMORY.md"), []byte("Fact one\n§\nFact two\n"), 0o600)
 	_ = os.WriteFile(p.ConfigFile, []byte("skin: hermes-default\n"), 0o600)
