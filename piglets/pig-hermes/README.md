@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Pi-in-Go/pig-hermes/main/assets/card.webp" alt="pig-hermes — PiG Piglet" width="100%">
+</p>
+
 # pig-hermes
 
 An unofficial Go homage to Nous Research's **Hermes Agent** (`v1.1.2`) built as a single fused Go Piglet binary on PiG 1.0.0.

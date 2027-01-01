@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Pi-in-Go/pig-hermes/main/assets/card.webp" alt="pig-hermes — PiG Piglet" width="100%">
+</p>
+
 # oh-my-hermes-pig
 
 An unofficial Go homage to **`rlaope/oh-my-hermes`** (`v7.0.3`) layered cleanly onto **`pig-hermes`** via `extends: local:../pig-hermes/piglet.yaml` in a single fused Go Piglet binary on PiG 1.0.0.
