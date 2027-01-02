@@ -68,3 +68,7 @@ Inside a direct [Tern](https://stencil.so/tern) pane (`TERM_PROGRAM=tern`, no mu
 ## Upstream and license
 
 Unofficial ports; not affiliated with or endorsed by Nous Research or the `oh-my-hermes` contributors. Licensed under [MIT](LICENSE); upstream licenses and pinned commits are in `components/*/provenance.json`, `components/*/CREDITS.md`, and `components/*/licenses/`.
+
+## Trademark
+
+PiG is an independent project inspired by Pi. Pi is a trademark of Earendil Inc. PiG is not affiliated with, endorsed by, or sponsored by Earendil Inc.
